@@ -318,17 +318,24 @@ export const CHECKS = {
     Q(5, "A voice assistant understands some accents worse than others. What is that called?", ["Bias", "Accuracy", "Training"], 0, "Bias is working worse for some people than for others."),
   ],
   c1: [
-    Q(1, 'What is the `x` in `drawTree(x)`?', ['A global variable', 'A color', 'A parameter the caller fills in'], 2, 'Each call can pass a different value.'),
-    first(3, 'What does this give back?', ['15', '5', 'Nothing'], 0, 'return hands back 5 * 3.', 'function triple(n) {\n  return n * 3;\n}\ntriple(5);'),
+    Q(2, 'What is the `x` in `drawTree(x)`?', ['A global variable', 'A color', 'A parameter the caller fills in'], 2, 'Each call can pass a different value.'),
+    first(5, 'What does this give back?', ['15', '5', 'Nothing'], 0, 'return hands back 5 * 3.', 'function triple(n) {\n  return n * 3;\n}\ntriple(5);'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A recipe says \"bake for ___ minutes.\" What is the blank like?", ["A parameter", "A return value", "A loop"], 0, "It is filled in differently each time the recipe is used."),
+    Q(8, "A recipe says \"bake for ___ minutes.\" What is the blank like?", ["A parameter", "A return value", "A loop"], 0, "It is filled in differently each time the recipe is used."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(1, "A function is written but never called. What does it draw?", ["Nothing", "One tree", "Many trees"], 0, "Writing a function only teaches the computer. A call runs it."),
+    Q(3, "Which call puts a tree at x = 350?", ["drawTree();", "drawTree(350);", "drawTree(x);"], 1, "The number in the parentheses is handed to x."),
+    Q(6, "What does `leafGreen(2)` give back?", ["150", "200", "2"], 1, "100 + 2 * 50 is 200.", "function leafGreen(size) {\n  return 100 + size * 50;\n}"),
   ],
   c2: [
-    first(4, 'How wide is each frame?', ['4', '16', '64'], 1, '64 divided by 4 is 16.', 'let sheetWidth = 64;\nlet frames = 4;\nconsole.log(sheetWidth / frames);'),
+    first(5, 'How wide is each frame?', ['4', '16', '64'], 1, '64 divided by 4 is 16.', 'let sheetWidth = 64;\nlet frames = 4;\nconsole.log(sheetWidth / frames);'),
     Q(1, 'Why load images in `preload()`?', ['It makes them bigger', 'They are ready before setup() runs', 'It draws them'], 1, 'p5 waits for preload to finish.'),
-    Q(4, 'With 2 frames, what is `5 % 2`?', ['2', '5', '1'], 2, '% wraps the count, so frames repeat 0, 1, 0, 1.'),
+    Q(5, 'With 2 frames, what is `5 % 2`?', ['2', '5', '1'], 2, '% wraps the count, so frames repeat 0, 1, 0, 1.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(6, "A website shows \"Loading\" before its pictures appear. Which idea is that?", ["Loading before starting, like preload()", "A for loop", "A collision"], 0, "Pictures take time, so they load before anything uses them."),
+    Q(8, "A website shows \"Loading\" before its pictures appear. Which idea is that?", ["Loading before starting, like preload()", "A for loop", "A collision"], 0, "Pictures take time, so they load before anything uses them."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(4, "What can this give?", ["Any number", "Only 0, 1, 2 or 3", "Only 4"], 1, "% 4 is what is left after dividing by 4, so it never reaches 4.", "frameCount % 4"),
+    Q(6, "`frameCount / 8` becomes `frameCount / 30`. What happens to the animation?", ["It gets slower", "It gets faster", "It stops"], 0, "Each picture now stays for 30 frames, not 8."),
   ],
   c3: [
     first(3, 'What is `critters.length`?', ['1', '4', '2'], 2, 'Each push adds one critter.', 'let critters = [];\ncritters.push(new Critter(1, 2));\ncritters.push(new Critter(3, 4));'),

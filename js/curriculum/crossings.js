@@ -25,7 +25,7 @@ function draw() {
 `,
   steps: [
     {
-      title: 'Name some code', mins: 6,
+      title: 'Name some code', mins: 5,
       say: 'You have been *calling* functions like `rect()` for weeks. Now you will **write** one. Move your tree code into a new function at the bottom:',
       edits: [
         { code: '  drawTree();', at: { replace: `  // one tree
@@ -54,7 +54,11 @@ function drawTree() {
       hint: 'Writing a function does nothing by itself. You also have to call it from draw().',
     },
     {
-      title: 'Give it a parameter', mins: 7,
+      title: 'A function waits to be called', mins: 2,
+      say: 'Writing a function only teaches the computer what to do. Put `//` in front of the `drawTree();` line in `draw()` and press Run. The tree is gone, though its function is still there. Then take the `//` away.',
+    },
+    {
+      title: 'Give it a parameter', mins: 6,
       say: 'Calling `drawTree()` twice just draws the same tree on top of itself. A **parameter** is a variable the caller fills in. Add `x` in the parentheses, and use it in the math. The numbers are relative to `x` now.',
       edits: [
         { code: `function drawTree(x) {
@@ -84,7 +88,11 @@ drawTree(220);`,
       check: /function\s+(?!setup|draw\b)\w+\s*\(\s*\w+/,
     },
     {
-      title: 'More parameters', mins: 6,
+      title: 'Change what you pass in', mins: 2,
+      say: 'The number in the parentheses of a call is handed to `x`. Change `drawTree(220);` to `drawTree(350);` and press Run. Only that tree moves. Then put `220` back.',
+    },
+    {
+      title: 'More parameters', mins: 5,
       say: 'Add a `size` parameter too, so you can have big trees and small trees. Multiply every measurement by `size`. A size of 1 is normal, and 2 is double.',
       edits: [
         { code: `function drawTree(x, size) {
@@ -116,7 +124,7 @@ drawTree(320, 0.7);`,
       check: /function\s+(?!setup|draw\b)\w+\s*\(\s*\w+\s*,\s*\w+/,
     },
     {
-      title: 'A function that answers', mins: 6,
+      title: 'A function that answers', mins: 5,
       say: 'Some functions **return** an answer rather than drawing anything. This one picks a shade of green from a size. `return` hands the value back to wherever the function was called. Use it in your tree.',
       edits: [
         { code: `function leafGreen(size) {
@@ -133,7 +141,11 @@ fill(40, leafGreen(size), 70);`,
       check: /return\s+[^;]+;/,
     },
     {
-      title: 'Grow your forest', mins: 5,
+      title: 'See what comes back', mins: 2,
+      say: 'You cannot see what a function returns unless you print it. Type `text(leafGreen(1), 20, 30);` at the end of `draw()` and press Run. It prints 150. Change the `1` to `2` and it prints 200. Then delete that line.',
+    },
+    {
+      title: 'Grow your forest', mins: 4,
       say: 'Write a **second function of your own**, like `drawRock`, `drawHouse`, or `drawCloud`, with at least one parameter. Call it a few times to finish your scene. In your next lesson you will use functions in your own game.',
       reveal: true,
       edits: [
@@ -156,7 +168,7 @@ drawCloud(290, 100);`,
       hint: 'You need one more function with a parameter, for 3 in total.',
     },
     {
-      title: 'Bug hunt', mins: 5,
+      title: 'Bug hunt', mins: 4,
       reveal: true,
       say: 'Press **Add the starter code**. Three bushes should appear in three places, but you only see one. The function gets `x` and never uses it. Find it and fix it.',
       edits: [
@@ -191,11 +203,11 @@ lesson({
   hook: 'Time to retire that rectangle. Today you open the Sprite Studio, draw your own character, and bring it into your game, whichever road you are on.',
   steps: [
     {
-      title: 'Make your sprite', mins: 9, action: 'sprites',
+      title: 'Make your sprite', mins: 8, action: 'sprites',
       say: 'Open **Sprites** above the editor. Draw your hero, or choose one from the library. Make at least **two frames** if you can, using **Duplicate frame** and changing a small detail like a leg or a wing.\n\nName it exactly `hero`, then press **Use in this project**.',
     },
     {
-      title: 'Load it before the game starts', mins: 6,
+      title: 'Load it before the game starts', mins: 5,
       say: 'Images take time to download. p5 runs `preload()` first and waits for it to finish before `setup()`. Your project\'s sprites live in a list called `SPRITES`. Add this above `setup()`:',
       code: `let heroImg;
 
@@ -215,7 +227,7 @@ function preload() {
       check: /noSmooth\s*\(/,
     },
     {
-      title: 'A drawPlayer function', mins: 7,
+      title: 'A drawPlayer function', mins: 6,
       say: 'Use your new function skills. Replace your player `rect` with a call to `drawPlayer()`, and write that function at the bottom. `image(img, x, y, w, h)` works just like `rect`, with one extra argument.',
       edits: [
         { code: 'drawPlayer();', at: { replace: 'rect(playerX, playerY, playerSize, playerSize);' } },
@@ -233,7 +245,11 @@ function drawPlayer() {
       check: [/function\s+drawPlayer/, /image\s*\(/],
     },
     {
-      title: 'Animate it', mins: 9,
+      title: 'Count in a circle', mins: 3,
+      say: '`%` gives what is left over after dividing, so a count wraps around and starts again. Type `text(floor(frameCount / 30) % 4, 10, 60);` at the end of `draw()` and press Run. It counts 0, 1, 2, 3 and starts over. Then delete that line.',
+    },
+    {
+      title: 'Animate it', mins: 8,
       say: 'A **sprite sheet** stores frames side by side. `image` can draw just one slice of it.\n\n`%` wraps the count around, so `floor(frameCount / 8) % frames` counts 0, 1, 0, 1 and so on. Dividing by 8 means it changes every 8 frames. Replace your `image` line:',
       code: `let frameW = heroImg.height;
   let frames = floor(heroImg.width / frameW);
@@ -243,11 +259,15 @@ function drawPlayer() {
       check: /%/,
     },
     {
+      title: 'Slow the animation', mins: 2,
+      say: 'The `8` in `frameCount / 8` is how many frames each picture stays on screen. Change it to `30` and press Run. The hero changes pictures slowly. Then put `8` back.',
+    },
+    {
       title: 'Check your work', mins: 2,
       say: 'Run your game and try everything again. Does your hero\'s size feel right? Try changing `playerSize`. Good programmers check that nothing broke after a big change.',
     },
     {
-      title: 'Use it somewhere new', mins: 5, action: 'sprites',
+      title: 'Use it somewhere new', mins: 4, action: 'sprites',
       say: 'Your hero is not the only thing that could be a picture. Draw a **second sprite** for something else in your game, like a coin, an enemy, or a door. Load it in `preload()` the same way, and show it with `image`. You decide what it is and where it goes.',
     },
   ],
