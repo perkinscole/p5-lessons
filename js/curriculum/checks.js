@@ -72,22 +72,31 @@ export const CHECKS = {
   p1: [
     first(1, 'What is `y` at the end?', ['104', '105', '103'], 1, 'y becomes 102, vy becomes 3, then y becomes 105.', 'let y = 100;\nlet vy = 2;\ny = y + vy;\nvy = vy + 1;\ny = y + vy;'),
     Q(1, 'Why does the player speed up while falling?', ['Gravity adds to the velocity each frame', 'The canvas gets bigger', 'draw() runs faster'], 0, 'Velocity grows, so the position changes more each frame.'),
-    Q(4, 'Why is the jump velocity negative?', ['It makes the jump slower', 'Up means a smaller y', 'Gravity is negative'], 1, 'Moving up means y gets smaller.'),
+    Q(7, 'Why is the jump velocity negative?', ['It makes the jump slower', 'Up means a smaller y', 'Gravity is negative'], 1, 'Moving up means y gets smaller.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A car speeds up by the same amount every second. What plays the part of gravity?", ["The car's position", "The amount added each second", "The road"], 1, "Gravity is the steady amount added to the speed."),
+    Q(8, "A car speeds up by the same amount every second. What plays the part of gravity?", ["The car's position", "The amount added each second", "The road"], 1, "Gravity is the steady amount added to the speed."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(3, '`gravity` goes from 0.6 to 0.1. What happens to the fall?', ['It speeds up more slowly', 'It speeds up faster', 'Nothing changes'], 0, 'Less is added to the velocity each frame, so the fall builds slowly.'),
+    Q(6, 'A player starts with a velocity of -12. Which way do they move first?', ['Up', 'Down', 'Sideways'], 0, 'A negative velocity makes y smaller, and smaller y is higher.'),
   ],
   p2: [
-    Q(1, 'What is `x` now?', ['400', '410', '0'], 0, 'constrain holds x at the top of the range.', 'let x = 410;\nx = constrain(x, 0, 400);'),
+    Q(2, 'What is `x` now?', ['400', '410', '0'], 0, 'constrain holds x at the top of the range.', 'let x = 410;\nx = constrain(x, 0, 400);'),
     Q(0, 'Which one is best for holding a key down?', ['keyPressed()', 'mouseIsPressed', 'keyIsDown()'], 2, 'keyIsDown is checked every frame.'),
-    Q(4, 'Why check `playerVY >= 0` before landing?', ['So you can jump up through it', 'To make coins appear', 'To stop gravity'], 0, 'You only land when you are falling.'),
+    Q(7, 'Why check `playerVY >= 0` before landing?', ['So you can jump up through it', 'To make coins appear', 'To stop gravity'], 0, 'You only land when you are falling.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A volume slider cannot go below 0 or above 10. Which function does that?", ["dist()", "constrain()", "random()"], 1, "constrain keeps a number inside two limits."),
+    Q(8, "A volume slider cannot go below 0 or above 10. Which function does that?", ["dist()", "constrain()", "random()"], 1, "constrain keeps a number inside two limits."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    first(0, 'The right arrow is held for 3 frames. How far does `playerX` move?', ['4', '12', '3'], 1, 'keyIsDown is checked every frame, so 4 is added three times.', 'if (keyIsDown(RIGHT_ARROW)) {\n  playerX = playerX + 4;\n}'),
+    Q(5, 'The player is in the middle of a jump. What is `onGround`?', ['true', 'false', '0'], 1, 'Each frame sets it to false, and nothing is under the player to set it back.'),
   ],
   p3: [
-    first(1, 'What does `!coinTaken` mean?', ['The coin was taken', 'The coin was not taken', 'Coins are worth more'], 1, '! means not.', 'if (!coinTaken) {'),
-    Q(3, 'When can this player win?', ['Any time', 'Only before getting the coin', 'After the coin, at the flag'], 2, 'Both parts of && must be true.', 'if (coinTaken && playerX > goalX) {'),
+    first(3, 'What does `!coinTaken` mean?', ['The coin was taken', 'The coin was not taken', 'Coins are worth more'], 1, '! means not.', 'if (!coinTaken) {'),
+    Q(5, 'When can this player win?', ['Any time', 'Only before getting the coin', 'After the coin, at the flag'], 2, 'Both parts of && must be true.', 'if (coinTaken && playerX > goalX) {'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A light switch is either on or off. What kind of value is that?", ["A number", "A boolean", "A list"], 1, "A boolean holds only true or false."),
+    Q(7, "A light switch is either on or off. What kind of value is that?", ["A number", "A boolean", "A list"], 1, "A boolean holds only true or false."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(2, 'The player walks toward the coin. What happens to the number from `dist`?', ['It gets smaller', 'It gets bigger', 'It stays the same'], 0, 'dist is how far apart two points are, so it shrinks as they get closer.'),
+    Q(6, 'The player touched the spike, then walked away. What is `lost`?', ['false', 'true', '0'], 1, 'Nothing sets it back to false, so it stays true.'),
   ],
   p4: [
     Q(1, 'What makes a function actually run?', ['Calling it by name', 'Writing it', 'Saving the file'], 0, 'Writing it only teaches the computer. A call runs it.'),

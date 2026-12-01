@@ -27,14 +27,14 @@ function draw() {
 `,
   steps: [
     {
-      title: 'Add falling speed', mins: 6,
+      title: 'Add falling speed', mins: 5,
       say: 'To fall realistically, the player needs a **velocity**: how fast they move each frame. Gravity changes the velocity, and velocity changes the position. Add these below your other variables. `VY` stands for velocity in y.',
       code: 'let playerVY = 0;\nlet gravity = 0.6;',
       at: { after: 'let playerSize = 40;' },
       check: /let\s+\w*[vV][yY]?\w*\s*=/,
     },
     {
-      title: 'Make it fall', mins: 7,
+      title: 'Make it fall', mins: 6,
       say: 'Every frame, gravity speeds up the fall, then the fall moves the player. Add this at the start of `draw()`, right after `background`. Run it and watch them speed up as they drop.',
       code: `
   // physics
@@ -44,7 +44,15 @@ function draw() {
       check: /playerY\s*(?:=\s*playerY\s*\+|\+=)/,
     },
     {
-      title: 'Remember if you can jump', mins: 4,
+      title: 'Watch the speed grow', mins: 3,
+      say: 'You can see the player fall, but not the number that makes them fall. Type `text("playerVY is " + round(playerVY), 10, 24);` at the end of `draw()` and press Run. The number grows every frame. Then delete that line.',
+    },
+    {
+      title: 'Turn gravity down', mins: 2,
+      say: 'Change `let gravity = 0.6;` to `let gravity = 0.1;` and press Run. The player drifts down, because less is added to the speed each frame. Then put `0.6` back.',
+    },
+    {
+      title: 'Remember if you can jump', mins: 3,
       reveal: true,
       say: 'Soon the player needs to know whether they are standing on something. Make a variable called `onGround` that starts as `false`. A **boolean** can only be `true` or `false`.',
       code: 'let onGround = false;',
@@ -53,7 +61,7 @@ function draw() {
       hint: 'Use `let`, like your other variables, with the value `false`.',
     },
     {
-      title: 'Land on the ground', mins: 8,
+      title: 'Land on the ground', mins: 7,
       reveal: true,
       say: 'The player falls straight through the floor. The ground starts at `y = 360`, and the feet are at `playerY + playerSize`. If the feet pass the ground, put the player back on top, stop the fall, and set `onGround` to `true`.',
       code: `
@@ -68,7 +76,11 @@ function draw() {
       hint: 'Inside an `if`, set `playerY` to `360 - playerSize`, and set `playerVY` to 0.',
     },
     {
-      title: 'Jump!', mins: 7,
+      title: 'Up is a minus', mins: 2,
+      say: 'Change `let playerVY = 0;` to `let playerVY = -12;` and press Run. The player shoots up first, because a negative velocity makes `y` smaller, and smaller `y` is higher. Then put `0` back.',
+    },
+    {
+      title: 'Jump!', mins: 5,
       say: '`keyPressed()` is a special function p5 calls once each time a key goes down. A jump is one big **negative** velocity, because up means smaller y. Gravity then slowly brings the player back. Add this below `draw()`:',
       code: `function keyPressed() {
   if (key === " " && onGround) {
@@ -81,7 +93,7 @@ function draw() {
       hint: 'Click on the canvas first so it can hear your keys, then press the space bar.',
     },
     {
-      title: 'Tune the feel', mins: 3,
+      title: 'Tune the feel', mins: 2,
       say: 'Change `gravity` and the jump strength until it feels good to you. Floaty? Snappy? Try a moon level at 0.2. Game designers spend ages on exactly this. Pick the values you like best.',
     },
   ],
@@ -94,7 +106,7 @@ lesson({
   hook: 'Your hero can jump but not go anywhere. Today they learn to run, and they get their first platform to land on.',
   steps: [
     {
-      title: 'Run left and right', mins: 7,
+      title: 'Run left and right', mins: 5,
       say: '`keyPressed()` fires once per press. For holding a key down, use `keyIsDown()` inside `draw()`, which checks every frame. Add this above `// physics`:',
       code: `  // running
   if (keyIsDown(LEFT_ARROW)) {
@@ -106,6 +118,10 @@ lesson({
 `,
       at: { before: '// physics' },
       check: /keyIsDown\s*\(/,
+    },
+    {
+      title: 'Change the running speed', mins: 2,
+      say: 'The `4` is how far the player moves each frame. Change the `4` in `playerX = playerX + 4;` to `10` and press Run. Running right is now much faster than running left. Then put `4` back.',
     },
     {
       title: 'Stay on the screen', mins: 4,
@@ -146,7 +162,11 @@ rect(platX, platY, platW, platH);`,
       check: /onGround\s*=\s*false[\s\S]*onGround\s*=\s*true/,
     },
     {
-      title: 'Land on the platform', mins: 12,
+      title: 'Watch onGround flip', mins: 3,
+      say: 'You cannot see `onGround`, only what it lets the player do. Type `text("onGround is " + onGround, 10, 24);` at the end of `draw()` and press Run. Jump, and watch it say false in the air and true on the ground. Then delete that line.',
+    },
+    {
+      title: 'Land on the platform', mins: 9,
       say: 'This is the longest condition you have written. A landing needs all of these:\n\n- The player is **falling** (`playerVY >= 0`)\n- The player is horizontally over the platform (two checks)\n- The player\'s feet are at the platform\'s top\n\nBreaking a long condition across lines makes it easier to read. Add it just above `// ground`.',
       code: `  // landing on the platform
   if (playerVY >= 0 &&
@@ -164,7 +184,11 @@ rect(platX, platY, platW, platH);`,
       hint: 'Try removing the "falling" part, run it, and jump up through the platform to see why it matters.',
     },
     {
-      title: 'Pick your theme', mins: 4,
+      title: 'Why falling matters', mins: 2,
+      say: 'Delete the line `if (playerVY >= 0 &&` and type `if (` in its place. Run it and jump up under the platform: the player snaps onto it from below. Put `playerVY >= 0 &&` back, so only a falling player can land.',
+    },
+    {
+      title: 'Pick your theme', mins: 2,
       say: 'This is **your** platformer. Is it a jungle, a castle, a candy world? Change the background, ground, and platform colors to fit your idea. A better hero is coming soon.',
     },
   ],
@@ -177,7 +201,7 @@ lesson({
   hook: 'Right now you have a toy. A game needs something to want and something to fear. Today you add a reward, a danger, and an ending.',
   steps: [
     {
-      title: 'Set up game variables', mins: 4,
+      title: 'Set up game variables', mins: 3,
       say: 'Add these at the top. We start with `won` and `lost` as false. Every part of your game can check them.',
       code: `let score = 0;
 let won = false;
@@ -191,10 +215,23 @@ let goalX = 360;`,
       check: /let\s+score/,
     },
     {
-      title: 'Grab a coin', mins: 10,
-      say: '`dist(x1, y1, x2, y2)` gives the distance between two points. It is the easy way to check if round things touch. `!` means **not**, so `!coinTaken` is true while the coin is still there. Add this above `// player`:',
+      title: 'Draw the coin', mins: 3,
+      say: 'A coin is a small yellow circle at `coinX`, `coinY`. Add this above `// player`:',
       code: `  // coin
-  if (!coinTaken) {
+  fill(255, 210, 50);
+  ellipse(coinX, coinY, 20, 20);
+`,
+      at: { before: '// player' },
+      check: /ellipse\s*\(\s*coinX/,
+    },
+    {
+      title: 'How far is the coin?', mins: 3,
+      say: '`dist(x1, y1, x2, y2)` gives the distance between two points, as one number. Type `text(round(dist(playerX, playerY, coinX, coinY)), 10, 24);` at the end of `draw()` and press Run. Walk toward the coin and watch the number shrink. Then delete that line.',
+    },
+    {
+      title: 'Grab the coin', mins: 7,
+      say: 'A small distance means the player is touching the coin. `!` means **not**, so `!coinTaken` is true while the coin is still there. Replace your two coin lines with this, so the coin is drawn and checked only until it is taken:',
+      code: `  if (!coinTaken) {
     fill(255, 210, 50);
     ellipse(coinX, coinY, 20, 20);
     if (dist(playerX + playerSize / 2, playerY + playerSize / 2, coinX, coinY) < 30) {
@@ -203,11 +240,11 @@ let goalX = 360;`,
     }
   }
 `,
-      at: { before: '// player' },
+      at: { replace: '  fill(255, 210, 50);\n  ellipse(coinX, coinY, 20, 20);\n' },
       check: [/dist\s*\(/, /!\s*\w+/],
     },
     {
-      title: 'Add a spike', mins: 8,
+      title: 'Add a spike', mins: 7,
       say: 'Spikes are triangles sitting on the ground. Touching one sets `lost`. We test a smaller box than the triangle, which feels fairer to players.',
       code: `  // spike
   fill(90);
@@ -269,7 +306,7 @@ let goalX = 360;`,
       ],
     },
     {
-      title: 'Playtest your level', mins: 5,
+      title: 'Playtest your level', mins: 4,
       say: 'Move the coin, spike, and flag so getting through feels satisfying. Try to beat it. Then ask a neighbor to try it without any hints, and watch what they do.',
     },
   ],
