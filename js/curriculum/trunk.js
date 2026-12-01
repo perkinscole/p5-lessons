@@ -358,8 +358,31 @@ function draw() {
       say: 'Run it. The ball leaves forever. To stop that, the code has to ask a question every frame: **has the ball passed the wall?**',
     },
     {
-      title: 'Bounce off the right wall', mins: 7,
-      say: 'If the ball is past the right edge, flip its direction. Multiplying speed by `-1` turns 3 into -3, which moves it left. `width` is the canvas width, provided by p5.',
+      title: 'See where the ball is', mins: 3,
+      say: 'You can see the ball, but not the number that places it. Print `ballX` on the canvas and watch it climb past 400, the width of the canvas.',
+      code: `
+  // show what ballX holds
+  fill(255);
+  textSize(16);
+  text("ballX is " + ballX, 10, 390);`,
+      at: { endOf: 'function draw' },
+      check: /text\s*\(/,
+    },
+    {
+      title: 'Ask a true or false question', mins: 3,
+      say: '`ballX > width` is a question with a `true` or `false` answer, called a **condition**. `>` means greater than, and `width` is the canvas width, provided by p5. Print the answer and watch it flip.',
+      code: '  text("past the wall: " + (ballX > width), 10, 370);',
+      at: { after: 'text("ballX is " + ballX, 10, 390);' },
+      check: /text\s*\([^)]*>\s*width/,
+      hint: 'Put the question in its own parentheses: (ballX > width).',
+    },
+    {
+      title: 'A minus sign means backwards', mins: 3,
+      say: 'Change `let speedX = 3;` to `let speedX = -3;` and press Run. A positive speed moves the ball right, and a negative speed moves it left. Then put `3` back.',
+    },
+    {
+      title: 'Bounce off the right wall', mins: 5,
+      say: 'If the ball is past the right edge, flip its direction. Multiplying speed by `-1` turns 3 into -3, which moves it left.',
       code: `
   if (ballX > width) {
     speedX = speedX * -1;
@@ -368,7 +391,7 @@ function draw() {
       check: /if\s*\([^)]*>[^)]*\)/,
     },
     {
-      title: 'All four walls', mins: 7,
+      title: 'All four walls', mins: 6,
       say: 'Now do the other walls yourself. You need **four** checks in all. `<` means less than, and `height` is the canvas height. Remember the top of the canvas is `y = 0`.',
       reveal: true,
       code: `  if (ballX < 0) {
@@ -385,7 +408,7 @@ function draw() {
       hint: 'The left wall is ballX < 0. Which variable and which comparison handle the bottom?',
     },
     {
-      title: 'Fix the sinking edge', mins: 4,
+      title: 'Fix the sinking edge', mins: 3,
       say: 'Look closely. The ball goes halfway through the wall, because `ballX` is its **center**. Its edge is 20 dots from the center, so change the first check.',
       code: 'if (ballX > width - 20) {',
       at: { replace: 'if (ballX > width) {' },
@@ -393,7 +416,7 @@ function draw() {
       hint: 'Your ball might be a different size. Use half of its width.',
     },
     {
-      title: 'Change color when it bounces', mins: 5,
+      title: 'Change color when it bounces', mins: 4,
       say: 'A condition can do anything, not just flip the speed. Make the ball change color on the bottom half of the canvas. **else** handles the other case:',
       code: `  if (ballY > height / 2) {
     fill(255, 100, 120);
@@ -404,7 +427,7 @@ function draw() {
       check: /\belse\b/,
     },
     {
-      title: 'Add a bounce counter', mins: 5,
+      title: 'Add a bounce counter', mins: 3,
       say: 'Add a variable that counts bounces off the right wall, and show it with `text`. Inside your if, add 1 to it. This is the same trick every score in every game uses.',
       reveal: true,
       edits: [
@@ -420,11 +443,12 @@ function draw() {
 bounces = bounces + 1;   // inside your if
 
 text("Bounces: " + bounces, 10, 26);   // in draw()`,
-      check: /text\s*\([^)]*\+/,
+      // The two readouts from earlier steps already use text with a +, so this needs a third.
+      check: /(?:text\s*\([^)]*\+[\s\S]*){3,}/,
       hint: 'Use "Bounces: " + yourVariable as the text.',
     },
     {
-      title: 'Bug hunt', mins: 5,
+      title: 'Bug hunt', mins: 3,
       reveal: true,
       say: 'Press **Add the starter code**. It has a bug: the square should turn red when the mouse is on the right half of the canvas. Find the wrong number and fix it.',
       code: `
@@ -451,7 +475,7 @@ text("Bounces: " + bounces, 10, 26);   // in draw()`,
     },
   ],
   stretch: ['Speed the ball up a little on every bounce.', 'Add a second ball with its own four variables.', 'Make the ball bounce off a paddle at your mouse.'],
-  reflect: '`==` asks if two values are exactly equal. The ball moves a few dots each frame. Why might `ballX == width` never be true? Try it and explain. Then name one place outside this lesson where an `if` would be useful.',
+  reflect: 'What question does your right-wall `if` ask, and what happens when the answer is true? Then name one place outside this lesson where an `if` would be useful.',
 });
 
 lesson({
@@ -493,7 +517,11 @@ function draw() {
       check: /random\s*\(/,
     },
     {
-      title: 'Add a score', mins: 4,
+      title: 'Squeeze the random range', mins: 3,
+      say: 'Change `random(20, 380)` to `random(180, 220)` and press Run. Every star now falls near the middle, because the two numbers are the lowest and highest it can pick. Then put `20, 380` back.',
+    },
+    {
+      title: 'Add a score', mins: 3,
       say: 'Make a variable for the score and display it.',
       edits: [
         { code: 'let score = 0;', at: { after: 'let starY = 0;' } },
@@ -508,20 +536,27 @@ text("Score: " + score, 10, 28);    // in draw()`,
       check: /text\s*\([^)]*\+/,
     },
     {
-      title: 'Did we catch it?', mins: 9,
-      say: 'This is **collision detection**, one of the most important ideas in games. A catch means *all* of these are true: the star is low enough, **and** it is right of the basket\'s left side, **and** it is left of the right side.\n\n`&&` means **and**: every part must be true.',
+      title: 'Is the star low enough?', mins: 4,
+      say: 'Start with one question: has the star fallen as low as the basket? Score a point when it has. Run it and notice the flaw: you score even when the basket is nowhere near.',
       code: `
-  if (starY > 350 && starX > basketX - 40 && starX < basketX + 40) {
+  if (starY > 350) {
     score = score + 1;
     starY = 0;
     starX = random(20, 380);
   }`,
       at: { before: '  if (starY > height) {' },
+      check: /if\s*\(\s*starY\s*>\s*\d+/,
+    },
+    {
+      title: 'Did we catch it?', mins: 6,
+      say: 'This is **collision detection**. A catch means *all* of these are true: the star is low enough, **and** it is right of the basket\'s left side, **and** it is left of the right side.\n\n`&&` means **and**: every part must be true.',
+      code: '  if (starY > 350 && starX > basketX - 40 && starX < basketX + 40) {',
+      at: { replace: '  if (starY > 350) {' },
       check: /if\s*\([^)]*&&[^)]*\)/,
       hint: 'Put && between each of the three comparisons.',
     },
     {
-      title: 'Add lives', mins: 6,
+      title: 'Add lives', mins: 5,
       say: 'A missed star should cost something. Add `lives`, subtract one in the "passed the bottom" check, and display it.',
       edits: [
         { code: 'let lives = 3;', at: { after: 'let score = 0;' } },
@@ -534,20 +569,27 @@ text("Lives: " + lives, 300, 28);`,
       check: /(\w+)\s*(?:=\s*\1\s*-|-=|--)/,
     },
     {
-      title: 'Game over', mins: 5,
-      say: 'The round should end when lives run out **or** when the player reaches 20 points. `||` means **or**: the condition is true if either side is true. `noLoop()` stops `draw()` from repeating. Add this at the end of `draw()`:',
+      title: 'Game over', mins: 3,
+      say: 'The round should end when lives run out. `noLoop()` stops `draw()` from repeating, so everything freezes. Add this at the end of `draw()`:',
       code: `
-  if (lives <= 0 || score >= 20) {
+  if (lives <= 0) {
     textSize(40);
     textAlign(CENTER);
     text("GAME OVER", 200, 200);
     noLoop();
   }`,
       at: { endOf: 'function draw' },
-      check: [/noLoop\s*\(\s*\)/, /\|\|/],
+      check: /noLoop\s*\(\s*\)/,
     },
     {
-      title: 'Make it get harder', mins: 7,
+      title: 'Or reach 20 points', mins: 3,
+      say: 'The round should also end when the player reaches 20 points. `||` means **or**: the condition is true if either side is true.',
+      code: '  if (lives <= 0 || score >= 20) {',
+      at: { replace: '  if (lives <= 0) {' },
+      check: /\|\|/,
+    },
+    {
+      title: 'Make it get harder', mins: 5,
       say: 'A good game gets harder as you improve. Add a `fallSpeed` variable, use it in place of the `4`, and raise it a little on each catch. Then change the colors and theme so it is your game, not mine.',
       reveal: true,
       edits: [
@@ -562,7 +604,7 @@ fallSpeed = fallSpeed + 0.3;      // on each catch`,
       hint: 'Create a variable for the speed, then add a small amount to it inside the catch check.',
     },
     {
-      title: 'Bug hunt', mins: 5,
+      title: 'Bug hunt', mins: 4,
       reveal: true,
       say: 'Press **Add the starter code**, then catch some stars. Your score gets stuck! Add `console.log(score);` above the bug to watch the number below your game. One `=` **sets** a value, and `===` **compares** two values. Fix the `if`.',
       code: `

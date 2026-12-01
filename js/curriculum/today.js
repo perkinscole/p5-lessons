@@ -60,6 +60,7 @@ const TODAY = {
       { term: 'random(low, high)', means: 'Gives a different number each time, so the game is not the same twice.' },
       { term: 'collision', means: 'Checking whether two things are touching, by comparing their positions.' },
       { term: 'lives', means: 'A variable that counts down. When it reaches 0, the game is over.' },
+      { term: '|| means "or"', means: 'True if either side is true. It ends the game on no lives or 20 points.' },
     ],
   },
   p1: {

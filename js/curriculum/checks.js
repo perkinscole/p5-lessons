@@ -50,16 +50,24 @@ export const CHECKS = {
     Q(4, "Which of these is input to a phone?", ["A tap on the screen", "The picture it shows", "The sound it plays"], 0, "Input is information coming in from the person using it."),
   ],
   t5: [
-    first(1, 'If `speedX` is 3, what is it after this line?', ['3', '0', '-3'], 2, 'Multiplying by -1 flips the direction.', 'speedX = speedX * -1;'),
-    Q(3, 'The ball is 40 wide. Why check `width - 20`?', ['So its edge touches the wall', 'To make it faster', 'To make it smaller'], 0, 'ballX is the center. The edge is 20 away.'),
+    first(4, 'If `speedX` is 3, what is it after this line?', ['3', '0', '-3'], 2, 'Multiplying by -1 flips the direction.', 'speedX = speedX * -1;'),
+    Q(6, 'The ball is 40 wide. Why check `width - 20`?', ['So its edge touches the wall', 'To make it faster', 'To make it smaller'], 0, 'ballX is the center. The edge is 20 away.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(6, "A door opens only if your card is valid. What is the condition?", ["The door", "Opening", "The card is valid"], 2, "A condition is the true-or-false question that decides."),
+    Q(9, "A door opens only if your card is valid. What is the condition?", ["The door", "Opening", "The card is valid"], 2, "A condition is the true-or-false question that decides."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    first(2, 'The canvas is 400 wide and `ballX` is 250. What is the answer?', ['true', 'false', '250'], 1, '250 is not greater than 400, so the answer is false.', 'ballX > width'),
+    Q(3, 'A ball has a speed of -5. Which way does it move?', ['Right', 'Left', 'It stays still'], 1, 'A negative speed makes x smaller each frame, and smaller x is to the left.'),
+    Q(7, '`ballY` is 100 and the canvas is 400 tall. Which lines run?', ['The `if` lines', 'The `else` lines', 'Both'], 1, '100 is not greater than 200, so the answer is false and the else lines run.', 'if (ballY > height / 2) {\n  fill(255, 100, 120);\n} else {\n  fill(120, 200, 255);\n}'),
   ],
   t6: [
-    first(2, 'When is this condition true?', ['When either part is true', 'When both parts are true', 'Never'], 1, '&& means and. Every part must be true.', 'if (starY > 350 && starX > 100) {'),
-    Q(4, 'When is this condition true?', ['Only if both are true', 'Never', 'If either one is true'], 2, '|| means or.', 'if (lives <= 0 || score >= 20) {'),
+    first(4, 'When is this condition true?', ['When either part is true', 'When both parts are true', 'Never'], 1, '&& means and. Every part must be true.', 'if (starY > 350 && starX > 100) {'),
+    Q(7, 'When is this condition true?', ['Only if both are true', 'Never', 'If either one is true'], 2, '|| means or.', 'if (lives <= 0 || score >= 20) {'),
     // The same idea somewhere else, to see whether it travels.
-    Q(6, "A ride needs you to be tall enough and have a ticket. Which operator fits?", ["&&", "||", "="], 0, "Both must be true, so it is \"and\"."),
+    Q(9, "A ride needs you to be tall enough and have a ticket. Which operator fits?", ["&&", "||", "="], 0, "Both must be true, so it is \"and\"."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(1, 'Which number can this never give?', ['25', '300', '500'], 2, 'random stays between its two numbers, so it never goes above 380.', 'random(20, 380)'),
+    Q(3, 'With only this check, when does the score go up?', ['Only on a catch', 'Whenever a star gets low', 'Never'], 1, 'It asks how low the star is, not where the basket is.', 'if (starY > 350) {'),
+    Q(6, 'What does `noLoop()` do?', ['Starts the game again', 'Stops `draw()` from repeating', 'Hides the star'], 1, 'draw() stops, so the game freezes on its last frame.'),
   ],
   p1: [
     first(1, 'What is `y` at the end?', ['104', '105', '103'], 1, 'y becomes 102, vy becomes 3, then y becomes 105.', 'let y = 100;\nlet vy = 2;\ny = y + vy;\nvy = vy + 1;\ny = y + vy;'),
