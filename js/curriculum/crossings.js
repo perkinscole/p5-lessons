@@ -400,21 +400,21 @@ lesson({
   hook: 'Real games have a title screen, a game, and an ending. Today your project gets all three by learning a pattern that every game uses: game states.',
   steps: [
     {
-      title: 'One variable to rule them', mins: 3,
+      title: 'One variable to rule them', mins: 2,
       say: 'A game is always in one **state**. A variable can hold it. Add this at the top.',
       code: 'let gameState = "title";\n',
       at: { top: true },
       check: /let\s+\w+\s*=\s*"/,
     },
     {
-      title: 'Rename your game loop', mins: 3,
+      title: 'Rename your game loop', mins: 2,
       say: 'All your gameplay now lives in `draw()`. Rename it to `playGame`, because `draw()` is about to get a new job. Your game will stop working for a moment, and that is fine.',
       code: 'function playGame() {',
       at: { replace: 'function draw() {' },
       check: /function\s+playGame/,
     },
     {
-      title: 'The new draw()', mins: 8,
+      title: 'The new draw()', mins: 7,
       say: 'Now `draw()` is a traffic controller: it checks the state and calls the right function. `else if` asks another question only when the ones before it were false, and the last `else` catches anything left over. Add this at the bottom.',
       code: `function draw() {
   if (gameState === "title") {
@@ -432,7 +432,7 @@ lesson({
       check: [/function\s+draw/, /else\s+if/, /===\s*"/],
     },
     {
-      title: 'A title screen', mins: 7,
+      title: 'A title screen', mins: 6,
       say: 'Give your game a name and a bold look. `textAlign(CENTER)` centers text at the `x` you give. We switch it back afterward so your score is not affected.',
       code: `function showTitle() {
   background(30, 30, 60);
@@ -448,7 +448,7 @@ lesson({
       check: /function\s+showTitle/,
     },
     {
-      title: 'An ending screen', mins: 7,
+      title: 'An ending screen', mins: 6,
       reveal: true,
       say: 'Write a function called `showEnding`. It should clear the screen, say whether the player won or lost, show the score, and say to click to play again.',
       code: `function showEnding() {
@@ -483,6 +483,14 @@ lesson({
       at: { end: true },
       check: /function\s+mousePressed/,
       hint: 'Inside `mousePressed`, check `gameState !== "play"`.',
+    },
+    {
+      title: 'Watch the state change', mins: 3,
+      say: 'Type `text(gameState, 10, 390);` as the last line inside `draw()` and press Run. It says title. Click, and it says play. Win or lose, and it says over. Then delete that line.',
+    },
+    {
+      title: 'Start somewhere else', mins: 2,
+      say: 'Change `let gameState = "title";` to `let gameState = "play";` and press Run. The game starts with no title screen, because `draw()` goes wherever the state says. Then put `"title"` back.',
     },
     {
       title: 'Decorate your screens', mins: 3,

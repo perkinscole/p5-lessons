@@ -426,7 +426,10 @@ export const CHECKS = {
     Q(2, 'When does `else if` get checked?', ['Always', 'Before the if', 'Only when the if was false'], 2, 'Once one branch runs, the rest are skipped.'),
     Q(5, 'Why call `resetGame()` when starting a round?', ['So old scores and positions are cleared', 'To draw the title', 'To load images'], 0, 'One call restores every starting value.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(6, "A phone shows a lock screen, then a home screen. What are those?", ["States", "Loops", "Parameters"], 0, "The phone is in one state at a time."),
+    Q(8, "A phone shows a lock screen, then a home screen. What are those?", ["States", "Loops", "Parameters"], 0, "The phone is in one state at a time."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(6, "The player clicks on the title screen. What does `gameState` become?", ["\"title\"", "\"play\"", "\"over\""], 1, "mousePressed resets the game and sets the state to \"play\"."),
+    Q(7, "A game begins with `gameState` set to \"play\". What is skipped?", ["The title screen", "The game", "The ending"], 0, "draw() shows whichever screen the state names, so it goes straight to the game."),
   ],
   c5: [
     first(1, 'What is `b` at the end?', ['2', '7', '9'], 1, 'temp held on to the 7.', 'let a = 7;\nlet b = 2;\nlet temp = a;\na = b;\nb = temp;'),
