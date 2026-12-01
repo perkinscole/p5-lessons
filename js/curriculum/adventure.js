@@ -313,7 +313,7 @@ lesson({
   hook: 'You just learned about functions at the Crossing. Now use them in your game, then meet the for loop, which grows a whole forest from one line.',
   steps: [
     {
-      title: 'Write a resetGame function', mins: 8,
+      title: 'Write a resetGame function', mins: 7,
       reveal: true,
       say: 'Use what you learned at the Crossing: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
       code: `function resetGame() {
@@ -341,7 +341,7 @@ lesson({
       check: [/function\s+keyPressed/, /resetGame\s*\(\s*\)\s*;/],
     },
     {
-      title: 'Your first for loop', mins: 10,
+      title: 'Your first for loop', mins: 8,
       say: 'A **for loop** repeats code while counting. It has three parts:\n\n`for (start; keep going while; change each time)`\n\nGrow a line of trees across the bottom of the map. Add this above `// pond`.',
       code: `  // tree line
   fill(40, 110, 60);
@@ -355,7 +355,15 @@ lesson({
       hint: 'Separate the three parts with semicolons, not commas.',
     },
     {
-      title: 'Loop with math', mins: 8,
+      title: 'See the counter', mins: 3,
+      say: 'The loop\'s variable `x` holds a different number on each pass. Type `text(x, x + 10, 370);` inside the loop\'s `{ }`, below the `ellipse` line, and press Run. Each of the trees shows the value `x` had when it was drawn. Then delete that line.',
+    },
+    {
+      title: 'Change the step', mins: 2,
+      say: 'The last part of the loop, `x = x + 40`, is how far `x` jumps each pass. Change the `40` to `80` and press Run. Half as many trees are drawn. Then put `40` back.',
+    },
+    {
+      title: 'Loop with math', mins: 7,
       reveal: true,
       say: 'Just below `background`, use a for loop to scatter 40 small flowers. Try an `x` of `(i * 97) % 400` and a `y` of `(i * 53) % 400`. `%` gives the remainder, which wraps big numbers back onto the canvas, so the pattern looks random but is not.',
       code: `
@@ -368,7 +376,7 @@ lesson({
       check: /(?:for\s*\([\s\S]*){2,}/,
     },
     {
-      title: 'Your scenery', mins: 5,
+      title: 'Your scenery', mins: 4,
       say: 'Use a loop to add scenery to fit your world: rocks, cacti, seaweed, torches. Try changing the numbers in the loop and watching the pattern change.',
     },
   ],
@@ -419,7 +427,7 @@ lesson({
       hint: 'The four-part overlap check from your bump code goes inside the loop. Use x and y in place of playerX and playerY.',
     },
     {
-      title: 'Use your helper', mins: 8,
+      title: 'Use your helper', mins: 7,
       reveal: true,
       say: 'Replace your whole bump check so it uses `hitsWall`. Test one direction at a time so the player still slides: call `hitsWall(playerX, oldY)` and undo `x` if it hits. Then call `hitsWall(playerX, playerY)` and undo `y` if it hits.',
       code: `// bump into walls
@@ -443,7 +451,11 @@ lesson({
       check: /if\s*\(\s*hitsWall\s*\(/,
     },
     {
-      title: 'Design your maze', mins: 8,
+      title: 'Look inside the list', mins: 3,
+      say: 'Type `text(walls.length, 10, 50);` at the end of `draw()` and press Run. It prints how many walls the list holds. Change `walls.length` to `walls[0].x` and it prints the first wall\'s `x`. Then delete that line.',
+    },
+    {
+      title: 'Design your maze', mins: 6,
       reveal: true,
       say: 'Add at least one more wall to your array, one line each, until you have a real maze. Keep the two walls beside the door, because they seal off the treasure. Check that the key can still be reached.',
       code: '  { x: 40, y: 280, w: 200, h: 30 },',

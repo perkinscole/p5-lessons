@@ -102,13 +102,18 @@ export const CHECKS = {
     Q(1, 'What makes a function actually run?', ['Calling it by name', 'Writing it', 'Saving the file'], 0, 'Writing it only teaches the computer. A call runs it.'),
     first(2, 'How many tiles does this draw?', ['4', '5', '6'], 1, 'x is 0, 40, 80, 120, 160. Then 200 is not under 200.', 'for (let x = 0; x < 200; x = x + 40) {\n  rect(x, 360, 38, 40);\n}'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "You must draw 100 fence posts. What saves you from writing 100 lines?", ["A for loop", "A bigger canvas", "A comment"], 0, "A loop repeats one piece of code as many times as you need."),
+    Q(6, "You must draw 100 fence posts. What saves you from writing 100 lines?", ["A for loop", "A bigger canvas", "A comment"], 0, "A loop repeats one piece of code as many times as you need."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(3, "What is the last value of `x` that runs?", ["160", "200", "240"], 0, "x is 0, 40, 80, 120, 160. Then 200 is not under 200, so the loop stops.", "for (let x = 0; x < 200; x = x + 40) {"),
+    Q(4, "A loop's step changes from 40 to 80. How many things does it draw?", ["Twice as many", "Half as many", "The same number"], 1, "The counter jumps twice as far, so it reaches the end in half the passes."),
   ],
   p5: [
     first(0, 'What is `plats[0].y` here?', ['10', '50', '20'], 2, 'The first item has y: 20. Counting starts at 0.', 'let plats = [{ x: 10, y: 20 }, { x: 50, y: 60 }];'),
-    Q(3, 'You add one more platform to the list. What else must you change?', ['Nothing', 'Every loop', 'The canvas size'], 0, '.length grows, so loops handle it.'),
+    Q(4, 'You add one more platform to the list. What else must you change?', ['Nothing', 'Every loop', 'The canvas size'], 0, '.length grows, so loops handle it.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "A music app keeps your playlist in order. What is the playlist?", ["A boolean", "An array", "A function"], 1, "An ordered list of items is an array."),
+    Q(5, "A music app keeps your playlist in order. What is the playlist?", ["A boolean", "An array", "A function"], 1, "An ordered list of items is an array."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(3, "A list holds 3 platforms. What is `platforms.length`?", ["2", "3", "4"], 1, "length is how many items the list holds."),
   ],
   p6: [
     first(1, 'What is left in the list?', ['[2, 3]', '[1, 3]', '[1, 2]'], 1, 'splice(1, 1) removes one item at position 1.', 'let a = [1, 2, 3];\na.splice(1, 1);'),
@@ -163,13 +168,18 @@ export const CHECKS = {
     Q(1, 'What makes `resetGame` actually run?', ['Writing it', 'Pressing Save', 'Calling resetGame()'], 2, 'A call runs the function.'),
     first(2, 'How many trees does this draw?', ['5', '4', '6'], 0, 'x is 0, 40, 80, 120, 160. Then 200 is not under 200.', 'for (let x = 0; x < 200; x = x + 40) {\n  ellipse(x, 390, 44, 44);\n}'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "You must plant 40 trees in a row. What saves you from writing 40 lines?", ["A comment", "A for loop", "A boolean"], 1, "A loop repeats one piece of code as many times as you need."),
+    Q(6, "You must plant 40 trees in a row. What saves you from writing 40 lines?", ["A comment", "A for loop", "A boolean"], 1, "A loop repeats one piece of code as many times as you need."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(3, "What is the last value of `x` that runs?", ["160", "200", "240"], 0, "x is 0, 40, 80, 120, 160. Then 200 is not under 200, so the loop stops.", "for (let x = 0; x < 200; x = x + 40) {"),
+    Q(4, "A loop's step changes from 40 to 80. How many things does it draw?", ["Twice as many", "Half as many", "The same number"], 1, "The counter jumps twice as far, so it reaches the end in half the passes."),
   ],
   a5: [
     first(0, 'What is `walls[1].x` here?', ['10', '70', '30'], 1, 'Counting starts at 0, so [1] is the second one.', 'let walls = [{ x: 10 }, { x: 70 }, { x: 30 }];'),
     Q(3, 'What does `hitsWall(x, y)` give back?', ['A number', 'A wall', 'true or false'], 2, 'return hands back the answer.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "You ask a calculator for 6 times 7 and it shows 42. What is the 42 like?", ["A parameter", "A return value", "A loop"], 1, "It is the answer handed back."),
+    Q(5, "You ask a calculator for 6 times 7 and it shows 42. What is the 42 like?", ["A parameter", "A return value", "A loop"], 1, "It is the answer handed back."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(4, "A list holds 2 walls. Which one is `walls[0]`?", ["The first", "The second", "Neither"], 0, "Counting starts at 0, so [0] is the first item."),
   ],
   a6: [
     Q(0, 'Does `won` become true?', ['Yes', 'No, two gems are left', 'No, the length is 1'], 1, 'The length is 2, not 0.', 'let gems = [1, 2];\nif (gems.length === 0) {\n  won = true;\n}'),
@@ -222,16 +232,21 @@ export const CHECKS = {
   s4: [
     first(2, 'What is `t` at the end?', ['6', '3', '2'], 0, 'The loop runs 3 times and adds 2 each time.', 'let t = 0;\nfor (let i = 0; i < 3; i = i + 1) {\n  t = t + 2;\n}'),
     Q(1, 'What makes `resetGame` actually run?', ['Calling resetGame()', 'Writing it', 'Pressing Save'], 0, 'A call runs the function.'),
-    Q(3, 'What is `410 % 400`?', ['400', '10', '1'], 1, '% gives the remainder, which wraps stars to the top.'),
+    Q(5, 'What is `410 % 400`?', ['400', '10', '1'], 1, '% gives the remainder, which wraps stars to the top.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "A clock goes from 59 seconds back to 0. Which operator makes numbers wrap like that?", ["%", "+", "&&"], 0, "% gives the remainder, so numbers wrap around."),
+    Q(6, "A clock goes from 59 seconds back to 0. Which operator makes numbers wrap like that?", ["%", "+", "&&"], 0, "% gives the remainder, so numbers wrap around."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(3, "What is the last value of `x` that runs?", ["160", "200", "240"], 0, "x is 0, 40, 80, 120, 160. Then 200 is not under 200, so the loop stops.", "for (let x = 0; x < 200; x = x + 40) {"),
+    Q(4, "A loop's step changes from 40 to 80. How many things does it draw?", ["Twice as many", "Half as many", "The same number"], 1, "The counter jumps twice as far, so it reaches the end in half the passes."),
   ],
   s5: [
     first(0, 'What does this log?', ['2', '3', '4'], 1, 'length counts the items.', 'let bullets = [1, 2, 3];\nconsole.log(bullets.length);'),
     Q(1, 'What does `push` do?', ['Removes the last item', 'Moves an item up', 'Adds an item to the end'], 2, 'Each shot adds one bullet.'),
     Q(2, 'Why loop backward when removing items?', ['Removing slides later items down, so forward loops skip one', 'It is faster to type', 'Bullets move up'], 0, 'Going backward, the items that slide are already checked.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "A new message arrives in a chat. Which array method adds it to the end?", ["splice()", "push()", "length"], 1, "push adds an item to the end of a list."),
+    Q(5, "A new message arrives in a chat. Which array method adds it to the end?", ["splice()", "push()", "length"], 1, "push adds an item to the end of a list."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(4, "Three bullets are flying and one leaves the top. What is `bullets.length`?", ["3", "2", "0"], 1, "That bullet is removed from the list, so two are left."),
   ],
   s6: [
     Q(0, 'What does this log?', ['5', 'true', '6'], 2, 'e.x starts at 5, and goes up by 1.', 'let e = { x: 5, alive: true };\ne.x = e.x + 1;\nconsole.log(e.x);'),
@@ -288,13 +303,19 @@ export const CHECKS = {
     Q(1, 'What makes `resetGame` actually run?', ['Writing it', 'Calling resetGame()', 'Pressing Save'], 1, 'A call runs the function.'),
     first(2, 'How many lights does this draw?', ['4', '6', '5'], 2, 'x is 0, 40, 80, 120, 160. Then 200 is not under 200.', 'for (let x = 0; x < 200; x = x + 40) {\n  ellipse(x, 8, 8, 8);\n}'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "You must draw 30 ceiling lights. What saves you from writing 30 lines?", ["A for loop", "A boolean", "A comment"], 0, "A loop repeats one piece of code as many times as you need."),
+    Q(6, "You must draw 30 ceiling lights. What saves you from writing 30 lines?", ["A for loop", "A boolean", "A comment"], 0, "A loop repeats one piece of code as many times as you need."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(3, "What is the last value of `x` that runs?", ["160", "200", "240"], 0, "x is 0, 40, 80, 120, 160. Then 200 is not under 200, so the loop stops.", "for (let x = 0; x < 200; x = x + 40) {"),
+    Q(4, "A loop's step changes from 40 to 80. How many things does it draw?", ["Twice as many", "Half as many", "The same number"], 1, "The counter jumps twice as far, so it reaches the end in half the passes."),
   ],
   m5: [
     first(2, 'What does this add to `memories`?', ['One object', 'Three lists', 'Nothing'], 0, 'push adds one item: this object.', 'memories.push({ x: 10, y: 20, move: "left" });'),
-    Q(4, 'How does nearest neighbor make its guess?', ['It picks at random', 'It copies the most similar memory', 'It uses the newest memory'], 1, 'It finds the closest example and reuses its answer.'),
+    Q(5, 'How does nearest neighbor make its guess?', ['It picks at random', 'It copies the most similar memory', 'It uses the newest memory'], 1, 'It finds the closest example and reuses its answer.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A store suggests what shoppers like you bought. Which idea is that closest to?", ["Nearest neighbor", "A for loop", "A sprite sheet"], 0, "It guesses from the most similar past examples."),
+    Q(7, "A store suggests what shoppers like you bought. Which idea is that closest to?", ["Nearest neighbor", "A for loop", "A sprite sheet"], 0, "It guesses from the most similar past examples."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(3, "The player stands still for a minute. What happens to `memories.length`?", ["It stays the same", "It keeps growing", "It goes to 0"], 0, "A memory is saved only after a move."),
+    Q(6, "What kind of value does `predictMove()` give back?", ["A number", "A word such as \"left\"", "true or false"], 1, "It returns the move stored in the nearest memory."),
   ],
   m6: [
     Q(1, 'What is `right` at the end?', ['0', '1', '2'], 1, 'The two guesses match, so it adds 1.', 'let guess = "left";\nlet real = "left";\nlet right = 0;\nif (guess === real) {\n  right = right + 1;\n}'),

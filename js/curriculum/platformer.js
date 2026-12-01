@@ -319,7 +319,7 @@ lesson({
   hook: 'You just learned about functions at the Crossing, so now put them to work in your own game. Then you meet the for loop, which lets one line of code draw a hundred things.',
   steps: [
     {
-      title: 'Write a resetGame function', mins: 8,
+      title: 'Write a resetGame function', mins: 7,
       reveal: true,
       say: 'Right now the only way to replay is to press Run. Use what you learned at the Crossing: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
       code: `function resetGame() {
@@ -346,7 +346,7 @@ lesson({
       check: /resetGame\s*\(\s*\)\s*;/,
     },
     {
-      title: 'Your first for loop', mins: 10,
+      title: 'Your first for loop', mins: 8,
       say: 'A **for loop** repeats code while counting. It has three parts:\n\n`for (start; keep going while; change each time)`\n\nReplace the plain ground rectangle with a row of tiles. Read it as: start `x` at 0, keep going while `x` is under the width, and add 40 each time.',
       code: `for (let x = 0; x < width; x = x + 40) {
     rect(x, 360, 38, 40);
@@ -356,7 +356,15 @@ lesson({
       hint: 'Separate the three parts with semicolons, not commas.',
     },
     {
-      title: 'Loop with math', mins: 8,
+      title: 'See the counter', mins: 3,
+      say: 'The loop\'s variable `x` holds a different number on each pass. Type `text(x, x + 8, 350);` inside the loop\'s `{ }`, below the `rect` line, and press Run. Each of the tiles shows the value `x` had when it was drawn. Then delete that line.',
+    },
+    {
+      title: 'Change the step', mins: 2,
+      say: 'The last part of the loop, `x = x + 40`, is how far `x` jumps each pass. Change the `40` to `80` and press Run. Half as many tiles are drawn. Then put `40` back.',
+    },
+    {
+      title: 'Loop with math', mins: 7,
       reveal: true,
       say: 'Just after `background`, draw a row of 5 clouds with a for loop that counts `i` from 0 to 4. Work out each cloud\'s `x` from `i`, such as `40 + i * 80`. For a zig-zag, add `(i % 2) * 30` to `y`. `%` gives the remainder, so `i % 2` flips between 0 and 1.',
       code: `
@@ -370,7 +378,7 @@ lesson({
       check: /(?:for\s*\([\s\S]*){2,}/,
     },
     {
-      title: 'Your scenery', mins: 5,
+      title: 'Your scenery', mins: 4,
       say: 'Use a loop to add scenery that fits your theme: fence posts, trees, lava bubbles, castle bricks. Change the numbers and watch how the pattern changes.',
     },
   ],
@@ -394,7 +402,7 @@ lesson({
       check: /let\s+\w+\s*=\s*\[\s*\{/,
     },
     {
-      title: 'Draw them all', mins: 8,
+      title: 'Draw them all', mins: 7,
       say: '`platforms.length` is how many items the list has, and `platforms[0]` is the **first**, because counting starts at 0. A loop visits each one in turn. Replace your old `rect` with this:',
       code: `for (let i = 0; i < platforms.length; i = i + 1) {
     let p = platforms[i];
@@ -404,7 +412,7 @@ lesson({
       check: /\.length/,
     },
     {
-      title: 'Land on any of them', mins: 11,
+      title: 'Land on any of them', mins: 10,
       reveal: true,
       say: 'Your old landing check only knows about one platform. Wrap it in a loop like the one you just wrote, and use `p.x`, `p.y`, `p.w`, and `p.h` in place of the old variables. Your game will work again when this is done.',
       code: `// landing on the platforms
@@ -434,6 +442,10 @@ lesson({
       hint: 'Copy your drawing loop first. Then move the whole landing check inside it.',
     },
     {
+      title: 'Look inside the list', mins: 3,
+      say: 'Type `text(platforms.length, 10, 50);` at the end of `draw()` and press Run. It prints 3, the number of platforms. Change `platforms.length` to `platforms[0].y` and it prints the first platform\'s `y`. Then delete that line.',
+    },
+    {
       title: 'Add one line, get a platform', mins: 4,
       reveal: true,
       say: 'Add a fourth platform by writing one more `{ }` line in your array, with `x`, `y`, `w`, and `h`. Press Run. You added a platform with **one line**, and all your loops handled it automatically. This is why programmers love arrays.',
@@ -443,7 +455,7 @@ lesson({
       hint: 'You need at least 4 platforms in the array. Do not forget the comma at the end of each line.',
     },
     {
-      title: 'Design your climb', mins: 6,
+      title: 'Design your climb', mins: 5,
       say: 'Rearrange the platforms into a level. The jump reaches about 120 dots high, so plan a route that is possible but takes some skill.',
     },
   ],

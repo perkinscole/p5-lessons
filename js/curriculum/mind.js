@@ -329,7 +329,7 @@ lesson({
   hook: 'You just learned about functions at the Crossing, so now put them to work in your own game. Then you meet the for loop, which draws a hundred things from one line.',
   steps: [
     {
-      title: 'Write a resetGame function', mins: 8,
+      title: 'Write a resetGame function', mins: 7,
       reveal: true,
       say: 'Use what you learned at the Crossing: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
       code: `function resetGame() {
@@ -358,7 +358,7 @@ lesson({
       check: [/function\s+keyPressed/, /resetGame\s*\(\s*\)\s*;/],
     },
     {
-      title: 'Your first for loop', mins: 10,
+      title: 'Your first for loop', mins: 8,
       say: 'A **for loop** repeats code while counting. It has three parts:\n\n`for (start; keep going while; change each time)`\n\nDraw a row of markers along the top of the arena. Add this just below `background`.',
       code: `
   // arena lights
@@ -372,7 +372,15 @@ lesson({
       hint: 'Separate the three parts with semicolons, not commas.',
     },
     {
-      title: 'Loop with math', mins: 8,
+      title: 'See the counter', mins: 3,
+      say: 'The loop\'s variable `x` holds a different number on each pass. Type `text(x, x, 30);` inside the loop\'s `{ }`, below the `ellipse` line, and press Run. Each of the lights shows the value `x` had when it was drawn. Then delete that line.',
+    },
+    {
+      title: 'Change the step', mins: 2,
+      say: 'The last part of the loop, `x = x + 40`, is how far `x` jumps each pass. Change the `40` to `80` and press Run. Half as many lights are drawn. Then put `40` back.',
+    },
+    {
+      title: 'Loop with math', mins: 7,
       reveal: true,
       say: 'Below your lights, use a for loop to scatter 40 small floor dots. Try an `x` of `(i * 97) % 400` and a `y` of `(i * 53) % 400`. `%` gives the remainder, which wraps big numbers back onto the canvas, so the pattern looks random but is not.',
       code: `
@@ -385,7 +393,7 @@ lesson({
       check: /(?:for\s*\([\s\S]*){2,}/,
     },
     {
-      title: 'Your scenery', mins: 5,
+      title: 'Your scenery', mins: 4,
       say: 'Use a loop to add scenery that fits your theme. Change the numbers and watch how the pattern changes.',
     },
   ],
@@ -405,7 +413,7 @@ lesson({
       check: /let\s+memories\s*=\s*\[\s*\]/,
     },
     {
-      title: 'Notice each move', mins: 6,
+      title: 'Notice each move', mins: 5,
       reveal: true,
       say: 'Whenever the player moves, store the direction in `lastMove`. Add one line inside each of your four movement checks, using `"left"`, `"right"`, `"up"`, or `"down"`.',
       edits: [
@@ -432,6 +440,10 @@ lastMove = "left";      // and the same for right, up, and down`,
       check: /memories\.push\s*\(\s*\{/,
     },
     {
+      title: 'Count them', mins: 2,
+      say: 'Type `text(memories.length, 10, 60);` at the end of `draw()` and press Run. Walk around and watch the number climb, one for each memory saved. Stand still and it stops. Then delete that line.',
+    },
+    {
       title: 'See the memories', mins: 5,
       reveal: true,
       say: 'Draw a small dot for every memory, using a for loop that runs to `memories.length`. Read each one with `memories[i]`. Put it just above `// player`. Then play, and watch your habits appear on the floor.',
@@ -445,7 +457,7 @@ lastMove = "left";      // and the same for right, up, and down`,
       check: /memories\s*\[\s*\w+\s*\]/,
     },
     {
-      title: 'Write nearest neighbor', mins: 12,
+      title: 'Write nearest neighbor', mins: 10,
       reveal: true,
       say: 'Here is the algorithm: look through every memory, find the one where the player was closest to where they are now, and guess they will do the same thing again. Press **Add the starter code**, then finish the TODO.',
       code: `function predictMove() {
@@ -482,7 +494,11 @@ lastMove = "left";      // and the same for right, up, and down`,
       hint: 'This is the same "best so far" idea as finding a high score.',
     },
     {
-      title: 'Let the bot use it', mins: 7,
+      title: 'Get a guess', mins: 2,
+      say: 'Type `text(predictMove(), 10, 60);` at the end of `draw()` and press Run. Walk to a place you have been before. It prints the move the bot expects from you there. Then delete that line.',
+    },
+    {
+      title: 'Let the bot use it', mins: 6,
       reveal: true,
       say: 'Instead of chasing where you are, the bot should head for where it predicts you will be. Replace the four chase rules. Make `targetX` and `targetY` start at the player, shift them 60 dots in the guessed direction, and chase that point.',
       code: `  let guess = predictMove();

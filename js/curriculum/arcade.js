@@ -284,7 +284,7 @@ lesson({
   hook: 'You just learned about functions at the Crossing, so now use them in your game. Then meet the for loop, which fills your sky with stars from just three lines.',
   steps: [
     {
-      title: 'Write a resetGame function', mins: 8,
+      title: 'Write a resetGame function', mins: 7,
       reveal: true,
       say: 'Use what you learned at the Crossing: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
       code: `function resetGame() {
@@ -312,7 +312,7 @@ lesson({
       check: /resetGame\s*\(\s*\)\s*;/,
     },
     {
-      title: 'Your first for loop', mins: 10,
+      title: 'Your first for loop', mins: 8,
       say: 'A **for loop** repeats code while counting. It has three parts:\n\n`for (start; keep going while; change each time)`\n\nDraw a row of 8 shield blocks above your ship. Add this above `// player`.',
       code: `  // shield blocks
   fill(90, 200, 140);
@@ -325,7 +325,15 @@ lesson({
       hint: 'Separate the three parts with semicolons, not commas.',
     },
     {
-      title: 'A scrolling starfield', mins: 8,
+      title: 'See the counter', mins: 3,
+      say: 'The loop\'s variable `x` holds a different number on each pass. Type `text(x, x, 285);` inside the loop\'s `{ }`, below the `rect` line, and press Run. Each of the shield blocks shows the value `x` had when it was drawn. Then delete that line.',
+    },
+    {
+      title: 'Change the step', mins: 2,
+      say: 'The last part of the loop, `x = x + 50`, is how far `x` jumps each pass. Change the `50` to `100` and press Run. Half as many shield blocks are drawn. Then put `50` back.',
+    },
+    {
+      title: 'A scrolling starfield', mins: 7,
       reveal: true,
       say: 'Just below `background`, draw 50 stars with a for loop. Give each star an `x` of `(i * 83) % 400` and a `y` of `(i * 47 + frameCount) % 400`. Adding `frameCount` makes them move, and `%` gives the remainder, which wraps a star back to the top.',
       code: `
@@ -341,7 +349,7 @@ lesson({
       check: /(?:for\s*\([\s\S]*){2,}/,
     },
     {
-      title: 'Make it your sky', mins: 5,
+      title: 'Make it your sky', mins: 4,
       say: 'Change the loop to fit your theme: faster stars, snow, bubbles, embers. Try a second loop with bigger, slower stars behind them. That is called **parallax**, and it adds depth.',
     },
   ],
@@ -376,7 +384,7 @@ lesson({
       check: /\.push\s*\(\s*\{/,
     },
     {
-      title: 'Loop backward and remove', mins: 11,
+      title: 'Loop backward and remove', mins: 10,
       say: '`splice(i, 1)` removes one item at position `i`.\n\nHere is a sneaky bug: removing an item slides everything after it down one place, so a forward loop would skip the next one. Looping **backward** avoids it. Replace your old bullet block:',
       code: `// bullets
   fill(255, 240, 120);
@@ -400,7 +408,7 @@ lesson({
       check: /\.splice\s*\(/,
     },
     {
-      title: 'Check every bullet', mins: 9,
+      title: 'Check every bullet', mins: 8,
       reveal: true,
       say: 'The hit test only knows about one bullet, and `bulletActive` is gone. Rewrite it as a loop over `bullets`, using the same backward loop. If a bullet is close to the enemy, remove it, add to the score, and send the enemy back to the top. `break` stops the loop early, which you want once one bullet has hit.',
       code: `// did a bullet hit?
@@ -425,7 +433,11 @@ lesson({
       check: /(?:\.length[\s\S]*){2,}/,
     },
     {
-      title: 'Fix the restart', mins: 4,
+      title: 'Count the bullets', mins: 3,
+      say: 'Type `text(bullets.length, 10, 50);` at the end of `draw()` and press Run. Fire quickly and watch the number rise. It falls again as each bullet leaves the top or hits. Then delete that line.',
+    },
+    {
+      title: 'Fix the restart', mins: 3,
       reveal: true,
       say: 'Your `resetGame` still mentions `bulletActive`. Make it empty the list instead. Then fire away, and try printing `bullets.length` on screen to watch the list grow and shrink.',
       code: 'bullets = [];',
