@@ -577,11 +577,10 @@ export async function viewLesson(main, id, previewPath) {
     const q = item.ask;
     const { buttons, feedback } = quizButtons(q, () => setTimeout(() => { if (flow[stepIndex] === item) drawStep(); }, 900));
     return h('div.read-first',
-      h('p.read-first-tag', '🔎 Read it first'),
       h('div.quiz-q', h('div.read-row', pronounce(md(q.q)), readButton(() => `${q.q} ${q.options.map((o, i) => `Choice ${i + 1}: ${o}.`).join(' ')}`))),
       q.code && snippet(q.code, q.code.includes('\n')),
       buttons, feedback,
-      h('p.read-first-note', 'Answer to see the code to add.'));
+      h('p.read-first-note', 'Answer this first. Then you get the coding step.'));
   };
 
   const finishPane = () => {
@@ -717,7 +716,7 @@ export async function viewLesson(main, id, previewPath) {
     const s = item.step;
     const wait = pending(item);
     const { brief, more } = briefOf(s);
-    if (getSettings().autoRead) speak(brief);
+    if (getSettings().autoRead) speak(wait ? brief.split(/\n\s*\n/).slice(0, -1).join(' ') || brief : brief);
     const passing = s.check && stepPasses(s, allCode());
     const display = shownCode(s);
     const codeBlock = display !== undefined && h('div.snippet-wrap',
@@ -746,12 +745,18 @@ export async function viewLesson(main, id, previewPath) {
       }, 'Add the starter code'));
     const kind = kindOf(s);
     const nextLabel = () => (kind === 'read' ? 'Got it, next' : !s.check || stepPasses(s, allCode()) ? 'Next' : 'Skip for now');
+    // A read-first question gets the card to itself: the idea, then the question, and nothing about
+    // what to type. The teacher found a question and a coding instruction on one card confusing.
+    // The coding step (the brief's last paragraph, the place and the code) comes once it is answered.
+    const idea = brief.split(/\n\s*\n/).slice(0, -1).join('\n\n') || brief;
+    const shown = wait ? idea : brief;
     stepBox.append(...[
-      h(`p.step-kind.${kind}`, h('b', kind === 'do' ? '✏️ Your turn' : '👀 Just read'), h('small', `Step ${flow[stepIndex].n + 1} of ${lesson.steps.length}`)),
+      wait ? h('p.step-kind.ask', h('b', '🔎 Question first'), h('small', `Step ${flow[stepIndex].n + 1} of ${lesson.steps.length}`))
+        : h(`p.step-kind.${kind}`, h('b', kind === 'do' ? '✏️ Your turn' : '👀 Just read'), h('small', `Step ${flow[stepIndex].n + 1} of ${lesson.steps.length}`)),
       h('h2', s.title),
-      h('div.step-do', h('div.read-row', pronounce(md(brief), todayIdeas, openToday), readButton(() => brief))),
+      h('div.step-do', { class: wait ? 'idea-only' : '' }, h('div.read-row', pronounce(md(shown), todayIdeas, openToday), readButton(() => shown))),
       // A list of color names to try, each beside the color it makes.
-      s.palette && h('ul.palette', { 'aria-label': 'Color names you can use' }, s.palette.map((name) => h('li', h('i', { style: `background:${name}`, 'aria-hidden': 'true' }), h('code', `'${name}'`)))),
+      s.palette && !wait && h('ul.palette', { 'aria-label': 'Color names you can use' }, s.palette.map((name) => h('li', h('i', { style: `background:${name}`, 'aria-hidden': 'true' }), h('code', `'${name}'`)))),
       wait && readFirst(item),
       item.ask && !wait && !preview && h('p.read-first-done', '✓ ', md(item.ask.why)),
       placeBox,
@@ -765,8 +770,8 @@ export async function viewLesson(main, id, previewPath) {
       s.action === 'share' && h('button.btn.primary', { onclick: toggleShare }, 'Share to Arcade'),
       s.action === 'teachable' && h('a.btn.primary', { href: 'https://teachablemachine.withgoogle.com/train/image', target: '_blank', rel: 'noopener noreferrer' }, 'Open Teachable Machine ↗'),
       s.hint && !passing && !wait && h('details.hint', h('summary', 'Hint'), md(s.hint)),
-      more && h('details.hint', h('summary', 'Why?'), md(more), readButton(() => more, 'Read the explanation aloud')),
-      s.check && h('p.step-check', { class: passing ? 'ok' : 'wait' }, passing ? '✓ Done' : 'Not done yet'),
+      more && !wait && h('details.hint', h('summary', 'Why?'), md(more), readButton(() => more, 'Read the explanation aloud')),
+      s.check && !wait && h('p.step-check', { class: passing ? 'ok' : 'wait' }, passing ? '✓ Done' : 'Not done yet'),
       isStudent && confusingButton(id, `step:${flow[stepIndex].n}`, myFlags),
       h('div.row.step-nav',
         stepIndex > 0 && h('button.btn', { onclick: () => { stepIndex--; drawStep(); } }, 'Back'),
@@ -1052,7 +1057,7 @@ export async function viewLesson(main, id, previewPath) {
     if (idle > 25 && nudged < 1) {
       nudged = 1;
       // What to look at depends on the step: where the code goes, an answer to pick, or the way on.
-      const targets = !item ? ['.btn.primary.big'] : item.quiz ? (answered.has(item.quiz) ? ['.step-nav .btn.primary'] : ['.step-kind', '.quiz-options']) : pending(item) ? ['.read-first-tag', '.quiz-options'] : todo ? ['.step-kind', '.step-place', '.snippet'] : ['.step-nav .step-next'];
+      const targets = !item ? ['.btn.primary.big'] : item.quiz ? (answered.has(item.quiz) ? ['.step-nav .btn.primary'] : ['.step-kind', '.quiz-options']) : pending(item) ? ['.step-kind', '.quiz-options'] : todo ? ['.step-kind', '.step-place', '.snippet'] : ['.step-nav .step-next'];
       targets.forEach((sel) => { const el = stepBox.querySelector(sel); if (el) el.classList.add(NUDGE); });
     }
     if (idle > 50 && nudged < 2 && todo) {

@@ -1063,7 +1063,7 @@ body.in-workspace .navs a.nav:not([href='#/']) { display: revert; }
 .quiz-option.wrong { background: var(--paper-2); color: var(--ink-2); text-decoration: line-through; opacity: .7; }
 
 /* A question to read before the code to add is shown. */
-.read-first { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; border: 3px solid var(--line); border-radius: 4px; background: var(--paper-2); }
+.read-first { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 3px solid var(--line); border-radius: 4px; background: var(--paper-2); }
 .read-first-tag { margin: 0 -12px; padding: 6px 12px; background: var(--step-ask); color: #2b2350; border-bottom: 3px solid var(--line); font: 400 1.05rem var(--font-display); letter-spacing: .02em; }
 .read-first .quiz-q { font-size: 1.1rem; }
 .read-first-note { margin: 0; font-size: .88rem; color: var(--ink-2); }
@@ -1416,3 +1416,6 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .pj-help-btn:hover { background: #ef3d3d; color: #fff; }
 @keyframes alert-pulse { 0%, 100% { box-shadow: 0 .5vh 0 #7a0d0d, 0 0 0 0 rgba(217, 43, 43, .75); } 50% { box-shadow: 0 .5vh 0 #7a0d0d, 0 0 0 1.4vh rgba(217, 43, 43, 0); } }
 @media (prefers-reduced-motion: reduce) { .pj-hand, .pj-help-btn, .pj-other.needs-help, .pj-person.walking img { animation: none; } }
+/* A read-first question's card shows only the idea, in ordinary weight: there is nothing to do yet. */
+.step-kind.ask { background: var(--step-ask); color: #2b2350; }
+.step-do.idea-only .md p { font-weight: 400; font-size: 1em; }

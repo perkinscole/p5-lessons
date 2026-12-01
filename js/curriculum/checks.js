@@ -37,7 +37,9 @@ export const CHECKS = {
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
     Q(3, 'Where does this circle appear?', ['x = 300', 'x = 100', 'x = 20'], 0, 'The computer uses the value the name holds, which is 300.', 'let spot = 300;\nellipse(spot, 100, 20, 20);'),
     Q(3, 'A variable is used in five places. How many lines set its starting value?', ['Five', 'One', 'None'], 1, 'Only its `let` line. Every place that uses the name follows it.'),
-    Q(7, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The word `function`', 'The `;` at the end of a line'], 0, 'A score is a value the game must remember and change.'),
+    Q(9, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The word `function`', 'The `;` at the end of a line'], 0, 'A score is a value the game must remember and change.'),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(8, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back."),
   ],
   t4: [
     first(1, 'The mouse is at x = 100. Where is this circle?', ['x = 100', 'x = 120', 'x = 80'], 1, 'The computer works out 100 + 20.', 'ellipse(mouseX + 20, 200, 30, 30);'),

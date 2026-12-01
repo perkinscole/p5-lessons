@@ -193,7 +193,7 @@ function draw() {
       check: /\blet\s+\w+\s*=/,
     },
     {
-      title: 'Use the name', mins: 5,
+      title: 'Use the name', mins: 4,
       say: 'Wherever you write `saucerX`, the computer looks in the box and uses the value it finds. Right now that is 50, so the saucer looks the same. The difference is that the two shapes now share **one** number.',
       edits: [
         { code: 'ellipse(saucerX, 120, 90, 30);', at: { replace: 'ellipse(50, 120, 90, 30);' } },
@@ -205,7 +205,7 @@ ellipse(saucerX, 108, 40, 30);`,
       check: /ellipse\s*\(\s*[a-zA-Z_]\w*\s*,/,
     },
     {
-      title: 'One name, one change', mins: 4,
+      title: 'One name, one change', mins: 3,
       say: 'Change the `50` in your `let` line to `300` and press Run. Both shapes move together, because both use `saucerX`. You changed one number in one place, and everything that uses the name followed. Then put `50` back.\n\nThis is the first reason programmers use variables: a value that is used in many places is written once.',
     },
     {
@@ -228,29 +228,35 @@ ellipse(saucerX, 108, 40, 30);`,
       hint: 'The form is: myVariable = myVariable + 2;',
     },
     {
-      title: 'Try removing background()', mins: 3,
+      title: 'Try removing background()', mins: 2,
       say: 'Comment out `background` by putting `//` in front of it, then Run. You get a smear, because old frames never get painted over. Now remove the `//`. Clearing and redrawing every frame is how all animation works.',
     },
     {
-      title: 'Your own variable', mins: 5,
-      say: 'Now do all three yourself. **Make** a second variable with `let` at the top, **use** it in a new shape, and **change** it at the end of `draw()`. It could be a falling meteor, a rising moon, or a growing planet.',
-      reveal: true,
-      edits: [
-        { code: 'let meteorY = 0;', at: { after: 'let saucerX = 50;' } },
-        { code: `
+      title: 'A second variable', mins: 2,
+      say: 'Now add a second moving thing: a meteor that falls. It needs its own variable. Make it at the top, below your first one.',
+      code: 'let meteorY = 0;',
+      at: { after: 'let saucerX = 50;' },
+      check: /\blet[\s\S]+\blet\s+\w+/,
+    },
+    {
+      title: 'Use it in a shape', mins: 3,
+      say: 'Use `meteorY` as the `y` of a new circle. Add this at the end of `draw()`. The meteor sits at the top, because `meteorY` is 0 and never changes.',
+      code: `
   // falling meteor
   fill('orange');
-  ellipse(300, meteorY, 24, 24);
-  meteorY = meteorY + 3;`, at: { endOf: 'function draw' } },
-      ],
-      show: `let meteorY = 0;   // make it, at the top
-
-// inside draw():
-fill('orange');
-ellipse(300, meteorY, 24, 24);   // use it
-meteorY = meteorY + 3;           // change it`,
-      check: /\blet[\s\S]+\blet\s+\w+/,
-      hint: 'You need three things: a let line at the top, the name inside a shape, and a line that changes it.',
+  ellipse(300, meteorY, 24, 24);`,
+      at: { endOf: 'function draw' },
+      check: /ellipse\s*\(\s*\d+\s*,\s*[a-zA-Z_]\w*\s*,/,
+    },
+    {
+      title: 'Make it fall', mins: 3,
+      say: 'The meteor needs the same kind of line that moves the saucer. Write one line at the end of `draw()` that makes `meteorY` become its old value plus 3.',
+      reveal: true,
+      code: '  meteorY = meteorY + 3;',
+      at: { after: 'ellipse(300, meteorY, 24, 24);' },
+      show: 'saucerX = saucerX + 2;   // your saucer line. Write one like it for meteorY.',
+      check: /meteorY\s*(?:=\s*meteorY\s*[+\-*/]|[+\-*/]=|\+\+)/,
+      hint: 'Copy the shape of your saucer line. Use `meteorY` in both places, and 3 where the saucer has 2.',
     },
   ],
   stretch: ['Make something grow by putting a variable in the width of an ellipse.', 'Make the background slowly change color using a variable.', 'Add a third variable for the saucer\'s speed, and use it in place of the 2.'],
