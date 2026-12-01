@@ -32,7 +32,7 @@ function draw() {
       hint: 'Use `let`, like your other variables.',
     },
     {
-      title: 'Walk in four directions', mins: 9,
+      title: 'Walk in four directions', mins: 7,
       say: '`keyIsDown()` checks if a key is held, every frame. Each arrow changes `x` or `y`. Remember up means a **smaller** `y`. Add this above `// player`. Click the canvas so it can hear your keys.',
       code: `  // movement
   if (keyIsDown(LEFT_ARROW)) {
@@ -52,6 +52,10 @@ function draw() {
       check: /(?:keyIsDown\s*\([\s\S]*){4,}/,
     },
     {
+      title: 'One number, four directions', mins: 2,
+      say: 'All four arrow checks use `speed`. Change `let speed = 3;` to `let speed = 8;` and press Run. Every direction gets faster at once. Then put `3` back.',
+    },
+    {
       title: 'Stay in the world', mins: 4,
       reveal: true,
       say: 'Keep your hero on the map. `constrain(value, low, high)` keeps a number inside a range. Use it on both `playerX` and `playerY`.',
@@ -63,23 +67,33 @@ function draw() {
       hint: 'The highest value allowed is `width - playerSize`.',
     },
     {
-      title: 'Add a pond', mins: 8,
-      say: 'Let\'s make the world affect the player. Draw a pond, then slow the player while inside it. We use `dist()` to test how far they are from the pond\'s center. `else` handles the case where they are out of the water. Add this above `// movement`:',
+      title: 'Add a pond', mins: 2,
+      say: 'Draw a pond: a blue circle 140 wide with its center at (280, 280). Add this above `// movement`:',
       code: `  // pond
   fill(70, 140, 210);
   ellipse(280, 280, 140, 140);
-  if (dist(playerX + 15, playerY + 15, 280, 280) < 70) {
-    speed = 1;
-  } else {
-    speed = 3;
-  }
 
 `,
       at: { before: '// movement' },
+      check: /ellipse\s*\(\s*280/,
+    },
+    {
+      title: 'How far is the pond?', mins: 3,
+      say: '`dist(x1, y1, x2, y2)` gives the distance between two points, as one number. Type `text(round(dist(playerX + 15, playerY + 15, 280, 280)), 10, 24);` at the end of `draw()` and press Run. Walk into the pond and watch the number drop below 70. Then delete that line.',
+    },
+    {
+      title: 'Slow down in the water', mins: 5,
+      say: 'Make the world affect the player. The pond\'s edge is 70 from its center, so a distance under 70 means the player is in the water. `else` handles the other case, when they are out of it. Add this below the pond\'s `ellipse` line:',
+      code: `  if (dist(playerX + 15, playerY + 15, 280, 280) < 70) {
+    speed = 1;
+  } else {
+    speed = 3;
+  }`,
+      at: { after: 'ellipse(280, 280, 140, 140);' },
       check: [/dist\s*\(/, /\belse\b/],
     },
     {
-      title: 'Pick your world', mins: 6,
+      title: 'Pick your world', mins: 4,
       say: 'Is this a forest? A desert? The ocean floor? Change the colors and add some scenery with shapes. Draw it above your player so the player appears on top.',
     },
   ],
@@ -114,14 +128,18 @@ rect(wallX, wallY, wallW, wallH);`,
       hint: 'Try 150, 60, 40, and 220. Then use all four in one `rect`.',
     },
     {
-      title: 'Remember where you were', mins: 5,
+      title: 'Remember where you were', mins: 4,
       say: 'Here is the trick: **save the old position, move, then undo the move if you hit something.** Add this just above `// movement`. These variables are only needed during this frame, so they live inside `draw()`.',
       code: '  let oldX = playerX;\n  let oldY = playerY;\n',
       at: { before: '// movement' },
       check: /let\s+\w+\s*=\s*playerX/,
     },
     {
-      title: 'Check for overlap', mins: 12,
+      title: 'Undo every move', mins: 3,
+      say: 'See what "undo" does before you use it. Type `playerX = oldX;` just above `// player` and press Run. Left and right do nothing now, because each move is taken back in the same frame. Up and down still work. Then delete that line.',
+    },
+    {
+      title: 'Check for overlap', mins: 11,
       say: 'Two rectangles overlap when all four of these are true:\n\n- A\'s left is before B\'s right\n- A\'s right is after B\'s left\n- A\'s top is above B\'s bottom\n- A\'s bottom is below B\'s top\n\nThis is called **AABB collision**. Add it above `// wall`.',
       code: `  // bump into the wall
   if (playerX < wallX + wallW &&
@@ -138,7 +156,11 @@ rect(wallX, wallY, wallW, wallH);`,
       hint: 'Sketch two rectangles on paper and label each edge. It helps a lot.',
     },
     {
-      title: 'Slide along walls', mins: 8,
+      title: 'Break one check', mins: 3,
+      say: 'All four checks must be true at once. Change the first `&&` to `||` and press Run. The player is stuck at the start, far from the wall, because one true check is now enough. Then put `&&` back.',
+    },
+    {
+      title: 'Slide along walls', mins: 7,
       say: 'Try walking diagonally into the wall. You stick to it! That is because we undo both directions at once. Better: undo only the `x` move, then check whether you are still overlapping. Only then undo `y`. Change the two undo lines to this:',
       code: `    // try keeping the y move, and undo only x
     playerX = oldX;
@@ -149,7 +171,7 @@ rect(wallX, wallY, wallW, wallH);`,
       check: /playerX\s*=\s*\w+/,
     },
     {
-      title: 'Build a maze', mins: 6,
+      title: 'Build a maze', mins: 3,
       say: 'Add a second wall using a new set of variables, and try to make the player go a certain way. Writing the same thing twice feels clumsy, doesn\'t it? Arrays will solve that soon.',
     },
   ],
@@ -162,7 +184,7 @@ lesson({
   hook: 'A locked door is a promise: there is something good on the other side. Today your world gets a puzzle, a danger, and a prize.',
   steps: [
     {
-      title: 'Game variables', mins: 4,
+      title: 'Game variables', mins: 3,
       say: 'Booleans hold true or false, which fits this game well: do you have the key? Add these at the top.',
       code: `let score = 0;
 let won = false;
@@ -178,7 +200,7 @@ let treasureY = 40;`,
       check: /let\s+\w+\s*=\s*false/,
     },
     {
-      title: 'Pick up the key', mins: 8,
+      title: 'Pick up the key', mins: 7,
       say: 'Draw the key until it is collected. `!hasKey` reads as "not hasKey". Add this above `// player`.',
       code: `  // key
   if (!hasKey) {
@@ -194,7 +216,11 @@ let treasureY = 40;`,
       check: /if\s*\(\s*!\s*\w+/,
     },
     {
-      title: 'A door that checks', mins: 10,
+      title: 'Watch hasKey flip', mins: 3,
+      say: 'You cannot see `hasKey`, only the key. Type `text("hasKey is " + hasKey, 10, 24);` at the end of `draw()` and press Run. It says false. Pick up the key and it says true. Then delete that line.',
+    },
+    {
+      title: 'A door that checks', mins: 8,
       say: 'The door blocks you unless you have the key. Combine the AABB check with `!hasKey`, using the same undo trick as your wall. Add this above `// player`.',
       code: `  // door
   if (!hasKey) {
@@ -209,6 +235,10 @@ let treasureY = 40;`,
 `,
       at: { before: '// player' },
       check: /(?:if\s*\(\s*!\s*\w+[\s\S]*){2,}/,
+    },
+    {
+      title: 'Start with the key', mins: 2,
+      say: 'Change `let hasKey = false;` to `let hasKey = true;` and press Run. There is no key and no door, because both are drawn only while `!hasKey` is true. Then put `false` back.',
     },
     {
       title: 'Lava pit', mins: 6,
@@ -241,7 +271,7 @@ let treasureY = 40;`,
       hint: 'Join `hasKey` and a `dist` check with `&&`. Under 30 counts as close.',
     },
     {
-      title: 'Show what happened', mins: 6,
+      title: 'Show what happened', mins: 5,
       reveal: true,
       say: 'Press **Add the starter code** to show the score. Finish the TODOs, so the game says when the player wins or loses. Then try to win without the key.',
       code: `

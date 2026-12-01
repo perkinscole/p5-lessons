@@ -133,23 +133,31 @@ export const CHECKS = {
   a1: [
     first(1, 'What is `x` at the end?', ['4', '16', '7'], 0, 'Subtract 3 twice from 10.', 'let speed = 3;\nlet x = 10;\nx = x - speed;\nx = x - speed;'),
     Q(1, 'Which key should make `playerY` smaller?', ['Down', 'Up', 'Left'], 1, 'Up means a smaller y.'),
-    Q(3, 'When does the `else` part run?', ['Always', 'When the if is true', 'When the if is false'], 2, 'else handles the other case.'),
+    Q(6, 'When does the `else` part run?', ['Always', 'When the if is true', 'When the if is false'], 2, 'else handles the other case.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "A game has one `speed` variable used by all four arrow keys. Why is that useful?", ["One change speeds up every direction", "It makes the canvas bigger", "It removes the need for keys"], 0, "A value written once can be changed once."),
+    Q(7, "A game has one `speed` variable used by all four arrow keys. Why is that useful?", ["One change speeds up every direction", "It makes the canvas bigger", "It removes the need for keys"], 0, "A value written once can be changed once."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(5, 'The pond is 140 wide. How far is its edge from its center?', ['140', '70', '280'], 1, 'The edge is half the width from the center. Half of 140 is 70.'),
+    first(6, 'The player is 90 from the pond\'s center. What is `speed`?', ['1', '3', '90'], 1, '90 is not under 70, so the answer is false and the else line runs.', 'if (dist(playerX, playerY, 280, 280) < 70) {\n  speed = 1;\n} else {\n  speed = 3;\n}'),
   ],
   a2: [
     first(1, 'What is `x` at the end?', ['55', '50', '5'], 1, 'The last line undoes the move.', 'let oldX = 50;\nlet x = 50;\nx = x + 5;\nx = oldX;'),
     Q(1, 'Why save `oldX` before moving?', ['So you can undo the move', 'To go faster', 'To draw a wall'], 0, 'If you hit a wall, you go back.'),
-    Q(2, 'For two boxes to overlap, how many of the four checks must be true?', ['One', 'Two', 'All four'], 2, 'That is why the checks use &&.'),
+    Q(3, 'For two boxes to overlap, how many of the four checks must be true?', ['One', 'Two', 'All four'], 2, 'That is why the checks use &&.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "A robot vacuum stops when it reaches a wall. What is it checking for?", ["A collision", "A loop", "A color"], 0, "It checks whether it is touching something."),
+    Q(6, "A robot vacuum stops when it reaches a wall. What is it checking for?", ["A collision", "A loop", "A color"], 0, "It checks whether it is touching something."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(2, 'A line sets `playerX = oldX` every frame. What can the player still do?', ['Move left and right', 'Move up and down', 'Nothing'], 1, 'Only the x move is taken back. Nothing undoes y.'),
+    Q(4, 'With `||` between two checks, how many must be true?', ['Both', 'Just one', 'Neither'], 1, '|| means or, so one true check is enough. That is why the player got stuck.'),
   ],
   a3: [
     first(1, 'What happens when this runs?', ['Nothing', 'The game stops', 'It logs locked'], 2, '`!hasKey` is true when hasKey is false.', 'let hasKey = false;\nif (!hasKey) {\n  console.log("locked");\n}'),
     Q(1, 'What does `hasKey` hold?', ['A number', 'true or false', 'A color'], 1, 'It is a boolean.'),
-    Q(2, 'When does the door block you?', ['When you do not have the key', 'When you have the key', 'Always'], 0, '!hasKey is true when you have no key.'),
+    Q(3, 'When does the door block you?', ['When you do not have the key', 'When you have the key', 'Always'], 0, '!hasKey is true when you have no key.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A vending machine gives a snack only after you pay. What does it remember?", ["Its state: paid or not paid", "The weather", "Your name"], 0, "State is what has happened so far."),
+    Q(7, "A vending machine gives a snack only after you pay. What does it remember?", ["Its state: paid or not paid", "The weather", "Your name"], 0, "State is what has happened so far."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(4, 'The game starts with `hasKey` as true. What does the player see?', ['No key and no door', 'A locked door', 'Two keys'], 0, 'Both are drawn only while !hasKey is true.'),
   ],
   a4: [
     Q(1, 'What makes `resetGame` actually run?', ['Writing it', 'Pressing Save', 'Calling resetGame()'], 2, 'A call runs the function.'),
