@@ -32,7 +32,7 @@ function draw() {
       hint: 'Use `let`, like your other variables.',
     },
     {
-      title: 'Fly left and right', mins: 8,
+      title: 'Fly left and right', mins: 7,
       say: '`keyIsDown()` checks whether a key is held, every frame. Add this above `// player`, then click the canvas so it can hear your keys.',
       code: `  // flying
   if (keyIsDown(LEFT_ARROW)) {
@@ -46,6 +46,10 @@ function draw() {
       check: /keyIsDown\s*\(/,
     },
     {
+      title: 'One number sets the pace', mins: 2,
+      say: 'Both arrow checks use `shipSpeed`. Change `let shipSpeed = 5;` to `let shipSpeed = 15;` and press Run. The ship is faster both ways. Then put `5` back.',
+    },
+    {
       title: 'Stay on the screen', mins: 4,
       reveal: true,
       say: 'Keep the ship on the screen. `constrain(value, low, high)` keeps a number inside a range. Use it on `playerX`.',
@@ -55,7 +59,11 @@ function draw() {
       hint: 'The highest value allowed is `width - playerSize`.',
     },
     {
-      title: 'Flickering engine', mins: 8,
+      title: 'A new number every frame', mins: 3,
+      say: '`random(a, b)` gives a different number between a and b each time it runs. Type `text(round(random(1, 6)), 10, 24);` at the end of `draw()` and press Run. The number keeps changing, because `draw()` runs it again every frame. Then delete that line.',
+    },
+    {
+      title: 'Flickering engine', mins: 6,
       reveal: true,
       say: 'Add a flame under the ship: a triangle whose tip uses `random`, so it changes every frame. Use `playerX` and `playerY` so it follows the ship.',
       code: `
@@ -67,7 +75,7 @@ function draw() {
       hint: '`random(8, 20)` added to the bottom of the ship makes a good flame tip.',
     },
     {
-      title: 'Pick your mission', mins: 7,
+      title: 'Pick your mission', mins: 5,
       say: 'Are you a spaceship? A dragon over a city? A submarine firing bubbles? Choose a theme and change the colors to match. Add a shape or two to your ship, using `playerX` and `playerY` so it moves together.',
     },
   ],
@@ -80,14 +88,14 @@ lesson({
   hook: 'Today your ship gets a weapon. A bullet seems simple, but it has a whole life: it gets born, travels, and disappears. Booleans will keep track of it.',
   steps: [
     {
-      title: 'Bullet variables', mins: 5,
+      title: 'Bullet variables', mins: 4,
       say: 'A bullet needs a position, plus a **boolean** to say whether it exists right now. Booleans hold only `true` or `false`. Add these at the top.',
       code: 'let bulletX = 0;\nlet bulletY = 0;\nlet bulletActive = false;',
       at: { after: 'let shipSpeed = 5;' },
       check: /let\s+\w+\s*=\s*false/,
     },
     {
-      title: 'Pull the trigger', mins: 9,
+      title: 'Pull the trigger', mins: 8,
       say: '`keyPressed()` is a special function p5 calls once per key press. `&&` means **and**, and `!` means **not**, so this reads: "if the key is space and no bullet is active." Add this below `draw()`.',
       code: `function keyPressed() {
   if (key === " " && !bulletActive) {
@@ -100,7 +108,11 @@ lesson({
       check: /function\s+keyPressed/,
     },
     {
-      title: 'Send it flying', mins: 8,
+      title: 'Watch bulletActive flip', mins: 3,
+      say: 'Nothing is drawn yet, so check that the trigger works. Type `text("bulletActive is " + bulletActive, 10, 24);` at the end of `draw()` and press Run. It says false. Click the canvas, press space, and it says true. Then delete that line.',
+    },
+    {
+      title: 'Send it flying', mins: 7,
       reveal: true,
       say: 'When `bulletActive` is true, move the bullet up and draw it as a thin rectangle. Remember that up means a **smaller** `y`.',
       code: `  // bullet
@@ -126,7 +138,7 @@ lesson({
       hint: 'The top of the screen is `y = 0`. Put your check inside the `if (bulletActive)` block.',
     },
     {
-      title: 'Count your shots', mins: 5,
+      title: 'Count your shots', mins: 4,
       reveal: true,
       say: 'Count how many shots you have fired, and show it on screen. It proves your code runs exactly once per shot.',
       edits: [
@@ -144,7 +156,11 @@ text("Shots: " + shots, 10, 24);   // in draw()`,
       hint: 'Make a variable, add 1 where the shot fires, and use `text` at the end of `draw()`.',
     },
     {
-      title: 'Tune your weapon', mins: 3,
+      title: 'Take away the not', mins: 2,
+      say: 'See what `!bulletActive` is for. In `keyPressed()`, delete `&& !bulletActive` and press Run. Tap space quickly: the bullet jumps back to the ship on every press. Then put `&& !bulletActive` back.',
+    },
+    {
+      title: 'Tune your weapon', mins: 2,
       say: 'Change the bullet speed, size, and color. Slow and huge? Tiny and fast? Pick what suits your game.',
     },
   ],
@@ -157,7 +173,7 @@ lesson({
   hook: 'Your ship is armed, but nothing is out there. Today you add an enemy that marches closer and closer, and now your game has stakes.',
   steps: [
     {
-      title: 'Game variables', mins: 4,
+      title: 'Game variables', mins: 3,
       say: 'Add these at the top. `won` and `lost` start false, and any part of your game can check them.',
       code: `let score = 0;
 let won = false;
@@ -169,22 +185,32 @@ let enemySpeed = 2;`,
       check: /let\s+score/,
     },
     {
-      title: 'The enemy marches', mins: 10,
-      say: 'The enemy slides sideways. At each wall it turns around and steps **down**. `||` means **or**: true if either side is true. Add this above `// player`.',
+      title: 'The enemy slides', mins: 4,
+      say: 'The enemy moves sideways by `enemySpeed` every frame. Add this above `// player`, then run it and watch the enemy slide off the screen.',
       code: `  // enemy
   enemyX = enemyX + enemySpeed;
-  if (enemyX > width - 30 || enemyX < 0) {
-    enemySpeed = enemySpeed * -1;
-    enemyY = enemyY + 30;
-  }
   fill(255, 90, 120);
   rect(enemyX, enemyY, 30, 30);
 `,
       at: { before: '// player' },
+      check: /enemyX\s*=\s*enemyX\s*\+/,
+    },
+    {
+      title: 'The enemy marches', mins: 6,
+      say: 'At each wall the enemy turns around and steps **down**. `||` means **or**: true if either side is true. Multiplying the speed by `-1` turns it around. Add this below `enemyX = enemyX + enemySpeed;`.',
+      code: `  if (enemyX > width - 30 || enemyX < 0) {
+    enemySpeed = enemySpeed * -1;
+    enemyY = enemyY + 30;
+  }`,
+      at: { after: 'enemyX = enemyX + enemySpeed;' },
       check: /\|\|/,
     },
     {
-      title: 'Did the bullet hit?', mins: 10,
+      title: 'How far is the bullet?', mins: 3,
+      say: '`dist(x1, y1, x2, y2)` gives the distance between two points, as one number. Type `text(round(dist(bulletX, bulletY, enemyX + 15, enemyY + 15)), 10, 24);` at the end of `draw()` and press Run. Fire at the enemy and watch the number shrink. Then delete that line.',
+    },
+    {
+      title: 'Did the bullet hit?', mins: 8,
       say: '`dist(x1, y1, x2, y2)` gives the distance between two points, which makes a quick hit test. If the bullet is close to the enemy\'s center, it\'s a hit. We send the enemy back to the top, and make it faster.',
       code: `  // did the bullet hit?
   if (bulletActive && dist(bulletX, bulletY, enemyX + 15, enemyY + 15) < 22) {

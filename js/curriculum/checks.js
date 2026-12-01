@@ -194,21 +194,30 @@ export const CHECKS = {
   s1: [
     first(1, 'The left key is not held. What is `x`?', ['95', '105', '100'], 2, 'The if is false, so x stays the same.', 'let x = 100;\nif (keyIsDown(LEFT_ARROW)) {\n  x = x - 5;\n}'),
     Q(1, 'What does `keyIsDown` tell you?', ['A key is held right now', 'A key was ever pressed', 'Which key is biggest'], 0, 'It checks every frame.'),
-    Q(3, 'Why does the flame flicker?', ['The canvas shakes', 'random() gives a new number each frame', 'Colors fade over time'], 1, 'draw() runs 60 times a second.'),
+    Q(5, 'Why does the flame flicker?', ['The canvas shakes', 'random() gives a new number each frame', 'Colors fade over time'], 1, 'draw() runs 60 times a second.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "A game rolls dice. Which function gives a different number each time?", ["constrain()", "random()", "dist()"], 1, "random gives a new number on every call."),
+    Q(6, "A game rolls dice. Which function gives a different number each time?", ["constrain()", "random()", "dist()"], 1, "random gives a new number on every call."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(2, '`shipSpeed` changes from 5 to 15. Which directions get faster?', ['Only left', 'Only right', 'Both'], 2, 'Both arrow checks use the same name, so one number changes both.'),
+    Q(4, 'This line runs 60 times a second. What do you see?', ['One number that never changes', 'A number that keeps changing', 'Nothing'], 1, 'random gives a new number each time it runs.', 'text(round(random(1, 6)), 10, 24);'),
   ],
   s2: [
     first(1, 'When can this fire?', ['Any time', 'When a bullet is active', 'On space, with no active bullet'], 2, '!bulletActive means no bullet is flying.', 'if (key === " " && !bulletActive) {'),
-    Q(3, 'Why turn the bullet off above the screen?', ['So you can fire again', 'To save color', 'To stop the game'], 0, 'Only one bullet can be active.'),
+    Q(4, 'Why turn the bullet off above the screen?', ['So you can fire again', 'To save color', 'To stop the game'], 0, 'Only one bullet can be active.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A text message is written, sent, then deleted. What is that sequence called?", ["Its lifecycle", "Its coordinates", "Its loop"], 0, "A lifecycle is the stages something goes through."),
+    Q(7, "A text message is written, sent, then deleted. What is that sequence called?", ["Its lifecycle", "Its coordinates", "Its loop"], 0, "A lifecycle is the stages something goes through."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(2, 'You press space once. What is `bulletActive` afterward?', ['true', 'false', 'It flips back at once'], 0, 'keyPressed sets it to true, and nothing sets it back yet.'),
+    Q(6, 'Without `!bulletActive`, what does a second press do?', ['Nothing', 'Moves the bullet back to the ship', 'Fires two bullets'], 1, 'There is only one bullet, so firing again just restarts it.'),
   ],
   s3: [
-    first(1, 'When is this condition true?', ['At both edges at once', 'At either edge', 'Never'], 1, '|| means or.', 'if (enemyX > 370 || enemyX < 0) {'),
-    Q(2, 'What does `dist` give you?', ['A color', 'A speed', 'How far apart two points are'], 2, 'A small distance means a hit.'),
+    first(2, 'When is this condition true?', ['At both edges at once', 'At either edge', 'Never'], 1, '|| means or.', 'if (enemyX > 370 || enemyX < 0) {'),
+    Q(4, 'What does `dist` give you?', ['A color', 'A speed', 'How far apart two points are'], 2, 'A small distance means a hit.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "Everyone beats your game on the first try. What should you tune?", ["The font", "The balance: speeds and goals", "The canvas size"], 1, "Balance is tuning numbers until it is neither too easy nor too hard."),
+    Q(7, "Everyone beats your game on the first try. What should you tune?", ["The font", "The balance: speeds and goals", "The canvas size"], 1, "Balance is tuning numbers until it is neither too easy nor too hard."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(1, 'With only this line, what does the enemy do at the wall?', ['Turns around', 'Slides off the screen', 'Stops'], 1, 'Nothing checks for the wall yet, so it keeps going.', 'enemyX = enemyX + enemySpeed;'),
+    Q(3, 'The bullet flies toward the enemy. What happens to the number from `dist`?', ['It gets smaller', 'It gets bigger', 'It stays the same'], 0, 'dist is how far apart two points are, so it shrinks as they get closer.'),
   ],
   s4: [
     first(2, 'What is `t` at the end?', ['6', '3', '2'], 0, 'The loop runs 3 times and adds 2 each time.', 'let t = 0;\nfor (let i = 0; i < 3; i = i + 1) {\n  t = t + 2;\n}'),
