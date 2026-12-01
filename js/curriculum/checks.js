@@ -233,21 +233,30 @@ export const CHECKS = {
     Q(0, 'What makes machine learning different?', ['It runs faster', 'It finds its own rules from examples', 'It only works in games'], 1, 'A programmer does not write each rule.'),
     Q(3, 'The bot is left of the player. Which rule runs?', ['botX gets smaller', 'botY gets smaller', 'botX gets bigger'], 2, 'if (botX < playerX), move right.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A thermostat turns the heat on below 65 degrees. What kind of AI is that?", ["Machine learning", "Rule-based", "A neural network"], 1, "A person wrote the rule. Nothing was learned."),
+    Q(7, "A thermostat turns the heat on below 65 degrees. What kind of AI is that?", ["Machine learning", "Rule-based", "A neural network"], 1, "A person wrote the rule. Nothing was learned."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(4, 'Every bot rule uses `botSpeed`. How many numbers must change to speed the bot up?', ['One', 'Four', 'Eight'], 0, 'All four rules use the same name, so one number changes them all.'),
+    Q(5, 'The bot stands exactly on the player. What does `dist` give?', ['0', '1', '100'], 0, 'dist is how far apart two points are. On the same spot, that is 0.'),
   ],
   m2: [
-    Q(1, 'What is `won`?', ['true', 'false', '100'], 0, 'score is 100, so the comparison is true.', 'let score = 90;\nscore = score + 10;\nlet won = score >= 100;'),
+    Q(5, 'What is `won`?', ['true', 'false', '100'], 0, 'score is 100, so the comparison is true.', 'let score = 90;\nscore = score + 10;\nlet won = score >= 100;'),
     Q(1, 'What happens when `dist` is under 25?', ['The coin was reached', 'The game ends', 'The bot speeds up'], 0, 'A small distance means they touch.'),
-    Q(2, 'What can `lost` hold?', ['Any number', 'true or false', 'A color'], 1, 'It is a boolean.'),
+    Q(3, 'What can `lost` hold?', ['Any number', 'true or false', 'A color'], 1, 'It is a boolean.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "In a board game, the first player always wins. What is wrong with it?", ["It is not fair", "It has no loops", "It is too colorful"], 0, "Every player should have a real chance."),
+    Q(6, "In a board game, the first player always wins. What is wrong with it?", ["It is not fair", "It has no loops", "It is too colorful"], 0, "Every player should have a real chance."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    first(1, 'The player is 10 away from the coin. Do the lines inside run?', ['Yes', 'No', 'Only the first time'], 0, '10 is less than 25, so the answer is true and the lines run.', 'if (dist(playerX, playerY, coinX, coinY) < 25) {\n  score = score + 10;\n}'),
+    Q(4, 'The bot caught you, then moved away. What is `lost` now?', ['false', 'true', '28'], 1, 'Nothing sets it back to false, so it stays true.'),
   ],
   m3: [
-    Q(3, 'What does this log?', ['left', 'go', 'Nothing'], 2, 'The label is not "right", so the if is skipped.', 'let label = "left";\nif (label === "right") {\n  console.log("go");\n}'),
+    Q(5, 'What does this log?', ['left', 'go', 'Nothing'], 2, 'The label is not "right", so the if is skipped.', 'let label = "left";\nif (label === "right") {\n  console.log("go");\n}'),
     Q(0, 'What did you give the model to learn from?', ['Rules you wrote', 'A list of colors', 'Labeled examples'], 2, 'Examples, not rules.'),
-    Q(5, 'Your model fails in a new room. Why?', ['Its examples did not include that room', 'The code has a typo', 'The computer is too slow'], 0, 'A model only knows what its examples showed it.'),
+    Q(7, 'Your model fails in a new room. Why?', ['Its examples did not include that room', 'The code has a typo', 'The computer is too slow'], 0, 'A model only knows what its examples showed it.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(5, "A photo app learned \"cat\" only from orange cats. What might it get wrong?", ["Orange cats", "Cats of other colors", "Nothing"], 1, "A model only knows what its examples showed it."),
+    Q(7, "A photo app learned \"cat\" only from orange cats. What might it get wrong?", ["Orange cats", "Cats of other colors", "Nothing"], 1, "A model only knows what its examples showed it."),
+    // Added with the rewrite. Saved answers go by position, so these sit at the end.
+    Q(4, 'You step out of the picture. What does the model do?', ['Stops answering', 'Still picks one of its classes', 'Crashes the game'], 1, 'A model always gives its best guess, even when nothing fits.'),
+    first(5, 'The model says "up". Is this true or false?', ['true', 'false', 'Neither'], 1, '=== asks if two things are exactly the same. "up" is not "left".', 'label === "left"'),
   ],
   m4: [
     Q(1, 'What makes `resetGame` actually run?', ['Writing it', 'Calling resetGame()', 'Pressing Save'], 1, 'A call runs the function.'),

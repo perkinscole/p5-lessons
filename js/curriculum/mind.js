@@ -29,11 +29,11 @@ function draw() {
 `,
   steps: [
     {
-      title: 'What counts as AI?', mins: 4,
+      title: 'What counts as AI?', mins: 3,
       say: 'Talk with a partner: is the enemy in a video game intelligent? Most game enemies just follow rules a programmer wrote. Machine learning is different: the computer finds its own rules from **examples**. You will build both, and see what each one is good at.',
     },
     {
-      title: 'Walk in four directions', mins: 8,
+      title: 'Walk in four directions', mins: 7,
       say: '`keyIsDown()` checks if a key is held, every frame. Up means a **smaller** `y`. Add this above `// player`, then click the canvas so it can hear your keys.',
       code: `  // movement
   if (keyIsDown(LEFT_ARROW)) {
@@ -64,7 +64,7 @@ function draw() {
       hint: 'The highest value allowed is `width - playerSize`.',
     },
     {
-      title: 'Write the bot\'s rules', mins: 10,
+      title: 'Write the bot\'s rules', mins: 8,
       say: 'These four `if` statements are the bot\'s entire brain. Read them aloud: if I am left of the player, move right. Add this above `// player`.',
       code: `  // bot rules
   if (botX < playerX) { botX = botX + botSpeed; }
@@ -78,7 +78,21 @@ function draw() {
       check: /if\s*\(\s*botX\s*</,
     },
     {
-      title: 'Add a rule of your own', mins: 6,
+      title: 'One number sets the pace', mins: 2,
+      say: 'Every bot rule moves the bot by `botSpeed`, so that one number decides how fast it is. Change the `1.5` in `let botSpeed = 1.5;` to `4` and press Run. The bot is on you at once. Then put `1.5` back.',
+    },
+    {
+      title: 'See the distance', mins: 4,
+      say: '`dist(x1, y1, x2, y2)` gives the distance between two points, as one number. You cannot see that number unless you print it. `text` draws it just above the bot, and `round` drops the decimals. Add this below the line that draws the bot, then walk toward the bot and away, and watch the number.',
+      code: `  // how far away is the player?
+  fill(255);
+  text(round(dist(botX, botY, playerX, playerY)), botX, botY - 6);
+`,
+      at: { before: '// player' },
+      check: /text\s*\(\s*round\s*\(\s*dist\s*\(/,
+    },
+    {
+      title: 'Add a rule of your own', mins: 5,
       say: 'Make the bot behave differently in some situation. For example, it could sprint when it gets close. Use `dist()` to measure how far away the player is, and change `botSpeed`.',
       reveal: true,
       code: `  // my extra rule
@@ -91,10 +105,10 @@ function draw() {
 `,
       at: { before: '// bot rules' },
       check: /\{\s*botSpeed\s*=/,
-      hint: 'Inside an if statement, set botSpeed to a new number. Around 2 is a fair sprint. Much faster and nobody can win.',
+      hint: 'Start with `if (dist(botX, botY, playerX, playerY) < 100) {` and set `botSpeed` to a new number inside. Around 2 is a fair sprint. Add an `else` that sets it back to 1.5.',
     },
     {
-      title: 'Beat your own bot', mins: 4,
+      title: 'Beat your own bot', mins: 3,
       say: 'Play until you find a way to fool the bot every time. It can never surprise you, because it only knows the rules you gave it. Could you write rules for everything a person might do?',
     },
   ],
@@ -118,7 +132,7 @@ let coinY = 120;`,
       check: /let\s+score/,
     },
     {
-      title: 'Grab a coin', mins: 10,
+      title: 'Grab a coin', mins: 8,
       say: '`dist(x1, y1, x2, y2)` gives the distance between two points. When the player reaches the coin, move it somewhere new with `random`. Add this above `// player`.',
       code: `  // coin
   fill(255, 215, 80);
@@ -130,10 +144,21 @@ let coinY = 120;`,
   }
 `,
       at: { before: '// player' },
-      check: /dist\s*\(/,
+      check: /coinX\s*=\s*random/,
     },
     {
-      title: 'Getting caught', mins: 6,
+      title: 'Show the score', mins: 3,
+      say: 'The score goes up by 10 for each coin, but nobody can see it yet. `text` prints it, and `+` joins the words to the value. Add this at the end of `draw()`, then grab a coin and watch the number.',
+      code: `
+  // score and messages
+  fill(255);
+  textSize(18);
+  text("Score: " + score, 10, 24);`,
+      at: { endOf: 'function draw' },
+      check: /text\s*\([^)]*score/,
+    },
+    {
+      title: 'Getting caught', mins: 5,
       reveal: true,
       say: 'Use `dist` to set `lost` to `true` when the bot is closer than 28 to the player.',
       code: `  // caught?
@@ -146,43 +171,50 @@ let coinY = 120;`,
       hint: '`dist` takes both spots: `playerX, playerY, botX, botY`.',
     },
     {
-      title: 'Winning and the score', mins: 7,
+      title: 'Watch lost flip', mins: 3,
+      say: 'Getting caught sets `lost` to `true`, but nothing on screen shows it. Type `text("lost is " + lost, 10, 50);` at the end of `draw()` and press Run. It says false. Let the bot catch you and it says true, and stays true. Then delete that line.',
+    },
+    {
+      title: 'Win and lose messages', mins: 6,
       reveal: true,
-      say: 'Press **Add the starter code** to show the score. Then finish the TODOs: winning takes 100 points, and the game should say when the player wins or loses.',
-      code: `
-  if (score >= 100) {
+      say: 'Press **Add the starter code**. Then finish the TODOs: winning takes 100 points, and the game should say when the player wins or loses.',
+      edits: [
+        { code: `  if (score >= 100) {
+    won = true;
+  }
+`, at: { before: '// score and messages' } },
+        { code: `  if (won) {
+    text("You outran the bot!", 115, 200);
+  }
+  if (lost) {
+    text("Caught!", 165, 200);
+  }`, at: { endOf: 'function draw' } },
+      ],
+      show: `  if (score >= 100) {
     won = true;
   }
 
   // score and messages
-  fill(255);
-  textSize(18);
-  text("Score: " + score, 10, 24);
+  ...
   if (won) {
     text("You outran the bot!", 115, 200);
   }
   if (lost) {
     text("Caught!", 165, 200);
   }`,
-      at: { endOf: 'function draw' },
-      check: /won\s*=\s*true/,
-      hint: 'Write `if (score >= 100) {`, then set `won` to `true` inside it.',
+      check: [/won\s*=\s*true/, /if\s*\(\s*lost\b/],
+      hint: 'Write `if (score >= 100) {`, then set `won` to `true` inside it. `if (lost) {` is a whole question: `lost` is already true or false.',
       skeleton: [
-        { code: `
-  // TODO: If score is at least 100, set won to true.
-
-  // score and messages
-  fill(255);
-  textSize(18);
-  text("Score: " + score, 10, 24);
-  // TODO: If won is true, show a winning message with text().
+        { code: `  // TODO: If score is at least 100, set won to true.
+`, at: { before: '// score and messages' } },
+        { code: `  // TODO: If won is true, show a winning message with text().
 
   // TODO: If lost is true, show a losing message.
 `, at: { endOf: 'function draw' } },
       ],
     },
     {
-      title: 'Playtest for fairness', mins: 9,
+      title: 'Playtest for fairness', mins: 7,
       say: 'Is it too easy? Too hard? Change `botSpeed` and the starting spots, then ask a neighbor to play without any hints. Watch what they try. Pick a theme too: is this a cat and mouse, a ghost, a robot?',
     },
   ],
@@ -195,18 +227,18 @@ lesson({
   hook: 'Now you hand the job to machine learning. You will teach a model to recognize your gestures from examples, then use it to steer your game with your body. No rules about what a hand looks like. Just examples.',
   steps: [
     {
-      title: 'Train your model', mins: 15, action: 'teachable',
+      title: 'Train your model', mins: 13, action: 'teachable',
       say: 'Open **Teachable Machine** and choose an Image Project with the Standard model. Make five classes, named exactly `left`, `right`, `up`, `down`, and `still`. Use your webcam to record about 30 pictures of a different gesture for each one, then press **Train Model**.\n\nTry it in the preview. When it works, choose **Export Model**, then **Upload my model**, and copy the link it gives you.',
     },
     {
-      title: 'Paste in your model\'s link', mins: 3,
+      title: 'Paste in your model\'s link', mins: 2,
       say: 'This variable holds the link to your model. Add it at the top, then paste your link between the quotes. Leave the quotes empty for now if you are not ready, and the arrow keys will keep working.',
       code: 'let MODEL_URL = "";',
       at: { after: 'let botSpeed = 1.5;' },
       check: /let\s+MODEL_URL/,
     },
     {
-      title: 'Connect your model', mins: 7,
+      title: 'Connect your model', mins: 5,
       say: 'Connecting a model to a game takes some code you will learn later, so it is already written, in a file of its own. Press **Add the finished file**. Then add this line inside `setup()` to start it. After that, a variable called `label` always holds what the model sees.',
       provides: { name: 'model.js', code: `// A finished helper file. You can use it without changing it.
 // It connects your Teachable Machine model to your game.
@@ -236,24 +268,6 @@ function startModel(url) {
       hint: 'If the camera does not start, check that your browser allows it. The arrow keys still work.',
     },
     {
-      title: 'Steer with your model', mins: 7,
-      reveal: true,
-      say: 'The model\'s answer is just text in `label`, so your code can treat it like any other input. Make each arrow check also work when `label` names that direction.',
-      edits: [
-        { code: 'if (keyIsDown(LEFT_ARROW) || label === "left") {', at: { replace: 'if (keyIsDown(LEFT_ARROW)) {' } },
-        { code: 'if (keyIsDown(RIGHT_ARROW) || label === "right") {', at: { replace: 'if (keyIsDown(RIGHT_ARROW)) {' } },
-        { code: 'if (keyIsDown(UP_ARROW) || label === "up") {', at: { replace: 'if (keyIsDown(UP_ARROW)) {' } },
-        { code: 'if (keyIsDown(DOWN_ARROW) || label === "down") {', at: { replace: 'if (keyIsDown(DOWN_ARROW)) {' } },
-      ],
-      show: `if (keyIsDown(LEFT_ARROW) || label === "left") {
-...
-if (keyIsDown(RIGHT_ARROW) || label === "right") {
-if (keyIsDown(UP_ARROW) || label === "up") {
-if (keyIsDown(DOWN_ARROW) || label === "down") {`,
-      check: /(?:\|\|\s*label\s*===?[\s\S]*){4,}/,
-      hint: '`||` means **or**. Try `keyIsDown(LEFT_ARROW) || label === "left"`.',
-    },
-    {
       title: 'Show what the model sees', mins: 3,
       say: 'Showing the model\'s answer on screen helps you tell a bad model from a bug. Add this just above `// score and messages`.',
       code: `  // what the model sees
@@ -267,6 +281,34 @@ if (keyIsDown(DOWN_ARROW) || label === "down") {`,
 `,
       at: { before: '// score and messages' },
       check: /text\s*\([^)]*label/,
+    },
+    {
+      title: 'Watch the label change', mins: 3,
+      say: 'Press Run and hold up each gesture in turn. Watch the words after "Model says:" change. Then step out of the picture. The model still answers, because it always picks one of its five classes, even when none fits.',
+    },
+    {
+      title: 'Steer left with your model', mins: 4,
+      say: '`label` holds text, such as "left". `===` asks whether two things are exactly the same, so `label === "left"` is true only while the model says left. `||` means or, so the player now moves left for the key or the gesture. Change the left arrow check to this.',
+      code: 'if (keyIsDown(LEFT_ARROW) || label === "left") {',
+      at: { replace: 'if (keyIsDown(LEFT_ARROW)) {' },
+      check: /\|\|\s*label\s*===?\s*["']left["']/,
+    },
+    {
+      title: 'Steer the other three ways', mins: 5,
+      reveal: true,
+      say: 'You made the left check listen to the model. Make each of the other three arrow checks also work when `label` names that direction.',
+      edits: [
+        { code: 'if (keyIsDown(RIGHT_ARROW) || label === "right") {', at: { replace: 'if (keyIsDown(RIGHT_ARROW)) {' } },
+        { code: 'if (keyIsDown(UP_ARROW) || label === "up") {', at: { replace: 'if (keyIsDown(UP_ARROW)) {' } },
+        { code: 'if (keyIsDown(DOWN_ARROW) || label === "down") {', at: { replace: 'if (keyIsDown(DOWN_ARROW)) {' } },
+      ],
+      show: `if (keyIsDown(RIGHT_ARROW) || label === "right") {
+...
+if (keyIsDown(UP_ARROW) || label === "up") {
+...
+if (keyIsDown(DOWN_ARROW) || label === "down") {`,
+      check: /(?:\|\|\s*label\s*===?[\s\S]*){4,}/,
+      hint: 'Copy the shape of your left check: `keyIsDown(RIGHT_ARROW) || label === "right"`.',
     },
     {
       title: 'Test it on someone else', mins: 5,
