@@ -413,7 +413,7 @@ export function createPlayer(onEvent = () => {}, { askCamera = false, takeFocus 
         if (needsMl5) onEvent({ type: 'status', message: 'Loading the machine learning library...' });
         [source, ml5Source] = await Promise.all([loadP5(), needsMl5 ? loadMl5() : null]);
       } catch (e) {
-        onEvent({ type: 'error', message: 'A code library could not load. Check your connection and press Run again.', raw: e.message, line: null });
+        onEvent({ type: 'error', message: e && e.forUser ? e.message : 'A code library could not load. Check your connection and press Run again.', raw: e.message, line: null });
         return;
       }
       if (token !== runToken) return; // A newer Run or Stop arrived while waiting.

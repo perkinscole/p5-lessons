@@ -98,8 +98,18 @@ async function loadMl5Pieces() {
     if (!part) break;
     text += part;
   }
+  // The teacher pastes the ML5 files in by hand. If they are missing, from another version, or cut
+  // short, say exactly that: "could not load, check your connection" sent a class looking at the wifi.
+  const got = text.replace(/\s+/g, '').length;
+  const want = typeof ML5_LENGTH === 'undefined' ? got : ML5_LENGTH;
+  const wrongFiles = (why) => Object.assign(new Error(`The machine learning library is not set up right (${why}). Tell your teacher: the ML5_0, ML5_1 and Code files in Apps Script need to be pasted again from the same build.`), { forUser: true });
+  // An older, uncompressed set of files has no mark and its own length, and still works if it is whole.
+  const packed = text.startsWith(PACKED_MARK);
+  if (packed ? got !== want : got < 3000000) throw wrongFiles(`${got} of ${packed ? want : 'about 4,400,000'} characters arrived`);
   // The small build sends ml5 compressed. Unpack it here, so what is kept on the device is ready to use.
-  if (text.startsWith(PACKED_MARK)) text = await inflateBase64(text.slice(PACKED_MARK.length));
+  if (text.startsWith(PACKED_MARK)) {
+    try { text = await inflateBase64(text.slice(PACKED_MARK.length)); } catch (e) { throw wrongFiles('it could not be unpacked'); }
+  }
   try { await idb('readwrite', (files) => { files.clear(); return files.put(text, ML5_KEY); }); } catch (_) { /* It still works, just not kept. */ }
   return text;
 }

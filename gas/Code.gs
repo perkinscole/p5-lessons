@@ -76,7 +76,11 @@ function libraryPart_(me, i) {
   const n = Number(i);
   if (!Number.isInteger(n) || n < 0 || n >= ML5_PARTS) return '';
   // Each piece is stored inside a text/plain script tag, which Apps Script needs. Send just the text.
-  return HtmlService.createHtmlOutputFromFile(`ML5_${n}`).getContent().replace(/^\s*<script[^>]*>/, '').replace(/<\/script>\s*$/, '');
+  // A piece that was never pasted reads as nothing, so the browser can say which files are wrong
+  // instead of failing with a server error.
+  let html = '';
+  try { html = HtmlService.createHtmlOutputFromFile(`ML5_${n}`).getContent(); } catch (e) { return ''; }
+  return html.replace(/^\s*<script[^>]*>/, '').replace(/<\/script>\s*$/, '');
 }
 
 function include_(name) {

@@ -24,12 +24,16 @@ rmSync(path(OUT), { recursive: true, force: true });
 mkdirSync(path(OUT));
 
 const cm = await minifyClassic(['codemirror', 'javascript', 'matchbrackets', 'closebrackets', 'comment'].map((f) => `vendor/codemirror/${f}.js`));
+const b64 = (t) => gzipSync(Buffer.from(t, 'utf8'), { level: 9 }).toString('base64');
+// ml5 is made first, so the app can be told how long it is and say so when the ML5 files in the
+// project are from another version or were pasted cut short.
+const ml5 = `GZ1:${b64(safeInline(read('vendor/ml5.min.js')))}`;
 const app = await build({
   entryPoints: [fileURLToPath(path('js/main.js'))],
   bundle: true, minify: true, format: 'iife', write: false, target: 'es2020', legalComments: 'none',
   // BUILD_ID names this copy of ml5, so each device downloads it once and again only when it changes.
   // DEMO: false drops js/data/local.js, the demo store, which Apps Script never uses (see main.js).
-  define: { 'import.meta.url': '""', DEMO: 'false', BUILD_ID: JSON.stringify(createHash('sha1').update(read('vendor/ml5.min.js')).digest('hex').slice(0, 12)) },
+  define: { 'import.meta.url': '""', DEMO: 'false', ML5_LENGTH: String(ml5.length), BUILD_ID: JSON.stringify(createHash('sha1').update(read('vendor/ml5.min.js')).digest('hex').slice(0, 12)) },
   logOverride: { 'empty-import-meta': 'silent' },
 });
 // The demo store must really be gone: if a later change to main.js brings it back, say so here.
@@ -39,7 +43,6 @@ const css = await build({ stdin: { contents: read('vendor/codemirror/codemirror.
 // Apps Script rewrites inline JavaScript on its way to the browser, and that breaks some of the
 // bundle (template literals holding lesson code). So code ships as base64 text, which nothing
 // rewrites, and a short loader in plain ES5 decodes it and runs it.
-const b64 = (t) => gzipSync(Buffer.from(t, 'utf8'), { level: 9 }).toString('base64');
 const ENCODING = 'gzip-base64';
 // These files are pasted into the Apps Script editor by hand, and a paste has twice arrived cut
 // short, which left the app silently not starting. So: the text is wrapped into short lines (one
@@ -108,7 +111,6 @@ copyFileSync(path('gas/Index.html'), path(`${OUT}/Index.html`));
 // ml5 is about 4 MB, so it travels in pieces about the size of the p5 file.
 // Made safe before splitting, so no piece can end its script tag early.
 // Compressed, it is marked so the browser knows to unpack it once the pieces are joined (PACKED_MARK in js/pack.js).
-const ml5 = `GZ1:${b64(safeInline(read('vendor/ml5.min.js')))}`;
 const PART = 900000;
 const parts = Math.ceil(ml5.length / PART);
 for (let i = 0; i < parts; i++) writeFileSync(path(`${OUT}/ML5_${i}.html`), asText(wrap(ml5.slice(i * PART, (i + 1) * PART))));
