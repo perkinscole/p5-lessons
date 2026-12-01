@@ -452,6 +452,19 @@ test('warm-ups come from an earlier lesson, never the one just before', () => {
   }
 });
 
+test('a warm-up question is not asked twice on a road', () => {
+  for (const path of PATH_IDS) {
+    const seen = new Map();
+    for (const id of sequence(path)) {
+      const q = reviewFor(id, path);
+      if (!q) continue;
+      const key = `${q.q}\n${q.code}`;
+      assert.ok(!seen.has(key), `${path}: "${q.q}" is the warm-up in both ${seen.get(key)} and ${id}`);
+      seen.set(key, id);
+    }
+  }
+});
+
 test('students write code themselves at the first fork, and hunt bugs in the core', () => {
   const coding = (ids) => ids.flatMap((id) => getLesson(id).steps).filter((s) => s.code !== undefined || s.edits || s.show !== undefined);
   for (const road of ['p', 'a', 's', 'm']) {
