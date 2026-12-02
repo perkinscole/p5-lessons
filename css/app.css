@@ -1419,3 +1419,11 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 /* A read-first question's card shows only the idea, in ordinary weight: there is nothing to do yet. */
 .step-kind.ask { background: var(--step-ask); color: #2b2350; }
 .step-do.idea-only .md p { font-weight: 400; font-size: 1em; }
+/* Quick comments under the feedback box on the review page. */
+.quick-comments { display: flex; flex-direction: column; gap: 8px; }
+.quick-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.quick-label { flex: 0 0 100%; font-size: .8rem; font-weight: 700; color: var(--ink-2); }
+.quick-chip { padding: 4px 10px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: 400 .88rem var(--font-body); cursor: pointer; text-align: left; }
+.quick-chip:hover { background: var(--paper-2); }
+.quick-chip[aria-pressed='true'] { background: var(--go); color: #fff; border-color: var(--line); }
+.quick-chip[aria-pressed='true']::before { content: '✓ '; }

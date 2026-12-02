@@ -402,6 +402,28 @@ export async function viewClass(main, classId, tabParam) {
   );
 }
 
+// Comments a teacher gives again and again, so they need not be typed each time. A press adds the
+// sentence to the feedback box and a second press takes it out; the box can still be edited.
+const QUICK_COMMENTS = {
+  'Went well': ['Great work!', 'Your game runs with no errors.', 'I can tell you tested this carefully.', 'I like how you made it your own.', 'Your reflection shows you understand the idea.', 'You kept going when it got hard.'],
+  'Try next': ['Finish the steps that are not done yet.', 'Press Run and fix the error it shows.', 'Read each instruction again before you type.', 'Write more in your reflection, in your own words.', 'Change the colors or numbers to make it yours.', 'Try one of the stretch goals.', 'Ask me for help in class.'],
+};
+function quickComments(box, extra) {
+  const has = (text) => box.value.includes(text);
+  const groups = h('div.quick-comments');
+  const draw = () => {
+    clear(groups).append(...Object.entries({ ...(extra.length ? { 'For this work': extra } : {}), ...QUICK_COMMENTS }).map(([label, list]) => h('div.quick-group',
+      h('span.quick-label', label),
+      list.map((text) => h('button.quick-chip', { type: 'button', translate: 'no', 'aria-pressed': has(text) ? 'true' : 'false', onclick: () => {
+        box.value = has(text) ? box.value.replace(text, '').replace(/ {2,}/g, ' ').trim() : `${box.value.trim()} ${text}`.trim();
+        draw();
+      } }, text)))));
+  };
+  box.addEventListener('input', draw);
+  draw();
+  return groups;
+}
+
 export async function viewReview(main, workId) {
   const w = await app.store.getWorkFull(workId);
   if (!w) throw new Error('That work was not found.');
@@ -442,6 +464,14 @@ export async function viewReview(main, workId) {
     if (ok) { toast(status === 'approved' ? 'Approved. +50 XP for the student.' : 'Sent back with your feedback.'); location.hash = nextHref; }
   };
 
+  // Comments worked out from this piece of work: the steps its code has not passed, and a missing reflection.
+  const undone = lesson.steps.map((st, i) => ({ st, i })).filter(({ st, i }) => st.check && !live.results[i]);
+  const forThis = [
+    ...undone.slice(0, 3).map(({ st, i }) => `Step ${i + 1}, "${st.title}", is not finished yet.`),
+    ...(!String(w.reflection || '').trim() ? ['Your reflection is empty. Please write it.'] : []),
+    ...(undone.length === 0 ? ['Every step is done. Nice work!'] : []),
+  ];
+  const quickBox = quickComments(feedback, forThis);
   const page = h('div.review',
     h('div.row.between',
       h('div', h('p.eyebrow', h('a', { href: `#/class/${w.student.class_id}/grades` }, 'Gradebook')), h('h1', `${w.student.display_name}: ${lesson.title}`),
@@ -459,6 +489,7 @@ export async function viewReview(main, workId) {
       h('section.stack', h('h2', 'Code'), host),
       w.team && teamPanel(w.team),
       h('section.card.stack.rubric', h('h2', 'Rubric'), standardsBlock(w.lesson_id), rubricRows, h('p', 'Total: ', totalEl), h('label.field', h('span', 'Feedback for the student (private)'), feedback),
+        h('p.small.muted', 'Quick comments: press to add, press again to remove.'), quickBox,
         teammates.length > 0 && h('label.check', shareGrade, h('span', `Give the same grade to ${teammates.join(' and ')}, if they have submitted`)),
         h('div.row', h('button.btn.primary', { onclick: () => finish('approved') }, 'Approve'), h('button.btn', { onclick: () => finish('returned') }, 'Send back for changes')),
       ),
