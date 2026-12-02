@@ -792,7 +792,7 @@ updateSparks();`,
       ],
     },
     {
-      title: 'Build your feature', mins: 15,
+      title: 'Build your feature', mins: 15, action: 'cards',
       say: 'This is the hardest part of the course, and the best. Nobody is giving you the code, so that is normal. Work in small pieces, and press Run after each one.\n\nStuck for an idea?\n\n- A shield, double jump, or dash\n- A timer that adds pressure\n- A power-up that lasts a few seconds\n- A new enemy, door, or moving hazard\n- A combo that scores more for quick catches\n- Sound: press **Sounds** at the top\n- A screen shake (try `translate(random(-3, 3), random(-3, 3))`)',
     },
     {

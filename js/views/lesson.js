@@ -6,6 +6,7 @@ import { checksFor } from '../curriculum/checks.js';
 import { explainError, warnings } from '../game/debug.js';
 import { ratingBox, confusingButton, helpBox } from './feedback.js';
 import { openCheatSheet, lessonsSoFar } from './cheats.js';
+import { openCodeCards } from './cards.js';
 import { chime, sparkle, pop, countUp, markCelebrated, correct, incorrect, splash, popBadge, popRank, flyXP, gainXP } from '../celebrate.js';
 import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
@@ -765,6 +766,7 @@ export async function viewLesson(main, id, previewPath) {
       s.provides && !approved && h('button.btn.primary', { disabled: extraDocs.has(s.provides.name), onclick: () => addProvided(s.provides) }, extraDocs.has(s.provides.name) ? `${s.provides.name} added ✓` : 'Add the finished file'),
       s.provides && h('details.hint', h('summary', 'Peek inside'), snippet(s.provides.code)),
       s.action === 'sprites' && h('button.btn.primary', { onclick: openPicker }, 'Open Sprites'),
+      s.action === 'cards' && h('button.btn.primary', { onclick: openCards }, '🃏 Open Code cards'),
       s.action === 'sounds' && h('button.btn.primary', { onclick: openSounds }, 'Open Sounds'),
       s.action === 'music' && h('button.btn.primary', { onclick: openMusic }, 'Open Music Maker'),
       s.action === 'share' && h('button.btn.primary', { onclick: toggleShare }, 'Share to Arcade'),
@@ -1005,12 +1007,21 @@ export async function viewLesson(main, id, previewPath) {
   // The code met so far: this student's road up to this lesson, plus anything else they finished.
   const openCheats = () => openCheatSheet(lessonsSoFar(path, me ? me.done : new Set(), id), id);
 
+  // Code cards add ready-made features to the student's own game. In a lesson they can go straight
+  // into the main file; a teacher's preview, or work that can't be edited, can still read and copy.
+  const openCards = () => openCodeCards({
+    get: () => mainCode(),
+    show: (text) => snippet(text),
+    set: canEdit(MAIN) ? (text) => { openFile(MAIN); cm.setValue(text); run(); } : () => { throw new Error('read only'); },
+  });
+
   const moreMenu = () => {
     const menu = h('details.more-menu');
     const item = (label, action) => h('button.btn', { type: 'button', onclick: () => { menu.open = false; action(); } }, label);
     menu.append(
       h('summary.btn', 'More ▾'),
       h('div.more-list',
+        item('🃏 Code cards', openCards),
         isStudent && canEdit(MAIN) && item('Reset code', cleanCopy),
         isStudent && !approved && item(work?.shared ? 'In the Arcade ✓' : 'Share to Arcade', toggleShare),
         item('🐞 Report a problem', openBugReport)));
@@ -1195,7 +1206,7 @@ export async function viewLesson(main, id, previewPath) {
   window.addEventListener('resize', fitPage);
   document.body.classList.add('in-workspace');
   // The top bar's Tools menu opens these here, so a student stays in the lesson.
-  app.lessonTools = { sprites: openPicker, sounds: openSounds, music: musicAllowed() ? openMusic : null, cheats: openCheats };
+  app.lessonTools = { sprites: openPicker, sounds: openSounds, music: musicAllowed() ? openMusic : null, cheats: openCheats, cards: openCards };
   drawFileBar();
   cm.refresh();
   run();

@@ -192,6 +192,17 @@ The teacher found students stayed in the Arcade without seeing that work had bee
 
 A student can open **📒 Cheat sheet** from a lesson's header or the Tools menu (`#/cheats`): every piece of code they have met so far, what it does, and a line that uses it, grouped by the lesson that taught it, with a search box. `js/curriculum/cheats.js` (no screen code, tested) builds it. `CODE` explains each built-in command once, in one sentence of 18 words or fewer. Which lesson a command belongs to is worked out from the lessons' own code: it is listed under the first lesson on the student's road whose steps, starter, or helper files use it, and the example is a real line from that lesson. So nothing is written per lesson. A test fails if any lesson uses a built-in that has no entry in `CODE` (or in `NOT_LISTED`, for plumbing not worth a line), so add the entry when a lesson brings in a new command. `js/views/cheats.js` draws it and asks the server for nothing.
 
+### Code cards
+
+The teacher asked for something like Scratch cards for the open projects: features a student can add to their own game as ready-made pieces, so harder things are in reach and the code is still read. `js/curriculum/cards.js` (no screen code, tested in `tests/cards.test.mjs`) holds them. A card says what it does, gives one to four pieces of code, each with where it goes and one or two sentences on how it works, and ends with one thing to change to make it theirs. `js/views/cards.js` draws the deck: from a lesson (**More**, the Tools menu, and a button on the Summit's "Build your feature" step) **Add it for me** puts a piece into the main file and runs it; from the Tools menu outside a lesson (`#/cards`) it is read and copy only. Nothing is stored or sent.
+
+Rules for a new card, which the tests hold every card to on every road's finished game:
+
+- Use only the names all roads share (`playerX`, `playerY`, `playerSize`, `score`, `won`, `lost`, `resetGame`), and give the card's own variables names no road uses. A clash is a syntax error and the test names it.
+- A piece goes in one of five places every game has (`PLACES`: top, start or end of the main function, inside `resetGame`, bottom), never beside a road's own line. The main function is `playGame` after the game states lesson and `draw` before (`mainOf`).
+- Don't move the player in a card: the adventure road undoes moves into walls, and a card can't know that. That is why there is no dash card.
+- Keep each piece to 12 lines and each explanation short. A card is for reading as well as adding.
+
 ### Did they do the work?
 
 `js/curriculum/effort.js` (no screen code, tested) reads one piece of handed-in work for signs it was clicked through: fewer than 60% of steps done, three or more questions with a third or fewer right on the first try, a reflection under four words, and, when the code is given, code unchanged from the lesson's starter. One sign is "worth a look", two or more "likely clicked through". The Grades tab lists them (`lookCard`), marks them in the gradebook grid, and the review page shows the same for one piece of work (`effortPanel`). It uses only what `classWork` and `getWorkFull` already return. These are reasons to look, never a verdict, and they are for the teacher only: never on the projected display, and never an input to points, ranks, or badges. There is no time-on-task, because a lesson's start is not recorded.
