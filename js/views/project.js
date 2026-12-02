@@ -9,7 +9,7 @@ import { alignmentFor, coverage, standardByCode } from '../curriculum/alignment.
 import { bigQuestionFor } from '../curriculum/big.js';
 import { recentAchievements } from '../game/rules.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
-import { planRace, paintRace } from '../game/raceworld.js';
+import { planRace, paintRace, placeTags } from '../game/raceworld.js';
 import { standingOn } from './map.js';
 import { helpCard } from './feedback.js';
 import { chime } from '../celebrate.js';
@@ -102,6 +102,8 @@ function settle(root, walk) {
   });
   // Characters stand where the plan says, nearer ones in front of farther ones.
   const now = new Map();
+  // Walks start after the name tags are placed, which has to measure everyone standing still.
+  const walks = [];
   el.querySelectorAll('.pj-person[data-id]').forEach((chip) => {
     const slot = (plan.slots[Number(chip.dataset.stop)] || [])[Number(chip.dataset.place)];
     if (!slot) return;
@@ -117,8 +119,11 @@ function settle(root, walk) {
     now.set(chip.dataset.id, here);
     const was = spots.get(chip.dataset.id);
     if (!walk || !was || was.stop === here.stop || still()) return;
-    const dx = was.x - here.x;
-    const dy = was.y - here.y;
+    walks.push({ chip, dx: was.x - here.x, dy: was.y - here.y });
+  });
+  spots = now;
+  spreadTags(el, W, H);
+  walks.forEach(({ chip, dx, dy }) => {
     // A pace that makes a short hop quick and a long climb take a few seconds.
     const seconds = Math.max(1.4, Math.min(5, Math.hypot(dx, dy) / 140));
     chip.classList.add('walking');
@@ -133,7 +138,43 @@ function settle(root, walk) {
     chip.addEventListener('transitionend', arrived);
     setTimeout(done, seconds * 1000 + 300);
   });
-  spots = now;
+}
+
+/**
+ * Lift name tags that would cover another tag or a face, and join each moved tag to its character
+ * with a thin line. Names stay on screen the whole time; they just stop hiding each other.
+ */
+function spreadTags(el, W, H) {
+  const base = el.getBoundingClientRect();
+  const chips = [...el.querySelectorAll('.pj-person[data-id]')].filter((c) => c.querySelector('span') && c.querySelector('img'));
+  for (const chip of chips) { chip.querySelector('span').style.translate = ''; const lead = chip.querySelector('.pj-lead'); if (lead) lead.hidden = true; }
+  const boxes = chips.map((chip) => {
+    const t = chip.querySelector('span').getBoundingClientRect();
+    const i = chip.querySelector('img').getBoundingClientRect();
+    // The picture is the character and then room for a pet. The head is the upper middle of the character.
+    const head = { x0: i.left - base.left + i.width * (4 / 24), x1: i.left - base.left + i.width * (12 / 24), y0: i.top - base.top + i.height * 0.12, y1: i.top - base.top + i.height * 0.58 };
+    return { tag: { x: t.left - base.left, y: t.top - base.top, w: t.width, h: t.height }, head, chipBox: chip.getBoundingClientRect() };
+  });
+  // Raised-hand badges are kept clear too: a tag must not hide who is asking for help.
+  const hands = [...el.querySelectorAll('.pj-person[data-id] .pj-hand')].map((b) => { const r = b.getBoundingClientRect(); return { x0: r.left - base.left, y0: r.top - base.top, x1: r.right - base.left, y1: r.bottom - base.top }; });
+  const moves = placeTags(boxes.map((b) => b.tag), [...boxes.map((b) => b.head), ...hands], W, H);
+  chips.forEach((chip, n) => {
+    const { dx, dy } = moves[n];
+    if (!dx && !dy) return;
+    const { tag, head, chipBox } = boxes[n];
+    chip.querySelector('span').style.translate = `${dx}px ${dy}px`;
+    // A line from under the tag to the top of its own head, when it has moved far enough to need one.
+    const lead = chip.querySelector('.pj-lead');
+    const x1 = tag.x + dx + tag.w / 2; const y1 = tag.y + dy + tag.h;
+    const x2 = (head.x0 + head.x1) / 2; const y2 = head.y0;
+    const long = Math.hypot(x2 - x1, y2 - y1);
+    if (!lead || long < tag.h * 0.5) return;
+    lead.hidden = false;
+    lead.style.left = `${x1 - (chipBox.left - base.left)}px`;
+    lead.style.top = `${y1 - (chipBox.top - base.top)}px`;
+    lead.style.width = `${long}px`;
+    lead.style.rotate = `${Math.atan2(y2 - y1, x2 - x1)}rad`;
+  });
 }
 
 // Each step has its own colour, with neighbours far apart, so it is plain from the back of the room which block someone is on.
@@ -147,6 +188,7 @@ const personChip = (s, stop, place) => {
     // The size is given up front, so the layout is right before the picture has loaded.
     h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 3, { hand: asking }), width: 72, height: 48, alt: '' }),
     h('span', s.display_name),
+    h('i.pj-lead', { hidden: true, 'aria-hidden': 'true' }),
     asking && h('b.pj-hand', { 'aria-label': 'asked for help' }, '✋'));
 };
 

@@ -136,6 +136,79 @@ export const CODE = {
   '.classify': { form: 'brain.classify(inputs, gotGuess)', does: 'Asks the trained brain for its best guess.' },
 };
 
+/**
+ * Commands worth looking up that a student may not have met in a lesson yet. The teacher asked for
+ * these so a student can search for something like arc. Each has a line to try. A key that is also
+ * in CODE (arc, triangle) takes its wording from there; once a lesson teaches it, it moves up to
+ * that lesson and leaves this list. These are kept apart from CODE because names like color and
+ * map are also ordinary words a lesson might use for a variable.
+ */
+export const MORE = {
+  // Shapes
+  arc: { example: 'arc(200, 200, 120, 120, 0, PI);' },
+  circle: { form: 'circle(x, y, size)', does: 'Draws a circle. x and y are its center.', example: 'circle(200, 200, 80);' },
+  square: { form: 'square(x, y, size)', does: 'Draws a square. x and y are its top-left corner.', example: 'square(100, 100, 60);' },
+  triangle: { example: 'triangle(200, 100, 150, 200, 250, 200);' },
+  line: { example: 'line(0, 0, 400, 400);' },
+  point: { form: 'point(x, y)', does: 'Draws one dot. Make it bigger with strokeWeight.', example: 'point(200, 200);' },
+  quad: { form: 'quad(x1, y1, x2, y2, x3, y3, x4, y4)', does: 'Draws a shape with four corners, wherever you put them.', example: 'quad(100, 100, 300, 120, 280, 300, 80, 260);' },
+  rectRound: { form: 'rect(x, y, width, height, corner)', does: 'A fifth number on rect rounds its corners.', example: 'rect(100, 100, 200, 80, 20);' },
+  rectMode: { form: 'rectMode(CENTER)', does: 'Makes x and y the middle of each rectangle, not its corner.', example: 'rectMode(CENTER);' },
+  beginShape: { example: 'beginShape(); vertex(100, 100); vertex(300, 100); vertex(200, 300); endShape(CLOSE);' },
+  // Color and style
+  color: { form: 'color(red, green, blue)', does: 'Makes a color you can keep in a variable.', example: 'let sky = color(120, 180, 255);' },
+  seeThrough: { form: 'fill(red, green, blue, alpha)', does: 'A fourth number makes a color see-through. 0 is clear and 255 is solid.', example: 'fill(255, 0, 0, 100);' },
+  lerpColor: { form: 'lerpColor(first, second, amount)', does: 'A color part of the way between two colors.', example: "fill(lerpColor(color('red'), color('blue'), 0.5));" },
+  strokeWeight: { example: 'strokeWeight(6);' },
+  noFill: { example: 'noFill();' },
+  noStroke: { example: 'noStroke();' },
+  // Words
+  textStyle: { form: 'textStyle(BOLD)', does: 'Makes text bold or italic. NORMAL puts it back.', example: 'textStyle(BOLD);' },
+  textFont: { form: 'textFont(name)', does: 'Changes the lettering for text drawn after it.', example: "textFont('Courier New');" },
+  textWidth: { form: 'textWidth(words)', does: 'How wide some words will be when drawn.', example: "let wide = textWidth('Game over');" },
+  // Moving and turning
+  rotate: { form: 'rotate(angle)', does: 'Turns everything drawn after it around the starting point.', example: 'rotate(PI / 4);' },
+  scale: { form: 'scale(amount)', does: 'Makes everything drawn after it bigger or smaller. 2 is double.', example: 'scale(2);' },
+  angleMode: { form: 'angleMode(DEGREES)', does: 'Lets you measure angles in degrees, where a full turn is 360.', example: 'angleMode(DEGREES);' },
+  translate: { example: 'translate(200, 200);' },
+  // Mouse and keyboard
+  mouseReleased: { form: 'function mouseReleased() { }', does: 'p5 runs this once each time the mouse button is let go.', example: 'function mouseReleased() { dragging = false; }' },
+  mouseDragged: { form: 'function mouseDragged() { }', does: 'p5 runs this while the mouse moves with its button held down.', example: 'function mouseDragged() { circle(mouseX, mouseY, 10); }' },
+  keyReleased: { form: 'function keyReleased() { }', does: 'p5 runs this once each time a key is let go.', example: 'function keyReleased() { speed = 0; }' },
+  pmouseX: { form: 'pmouseX, pmouseY', does: 'Where the mouse was one frame ago. Good for drawing lines as it moves.', example: 'line(pmouseX, pmouseY, mouseX, mouseY);' },
+  keyIsPressed: { form: 'keyIsPressed', does: 'True while any key is held down.', example: 'if (keyIsPressed) { playerX = playerX + 2; }' },
+  cursor: { form: 'cursor(HAND)', does: 'Changes the mouse pointer. noCursor() hides it.', example: 'noCursor();' },
+  // Time
+  millis: { form: 'millis()', does: 'How many thousandths of a second your program has been running.', example: 'let seconds = floor(millis() / 1000);' },
+  frameRate: { form: 'frameRate(number)', does: 'Sets how many times a second draw() runs. 60 is normal.', example: 'frameRate(30);' },
+  // Math
+  map: { form: 'map(value, low1, high1, low2, high2)', does: 'Changes a number from one range to another, like mouse position to a color.', example: 'let shade = map(mouseX, 0, width, 0, 255);' },
+  sqrt: { form: 'sqrt(number)', does: 'The square root of a number.', example: 'let side = sqrt(64);' },
+  int: { form: 'int(value)', does: 'Turns a value into a whole number, dropping anything after the point.', example: 'let whole = int(7.9);' },
+  remainder: { form: 'a % b', does: 'What is left over after dividing. Good for every other frame or wrapping around.', example: 'if (frameCount % 60 === 0) { score = score + 1; }' },
+  random: { example: 'let spot = random(0, width);' },
+  dist: { example: 'if (dist(mouseX, mouseY, 200, 200) < 40) { fill("red"); }' },
+  constrain: { example: 'playerX = constrain(playerX, 0, width);' },
+  lerp: { example: 'x = lerp(x, mouseX, 0.1);' },
+  sin: { example: 'let bob = sin(frameCount * 0.05) * 20;' },
+  // Decisions
+  and: { form: 'a && b', does: 'True only when both questions are true.', example: 'if (x > 0 && x < width) { }' },
+  or: { form: 'a || b', does: 'True when at least one of the questions is true.', example: 'if (x < 0 || x > width) { }' },
+  not: { form: '!a', does: 'Flips true to false and false to true.', example: 'if (!won) { }' },
+  // Lists
+  length: { form: 'list.length', does: 'How many items are in a list.', example: 'for (let i = 0; i < coins.length; i++) { }' },
+  randomPick: { form: 'random(list)', does: 'Picks one item from a list by chance.', example: "let pick = random(['red', 'gold', 'teal']);" },
+};
+
+/** The MORE commands a student has not yet met in a lesson: [{ key, form, does, example }]. */
+export function moreCommands(metKeys) {
+  const met = new Set(metKeys || []);
+  return Object.entries(MORE).filter(([key]) => !met.has(key)).map(([key, m]) => {
+    const base = Object.prototype.hasOwnProperty.call(CODE, key) ? CODE[key] : {};
+    return { key, form: m.form || base.form, does: m.does || base.does, example: m.example };
+  });
+}
+
 /** Plumbing a lesson's code needs but that is not worth a line on the sheet. */
 export const NOT_LISTED = new Set(['.size', '.hide', '.computeNormals', '.position', '.style', '.html']);
 

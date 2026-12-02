@@ -1043,6 +1043,18 @@ test('the cheat sheet explains every built-in command the lessons use, once, und
   }
   assert.deepEqual(cheatSheet([]), []);
   assert.deepEqual(cheatSheet(['zz']), []);
+  // More commands to look up: each has a short sentence and a line to try, and one a lesson has
+  // taught leaves the list.
+  const { MORE, moreCommands } = await import('../js/curriculum/cheats.js');
+  const all = moreCommands([]);
+  assert.equal(all.length, Object.keys(MORE).length);
+  for (const m of all) {
+    assert.ok(m.form && m.does && m.example, `${m.key}: needs how it is written, what it does and a line to try`);
+    assert.ok(m.does.split(/\s+/).length <= 18, `${m.key}: keep it to one short sentence`);
+    assert.ok(m.example.length <= 100, `${m.key}: the line to try is too long`);
+  }
+  assert.ok(all.some((m) => m.key === 'arc'));
+  assert.ok(!moreCommands(['arc']).some((m) => m.key === 'arc'));
 });
 
 // ---- The class display's little world ----
@@ -1075,6 +1087,27 @@ test('the cheat sheet explains every built-in command the lessons use, once, und
         assert.ok(Math.hypot(slots[i].x - slots[j].x, slots[i].z - slots[j].z) > 0.9, 'two students stand on the same spot');
       }
     }
+  });
+
+  test('class display: name tags are moved apart so none covers another', async () => {
+    const { placeTags } = await import('../js/game/raceworld.js');
+    const hit = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+    for (const counts of CLASSES) for (let seed = 1; seed <= 6; seed++) {
+      const W = 1230; const H = 690;
+      const plan = planRace(classOf(counts), W, H, { seed });
+      const slots = plan.slots.flat();
+      // A tag as the page draws it: about as wide as the name allows, sitting above the head.
+      const tags = slots.map((sl) => { const w = Math.min(sl.wide * sl.h, sl.h * 1.9); const hh = sl.h * 0.34; return { x: sl.sx - w / 2, y: sl.sy - sl.h * 1.36, w, h: hh }; });
+      const heads = slots.map((sl) => ({ x0: sl.sx - sl.h * 0.3, x1: sl.sx + sl.h * 0.3, y0: sl.sy - sl.h * 0.9, y1: sl.sy - sl.h * 0.45 }));
+      const before = tags.reduce((n, a, i) => n + tags.slice(i + 1).filter((b) => hit(a, b)).length, 0);
+      const moves = placeTags(tags, heads, W, H);
+      const moved = tags.map((tg, i) => ({ ...tg, x: tg.x + moves[i].dx, y: tg.y + moves[i].dy }));
+      const after = moved.reduce((n, a, i) => n + moved.slice(i + 1).filter((b) => hit(a, b)).length, 0);
+      assert.ok(after <= Math.floor(before / 4), `tags still collide: ${before} before, ${after} after (${counts.join(',')}, day ${seed})`);
+      assert.deepEqual(placeTags(tags, heads, W, H), moves, 'the same crowd is always arranged the same way');
+    }
+    // Two tags that do not touch are left alone.
+    assert.deepEqual(placeTags([{ x: 10, y: 50, w: 40, h: 12 }, { x: 200, y: 50, w: 40, h: 12 }], [{ x0: 20, y0: 62, x1: 40, y1: 80 }, { x0: 210, y0: 62, x1: 230, y1: 80 }], 400, 300), [{ dx: 0, dy: 0 }, { dx: 0, dy: 0 }]);
   });
 
   test('class display: the trail is not a mountain every day, and no hill stands in front of the class', () => {

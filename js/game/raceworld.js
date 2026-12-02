@@ -209,6 +209,41 @@ export function planRace(stops, W, H, { maxSize = 190, margin = 10, sky = 0.06, 
   return { ...world, terraces, slots, size: k, project, shape, land, seed, ...ground };
 }
 
+/**
+ * Move name tags apart so none covers another tag or somebody's face. The teacher asked for this:
+ * students stand in rows, and a tag over one head landed on the person behind.
+ *   tags:  [{ x, y, w, h }]  each tag's box where it sits by default (above its own head)
+ *   heads: [{ x0, y0, x1, y1 }]  each character's head, in the same order
+ * Tags are taken nearest the viewer first (lowest on screen), since those have least room; each
+ * tries its own place, then higher and a little to either side, and takes the spot with the least
+ * overlap, preferring the smallest move. Returns [{ dx, dy }] in the order given.
+ */
+export function placeTags(tags, heads, W, H) {
+  const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const out = tags.map(() => ({ dx: 0, dy: 0 }));
+  const placed = [];
+  const order = tags.map((t, i) => i).sort((a, b) => (tags[b].y - tags[a].y) || (tags[a].x - tags[b].x) || (a - b));
+  for (const i of order) {
+    const t = tags[i];
+    let best = null;
+    for (let up = 0; up <= 12; up++) {
+      for (const side of [0, -0.35, 0.35, -0.7, 0.7, -1.1, 1.1, -1.6, 1.6]) {
+        const dx = side * t.w * 0.7;
+        const dy = -up * t.h * 0.55;
+        const box = { x: t.x + dx, y: t.y + dy, w: t.w, h: t.h };
+        if (box.x < 0 || box.y < 0 || box.x + box.w > W || box.y + box.h > H) { if (up || side) continue; }
+        let cost = (up * 0.7 + Math.abs(side) * 1.5) * t.w * t.h * 0.03;
+        for (const other of placed) cost += overlap(box, other) * 10;
+        heads.forEach((hd, k) => { if (k !== i) cost += overlap(box, { x: hd.x0, y: hd.y0, w: hd.x1 - hd.x0, h: hd.y1 - hd.y0 }) * 6; });
+        if (!best || cost < best.cost - 1e-6) best = { cost, dx, dy, box };
+      }
+    }
+    out[i] = { dx: best.dx + 0, dy: best.dy + 0 };
+    placed.push(best.box);
+  }
+  return out;
+}
+
 const DAY = {
   skyTop: [86, 160, 232], skyLow: [204, 236, 255], sun: [255, 226, 120], cloud: [255, 255, 255], far: [142, 164, 204], near: [108, 134, 178], snow: [244, 248, 255],
   ground: [96, 168, 72], grassA: [112, 186, 80], grassB: [98, 172, 70], dirt: [146, 100, 62], stone: [126, 126, 136], cobble: [188, 180, 166],
