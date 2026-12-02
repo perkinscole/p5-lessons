@@ -331,6 +331,28 @@ export function friendlyError(message) {
  * A game takes the keyboard as soon as it starts. Pass takeFocus: false where the page needs to
  * keep it (a slide, where the arrow keys move on), and the game gets the keys once it is clicked.
  */
+/**
+ * Why the camera did not start, in words that say what to do. "The camera is blocked" alone left
+ * the teacher guessing between the browser, the school's settings and the page itself.
+ */
+async function cameraWhy(e) {
+  const tail = ' The arrow keys still work.';
+  const name = (e && e.name) || '';
+  if (/NotFound|OverconstrainedError/.test(name)) return `No camera was found on this computer.${tail}`;
+  if (/NotReadable|AbortError/.test(name)) return `The camera is busy. Close other tabs or apps that use it, then press Run again.${tail}`;
+  if (/NotAllowed|Security/.test(name)) {
+    // The page this app sits inside can forbid the camera outright. No browser setting changes that.
+    let framed = true;
+    try { const rules = document.permissionsPolicy || document.featurePolicy; if (rules && rules.allowsFeature) framed = rules.allowsFeature('camera'); } catch (_) { framed = true; }
+    if (!framed) return `This page is not allowed to use the camera here. Tell your teacher it says "camera not allowed in this frame".${tail}`;
+    let state = '';
+    try { state = (await navigator.permissions.query({ name: 'camera' })).state; } catch (_) { state = ''; }
+    if (state === 'denied') return `The camera is turned off for this site. Click the icon at the left of the address bar, allow the camera, and reload.${tail}`;
+    return `The camera was not allowed. Press Run again and choose Allow. If no question appears, the school's settings may block it.${tail}`;
+  }
+  return friendlyError(`${name}: ${e && e.message}`);
+}
+
 export function createPlayer(onEvent = () => {}, { askCamera = false, takeFocus = true } = {}) {
   const el = document.createElement('div');
   el.className = 'player';
@@ -378,7 +400,7 @@ export function createPlayer(onEvent = () => {}, { askCamera = false, takeFocus 
         else bitmap.close();
       }, 100);
     } catch (e) {
-      onEvent({ type: 'error', message: friendlyError(`${e.name}: ${e.message}`), raw: e.message, line: null });
+      onEvent({ type: 'error', message: await cameraWhy(e), raw: `${e.name}: ${e.message}`, line: null });
     }
   };
   const showCameraPrompt = () => {
