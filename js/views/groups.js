@@ -123,15 +123,28 @@ export async function sendGradesTab(cls, reload) {
   try { savedUnit = localStorage.getItem(UNIT_KEY) || ''; } catch (_) { savedUnit = ''; }
   const unit = h('input', { value: savedUnit || 'Pixel Trail', maxlength: 60, 'aria-label': 'Unit name', style: 'min-width:16em' });
   const unitName = () => unit.value.replace(/[<>]/g, '').trim() || 'Pixel Trail';
+  // What every assignment's name starts with. It follows the unit name until the teacher types their own.
+  const PREFIX_KEY = `pixeltrail.prefix.${cls.id}`;
+  let savedPrefix = null;
+  try { savedPrefix = localStorage.getItem(PREFIX_KEY); } catch (_) { savedPrefix = null; }
+  const prefix = h('input', { value: savedPrefix === null ? `${unitName()}: ` : savedPrefix, maxlength: 40, 'aria-label': 'What every assignment name starts with', style: 'min-width:12em' });
+  let prefixTyped = savedPrefix !== null;
+  const nameOf = (slot) => `${prefix.value}${slot.title}`.trim();
+  const renameRows = () => { for (const p of picks) if (!p.typed) p.name.value = nameOf(p.slot); };
+  prefix.addEventListener('input', () => {
+    prefixTyped = true;
+    try { localStorage.setItem(PREFIX_KEY, prefix.value); } catch (_) { /* Then it is typed again next time. */ }
+    renameRows();
+  });
   const describe = (slot) => (unitName() === 'Pixel Trail' ? slot.description : `Unit: ${unitName()}\n${slot.description}`);
   unit.addEventListener('input', () => {
     try { localStorage.setItem(UNIT_KEY, unit.value.trim()); } catch (_) { /* Then it is typed again next time. */ }
     // Names the teacher has not typed over follow the unit; the preview follows it too.
-    for (const p of picks) {
-      if (!p.typed) p.name.value = `${unitName()}: ${p.slot.title}`;
-      p.preview.textContent = describe(p.slot);
-    }
+    if (!prefixTyped) prefix.value = `${unitName()}: `;
+    renameRows();
+    for (const p of picks) p.preview.textContent = describe(p.slot);
   });
+  const noUnit = (why) => `The assignments were made, but Classroom would not make the unit "${unitName()}"${why ? ` (${why})` : ''}. Paste the newest appsscript.json into Apps Script, run any function there once to approve the new permission, deploy a new version, then press "Put existing assignments in this unit".`;
   const create = h('button.btn.primary', { type: 'button' }, 'Create assignments');
   const createOut = h('div.stack.tight');
   const chosen = () => picks.filter((p) => p.box.checked);
@@ -173,7 +186,7 @@ export async function sendGradesTab(cls, reload) {
     const pts = h('input', { type: 'number', min: 1, max: 1000, value: slot.points, 'aria-label': `Points for lesson ${slot.n}`, style: 'width:5em', oninput: () => { box.checked = true; drawCreate(); } });
     const dueBox = h('input', { type: 'date', min: todayText(), 'aria-label': `Due date for lesson ${slot.n}`, oninput: () => { entry.dueTyped = true; box.checked = true; drawCreate(); } });
     Object.assign(entry, { points: pts, due: dueBox });
-    const name = h('input', { value: `${unitName()}: ${slot.title}`, maxlength: 150, 'aria-label': `Assignment name for lesson ${slot.n}`, style: 'width:100%', oninput: () => { entry.typed = true; box.checked = true; drawCreate(); } });
+    const name = h('input', { value: nameOf(slot), maxlength: 150, 'aria-label': `Assignment name for lesson ${slot.n}`, style: 'width:100%', oninput: () => { entry.typed = true; box.checked = true; drawCreate(); } });
     const preview = h('pre.assignment-text', { translate: 'no' }, describe(slot));
     Object.assign(entry, { name, preview });
     picks.push(entry);
@@ -207,8 +220,11 @@ export async function sendGradesTab(cls, reload) {
       key: p.slot.key, ids: p.slot.ids, title: p.name.value.trim(), points: Number(p.points.value), due: p.due.value, description: describe(p.slot),
     })), { publish: publish.checked, unit: unitName() }));
     if (!r) { drawCreate(); return; }
-    toast(`Created ${r.created} assignment${r.created === 1 ? '' : 's'} in Classroom${r.created && r.topic ? `, under the ${r.unit || unitName()} topic` : ''}.`);
-    if (r.skipped.length || r.failed.length) clear(createOut).append(...[...r.skipped, ...r.failed].map((x) => h('p.warn.small', x)));
+    toast(`Created ${r.created} assignment${r.created === 1 ? '' : 's'} in Classroom${r.created && r.topic ? `, under the unit "${r.unit || unitName()}"` : ''}.`);
+    const notes = [...r.skipped, ...r.failed];
+    // Say plainly when the unit could not be made, and what to do about it.
+    if (r.created && !r.topic) notes.unshift(noUnit(r.topic_error));
+    if (notes.length) clear(createOut).append(...notes.map((x) => h('p.warn.small', x)));
     else reload();
   };
   drawCreate();
@@ -227,6 +243,24 @@ export async function sendGradesTab(cls, reload) {
     toast(`Updated ${r.updated} description${r.updated === 1 ? '' : 's'} in Classroom.`);
     clear(refreshOut).append(...[...r.skipped, ...r.failed].map((x) => h('p.warn.small', x)));
   } }, `Update descriptions on ${made.length} existing assignment${made.length === 1 ? '' : 's'}`);
+
+  // Assignments already in Classroom can be filed under the unit, and renamed with the prefix, afterwards.
+  const rename = h('input', { type: 'checkbox' });
+  const fileOut = h('div.stack.tight');
+  const fileAway = made.length > 0 && h('button.btn.small', { type: 'button', onclick: async () => {
+    const sure = await confirmBox(`Put ${made.length} assignment${made.length === 1 ? '' : 's'} in the unit "${unitName()}"?`,
+      rename.checked ? `Each one is also renamed to start with "${prefix.value}". Points, due dates and grades are not touched.` : 'Names, points, due dates and grades are not touched.', 'Do it');
+    if (!sure) return;
+    fileAway.disabled = true;
+    const r = await attempt(() => app.store.updateAssignments(cls.id, made.map((slot) => ({ key: slot.key, ids: slot.ids, ...(rename.checked ? { title: nameOf(slot) } : {}) })), { unit: unitName() }));
+    fileAway.disabled = false;
+    if (!r) return;
+    const notes = [...r.skipped, ...r.failed];
+    if (!r.topic) notes.unshift(noUnit(r.topic_error).replace('The assignments were made, but ', '').replace(/^C/, 'C'));
+    else toast(`${r.updated} assignment${r.updated === 1 ? ' is' : 's are'} now in the unit "${r.unit}".`);
+    clear(fileOut).append(...notes.map((x) => h('p.warn.small', x)));
+    if (!notes.length) reload();
+  } }, 'Put existing assignments in this unit');
 
   const waiting = data.items.filter((i) => i.synced).reduce((a, i) => a + i.waiting, 0);
   const unmade = data.items.filter((i) => !i.synced && i.approved).length;
@@ -252,8 +286,10 @@ export async function sendGradesTab(cls, reload) {
     h('section.card.stack',
       h('h2', 'Classroom assignments'),
       h('p.muted.small', 'Each assignment matches a lesson number in the gradebook. Road lessons share a number, so one assignment covers all four roads.'),
-      h('label.field', h('span', 'Unit name'), unit),
-      h('p.muted.small', 'Used at the start of each assignment name and description. Change it before you create assignments.'),
+      h('div.row',
+        h('label.field', h('span', 'Unit name'), unit),
+        h('label.field', h('span', 'Every name starts with'), prefix)),
+      h('p.muted.small', 'The unit is the topic your assignments are filed under in Classroom. The prefix starts each assignment\'s name, such as "Unit 3: " or "PT ".'),
       h('div.row',
         h('button.btn.small', { type: 'button', onclick: () => pick((x) => !x.beyond) }, 'Select core lessons'),
         h('button.btn.small', { type: 'button', onclick: () => pick(() => false) }, 'Clear')),
@@ -264,6 +300,7 @@ export async function sendGradesTab(cls, reload) {
         h('label.check', publish, h('span', 'Post now (otherwise saved as drafts in Classroom)'))),
       h('div.row', create), createOut,
       refresh && h('div.row', refresh), refreshOut,
+      fileAway && h('div.row', fileAway, h('label.check', rename, h('span', 'Also rename them with the prefix'))), fileOut,
       h('p.muted.small', 'Each assignment carries a description (the stop on the trail, what the lesson teaches, how to do it, and its Massachusetts standards) and a link that opens that lesson for each student on their own road.')),
     h('section.card.stack',
       h('h2', 'Getting grades into PowerSchool'),

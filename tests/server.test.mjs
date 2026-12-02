@@ -1351,4 +1351,26 @@ test('Classroom assignments: descriptions, the topic, and bringing old ones up t
   assert.equal(after.due, '2030-05-01');
   assert.equal(t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 0 }]).failed.length, 1, 'points must be 1 to 1000');
   assert.equal(t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], due: 'soon' }]).failed.length, 1);
+  // Existing assignments can be filed under a unit of the teacher's own name, and renamed with a prefix.
+  const filed = t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], title: 'Unit 3: Hello, Canvas' }], { unit: 'Unit 3 <Games>' });
+  assert.equal(filed.updated, 1);
+  assert.equal(filed.topic, true);
+  assert.equal(filed.unit, 'Unit 3 Games');
+  assert.equal(data.topics.c1.at(-1).name, 'Unit 3 Games');
+  assert.equal(data.created[0].topicId, data.topics.c1.at(-1).topicId);
+  assert.equal(data.created[0].title, 'Unit 3: Hello, Canvas');
+  assert.equal(data.created[0].maxPoints, 25, 'points were left alone');
+  assert.equal(t('gradeSyncStatus', r.class_id, [{ key: 'L1', ids: ['t1'] }]).items[0].title, 'Unit 3: Hello, Canvas');
+  // When Classroom will not make the unit, the teacher is told why and nothing else is lost.
+  data.topicsAllowed = false;
+  const refused = t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], title: 'Again' }], { unit: 'Unit 4' });
+  assert.equal(refused.topic, false);
+  assert.match(refused.topic_error, /insufficient/);
+  assert.equal(refused.updated, 1, 'the rename still went through');
+});
+
+test('the app asks for the Classroom topics permission, so units can be made', async () => {
+  const { readFileSync } = await import('node:fs');
+  const manifest = JSON.parse(readFileSync(new URL('../gas/appsscript.json', import.meta.url), 'utf8'));
+  assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/classroom.topics'));
 });

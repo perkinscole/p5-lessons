@@ -1251,6 +1251,7 @@ function createAssignments_(me, classId, items, opts) {
   const topicId = classroomTopic_(link.course_id, unit);
   out.topic = !!topicId;
   out.unit = unit;
+  out.topic_error = topicId ? '' : topicError_;
   items.forEach((it) => {
     const [slot] = cleanSlots_([it]);
     const title = text_(it.title, 150).trim();
@@ -1300,14 +1301,18 @@ function stopUrl_(key) {
  * assignments must still be created without one.
  */
 const TOPIC_NAME = 'Pixel Trail';
+let topicError_ = '';
 function classroomTopic_(courseId, name) {
   const wanted = name || TOPIC_NAME;
+  topicError_ = '';
   try {
     const found = allPages_((t) => Classroom.Courses.Topics.list(courseId, pageOpts_(t)), 'topic').find((x) => x.name === wanted);
     if (found) return String(found.topicId);
     return String(Classroom.Courses.Topics.create({ name: wanted }, courseId).topicId || '');
   } catch (e) {
-    console.warn(`TOPIC_SKIPPED: ${e && e.message}`);
+    // Kept so the teacher can be told why there is no unit: once they asked for units and got none, with nothing to say why.
+    topicError_ = text_(e && e.message, 200) || 'Classroom said no.';
+    console.warn(`TOPIC_SKIPPED: ${topicError_}`);
     return '';
   }
 }
@@ -1317,7 +1322,7 @@ function classroomTopic_(courseId, name) {
  * said anything about the trail or the standards. Only the description changes: never the name,
  * points, due date, or anyone's grade.
  */
-function updateAssignments_(me, classId, items) {
+function updateAssignments_(me, classId, items, opts) {
   ownerOnly_(me);
   ownedClass_(me, classId);
   const link = linkFor_(classId);
@@ -1325,6 +1330,10 @@ function updateAssignments_(me, classId, items) {
   if (!Array.isArray(items) || !items.length || items.length > 40) throw new Error('Choose up to 40 lessons.');
   const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
   const out = { updated: 0, skipped: [], failed: [] };
+  // With a unit name, each assignment is also filed under that topic in Classroom.
+  const unit = opts && opts.unit ? text_(opts.unit, 60).replace(/[<>]/g, '').trim() : '';
+  const topicId = unit ? classroomTopic_(link.course_id, unit) : '';
+  if (unit) { out.unit = unit; out.topic = !!topicId; out.topic_error = topicId ? '' : topicError_; }
   items.forEach((it) => {
     const [slot] = cleanSlots_([it]);
     const sync = syncs.find((g) => g.lesson_id === slot.key);
@@ -1336,6 +1345,9 @@ function updateAssignments_(me, classId, items) {
     const mask = [];
     const keep = {};
     if (text) { body.description = text; mask.push('description'); }
+    if (topicId) { body.topicId = topicId; mask.push('topicId'); }
+    const title = text_(it.title, 150).trim();
+    if (title) { body.title = title; mask.push('title'); keep.title = title; }
     if (it.points !== undefined && it.points !== null && it.points !== '') {
       const points = Math.round(Number(it.points));
       if (!(points >= 1 && points <= 1000)) { out.failed.push(`${name}: points must be 1 to 1000`); return; }

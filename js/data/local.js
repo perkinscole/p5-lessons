@@ -539,21 +539,23 @@ export function createLocalStore() {
           title: sync?.title || '', points: sync?.points ?? null, link: sync?.link || '', due: sync?.due || '' };
       }) };
     },
-    async updateAssignments(classId, items) {
+    async updateAssignments(classId, items, opts) {
       const out = { updated: 0, skipped: [], failed: [] };
+      if (opts && opts.unit) { out.unit = opts.unit; out.topic = true; out.topic_error = ''; }
       for (const it of items) {
         const sync = (db.gradeSync || {})[`${classId}/${it.key}`];
         if (!sync) { out.skipped.push(`${it.key}: not in Classroom yet`); continue; }
         if (it.description) sync.description = String(it.description);
         if (it.points) sync.points = Number(it.points);
+        if (it.title) sync.title = String(it.title);
         if (it.due) sync.due = it.due;
         out.updated++;
       }
       save();
       return out;
     },
-    async createAssignments(classId, items, { publish } = {}) {
-      const out = { created: 0, skipped: [], failed: [] };
+    async createAssignments(classId, items, { publish, unit } = {}) {
+      const out = { created: 0, skipped: [], failed: [], topic: true, unit: unit || 'Pixel Trail', topic_error: '' };
       db.gradeSync = db.gradeSync || {};
       for (const it of items) {
         const k = `${classId}/${it.key}`;
