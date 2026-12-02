@@ -411,7 +411,7 @@ export async function viewClass(main, classId, tabParam) {
     clear(part.body).append(loading());
     // A part may leave something to tidy up when the page closes; keep ours as well.
     const mine = app.cleanup;
-    Promise.resolve().then(part.make).then((el) => {
+    return Promise.resolve().then(part.make).then((el) => {
       if (turn !== part.turn) return;
       if (app.cleanup !== mine) { const theirs = app.cleanup; app.cleanup = () => { if (theirs) theirs(); return mine ? mine() : undefined; }; }
       clear(part.body).append(el);
@@ -425,7 +425,25 @@ export async function viewClass(main, classId, tabParam) {
       part.label.textContent = part.name();
       if (part.el.open) build(id); else { part.built = false; clear(part.body); }
     }
+    ready();
   }
+  // The teacher asked for the other parts to load while the page is being looked at, so opening
+  // one shows it at once. They are built one after another, each a single trip, behind whatever
+  // is open. The journey map is left for when it is opened, since it measures its own space.
+  let gone = false; let readying = false;
+  async function ready() {
+    if (readying) return;
+    readying = true;
+    for (const [id, part] of parts) {
+      if (gone) break;
+      if (part.built || id === 'journey') continue;
+      await build(id);
+    }
+    readying = false;
+  }
+  // Scroll this page only. Inside Apps Script the app sits in a frame, and scrollIntoView can
+  // also shift the frames around it, which hides the bottom of a long part.
+  const goTo = (el, smooth) => window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 12), behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
   const wanted = SECTIONS.some(([id]) => id === tabParam) ? tabParam : 'journey';
   const sections = SECTIONS.map(([id, name, make]) => {
     const label = h('span', name());
@@ -444,14 +462,14 @@ export async function viewClass(main, classId, tabParam) {
   const help = helpCard(classId);
   const stalled = stalledCard(classId, students, works);
   const before = app.cleanup;
-  app.cleanup = () => { help.stop(); stalled.stop(); if (before) return before(); return undefined; };
-  build(wanted);
+  app.cleanup = () => { gone = true; help.stop(); stalled.stop(); if (before) return before(); return undefined; };
+  build(wanted).then(ready);
   const jump = h('nav.class-jump', { 'aria-label': 'Parts of this page' }, SECTIONS.map(([id]) => h('button.btn.small', { type: 'button', onclick: () => {
     const part = parts.get(id);
     part.el.open = true;
-    part.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    goTo(part.el, true);
   } }, parts.get(id).label.textContent.replace(/\s*\(.*\)$/, ''))));
-  if (wanted !== 'journey') setTimeout(() => parts.get(wanted).el.scrollIntoView({ block: 'start' }), 0);
+  if (wanted !== 'journey') setTimeout(() => goTo(parts.get(wanted).el), 0);
   return h('div.stack',
     h('div.row.between', h('div', h('p.eyebrow', h('a', { href: '#/' }, 'Classes')), h('h1', cls.name)), h('div.row', cls.code && h('p.class-code', 'Class code ', h('strong.code', cls.code)), musicToggle(cls), questButton(cls), h('a.btn.primary', { href: `#/project/${classId}` }, 'Project this class'))),
     jump,
