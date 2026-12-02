@@ -127,9 +127,12 @@ export async function sendGradesTab(cls, reload) {
   const PREFIX_KEY = `pixeltrail.prefix.${cls.id}`;
   let savedPrefix = null;
   try { savedPrefix = localStorage.getItem(PREFIX_KEY); } catch (_) { savedPrefix = null; }
-  const prefix = h('input', { value: savedPrefix === null ? `${unitName()}: ` : savedPrefix, maxlength: 40, 'aria-label': 'What every assignment name starts with', style: 'min-width:12em' });
+  // A unit with a number in its name numbers its lessons: "Unit 2" gives 2.1, 2.2, 2.3. The teacher
+  // asked for this in place of the same words in front of every name. # stands for the lesson number.
+  const usual = () => { const m = unitName().match(/\d+/); return m ? `${m[0]}.# ` : `${unitName()}: `; };
+  const prefix = h('input', { value: savedPrefix === null ? usual() : savedPrefix, maxlength: 40, 'aria-label': 'What every assignment name starts with', style: 'min-width:12em' });
   let prefixTyped = savedPrefix !== null;
-  const nameOf = (slot) => `${prefix.value}${slot.title}`.trim();
+  const nameOf = (slot) => `${prefix.value.replace(/#/g, slot.n)}${slot.title}`.trim();
   const renameRows = () => { for (const p of picks) if (!p.typed) p.name.value = nameOf(p.slot); };
   prefix.addEventListener('input', () => {
     prefixTyped = true;
@@ -140,7 +143,7 @@ export async function sendGradesTab(cls, reload) {
   unit.addEventListener('input', () => {
     try { localStorage.setItem(UNIT_KEY, unit.value.trim()); } catch (_) { /* Then it is typed again next time. */ }
     // Names the teacher has not typed over follow the unit; the preview follows it too.
-    if (!prefixTyped) prefix.value = `${unitName()}: `;
+    if (!prefixTyped) prefix.value = usual();
     renameRows();
     for (const p of picks) p.preview.textContent = describe(p.slot);
   });
@@ -162,10 +165,13 @@ export async function sendGradesTab(cls, reload) {
     box.disabled = false;
     if (r && r.updated) { Object.assign(st, change); toast(`Saved to Classroom: ${st.title}.`); return; }
     if (r) toast([...r.skipped, ...r.failed][0] || 'Classroom did not take that change.', 'error');
-    if (change.points !== undefined) box.value = st.points; else box.value = st.due || '';
+    if (change.points !== undefined) box.value = st.points; else if (change.title !== undefined) box.value = st.title; else box.value = st.due || '';
   };
   const madePoints = (slot, st) => h('input', { type: 'number', min: 1, max: 1000, value: st.points, 'aria-label': `Points for ${st.title}`, style: 'width:5em',
     onchange: (e) => { const points = Math.round(Number(e.target.value)); if (points >= 1 && points <= 1000 && points !== st.points) saveMade(slot, st, { points }, e.target); else e.target.value = st.points; } });
+  // The name of an assignment already in Classroom can be typed over; it is saved when the box is left.
+  const madeName = (slot, st) => h('input', { value: st.title, maxlength: 150, translate: 'no', 'aria-label': `Name of ${st.title} in Classroom`, style: 'width:100%',
+    onchange: (e) => { const title = e.target.value.replace(/[<>]/g, '').trim(); if (title && title !== st.title) saveMade(slot, st, { title }, e.target); else e.target.value = st.title; } });
   const madeBoxes = new Map();
   const madeDue = (slot, st) => {
     const box = h('input', { type: 'date', value: st.due || '', 'aria-label': `Due date for ${st.title}`,
@@ -182,7 +188,7 @@ export async function sendGradesTab(cls, reload) {
     if (st.synced) {
       return h('tr',
         h('td', { 'aria-label': 'In Classroom' }, '✓'),
-        h('th', { scope: 'row' }, h('div', st.title), lessonLine),
+        h('th', { scope: 'row' }, madeName(slot, st), lessonLine),
         h('td.num', madePoints(slot, st)),
         h('td', madeDue(slot, st)),
         h('td.num', st.waiting ? h('strong', `${st.waiting} to send`) : st.approved ? 'All sent' : ''),
@@ -346,6 +352,24 @@ export async function sendGradesTab(cls, reload) {
     if (!notes.length) reload();
   } }, 'Put existing assignments in this unit');
 
+  // Rename every assignment already in Classroom to the pattern above, in one press.
+  const renameOut = h('div.stack.tight');
+  const renameAll = made.length > 0 && h('button.btn.small', { type: 'button', onclick: async () => {
+    const todo = made.filter((slot) => status.get(slot.key).title !== nameOf(slot));
+    if (!todo.length) { toast('Every assignment already has that name.'); return; }
+    const sure = await confirmBox(`Rename ${todo.length} assignment${todo.length === 1 ? '' : 's'} in Classroom?`,
+      `For example "${status.get(todo[0].key).title}" becomes "${nameOf(todo[0])}". Points, due dates and grades are not touched.`, 'Rename');
+    if (!sure) return;
+    renameAll.disabled = true;
+    const r = await attempt(() => app.store.updateAssignments(cls.id, todo.map((slot) => ({ key: slot.key, ids: slot.ids, title: nameOf(slot) }))));
+    renameAll.disabled = false;
+    if (!r) return;
+    toast(`Renamed ${r.updated} assignment${r.updated === 1 ? '' : 's'} in Classroom.`);
+    const notes = [...r.skipped, ...r.failed];
+    clear(renameOut).append(...notes.map((x) => h('p.warn.small', x)));
+    if (!notes.length) reload();
+  } }, 'Rename existing assignments to match');
+
   const waiting = data.items.filter((i) => i.synced).reduce((a, i) => a + i.waiting, 0);
   const unmade = data.items.filter((i) => !i.synced && i.approved).length;
   const sendOut = h('div.stack.tight');
@@ -374,6 +398,7 @@ export async function sendGradesTab(cls, reload) {
       h('div.row',
         h('label.field', h('span', 'Unit name'), unit),
         h('label.field', h('span', 'Every name starts with'), prefix)),
+      h('p.muted.small', 'Use # for the lesson number: 2.# names them 2.1, 2.2, 2.3. Any name in the list can also be typed over.'),
       h('p.muted.small', 'The unit is the topic your assignments are filed under in Classroom. The prefix starts each assignment\'s name, such as "Unit 3: " or "PT ".'),
       h('details.due-plan', { open: true }, h('summary', h('strong', '📅 Plan the dates')),
         h('div.stack.tight',
@@ -393,6 +418,7 @@ export async function sendGradesTab(cls, reload) {
       h('div.row', create), createOut,
       refresh && h('div.row', refresh), refreshOut,
       fileAway && h('div.row', fileAway, h('label.check', rename, h('span', 'Also rename them with the prefix'))), fileOut,
+      renameAll && h('div.row', renameAll), renameOut,
       h('p.muted.small', 'Each assignment carries a description (the stop on the trail, what the lesson teaches, how to do it, and its Massachusetts standards) and a link that opens that lesson for each student on their own road.')),
     h('section.card.stack',
       h('h2', 'Getting grades into PowerSchool'),
