@@ -82,7 +82,8 @@ function libraryPart_(me, i) {
   // A piece that was never pasted reads as nothing, so the browser can say which files are wrong
   // instead of failing with a server error.
   let html = '';
-  try { html = HtmlService.createHtmlOutputFromFile(`ML5_${n}`).getContent(); } catch (e) { return ''; }
+  // What Apps Script said goes back too, so the screen can tell a missing file from one it could not read.
+  try { html = HtmlService.createHtmlOutputFromFile(`ML5_${n}`).getContent(); } catch (e) { return `ERR:${text_(e && e.message, 160)}`; }
   return html.replace(/^\s*<script[^>]*>/, '').replace(/<\/script>\s*$/, '');
 }
 

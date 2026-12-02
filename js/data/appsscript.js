@@ -93,9 +93,12 @@ async function loadMl5Pieces() {
   } catch (_) { /* No storage here: download it. */ }
   // One piece at a time, in line with everything else, so a class starting together doesn't flood the server.
   let text = '';
+  let problem = '';
   for (let k = 0; ; k++) {
     const part = await direct('libraryPart', [k]);
     if (!part) break;
+    // The server could not read this file, and says why.
+    if (part.startsWith('ERR:')) { problem = `Apps Script could not read the file ML5_${k}: ${part.slice(4).trim() || 'no reason given'}`; break; }
     text += part;
   }
   // The teacher pastes the ML5 files in by hand. If they are missing, from another version, or cut
@@ -104,6 +107,7 @@ async function loadMl5Pieces() {
   const want = typeof ML5_LENGTH === 'undefined' ? got : ML5_LENGTH;
   const wrongFiles = (why) => Object.assign(new Error(`The machine learning library is not set up right (${why}). Tell your teacher: the ML5_0, ML5_1 and Code files in Apps Script need to be pasted again from the same build.`), { forUser: true });
   // An older, uncompressed set of files has no mark and its own length, and still works if it is whole.
+  if (problem) throw wrongFiles(problem);
   const packed = text.startsWith(PACKED_MARK);
   if (packed ? got !== want : got < 3000000) throw wrongFiles(`${got} of ${packed ? want : 'about 4,400,000'} characters arrived`);
   // The small build sends ml5 compressed. Unpack it here, so what is kept on the device is ready to use.
