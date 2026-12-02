@@ -1,5 +1,5 @@
 // Google Classroom import, assignments, and the "who needs a check-in" view. Teacher only.
-import { h, clear, toast, attempt, modal } from '../ui.js';
+import { h, clear, toast, attempt, modal, later } from '../ui.js';
 import { app } from '../main.js';
 
 const STATE = {
@@ -113,9 +113,9 @@ export async function keepingUpTab(cls, reload) {
       h('h2', 'Email me'),
       h('label.check', h('input', { type: 'checkbox', checked: digest.on, onchange: async (e) => {
         const on = e.target.checked;
-        const ok = await attempt(async () => { await app.store.setDigest(on); return true; });
-        if (ok) toast(on ? 'You will get an email on school mornings, only when someone needs a check-in.' : 'Daily email turned off.');
-        else e.target.checked = !on;
+        const box = e.target;
+        toast(on ? 'You will get an email on school mornings, only when someone needs a check-in.' : 'Daily email turned off.');
+        later(() => app.store.setDigest(on), 'The email setting did not save.', () => { box.checked = !on; });
       } }), h('span', 'Send me a summary on school mornings when a student needs a check-in')),
     ),
   );

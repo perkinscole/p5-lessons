@@ -139,6 +139,23 @@ export async function attempt(fn) {
   }
 }
 
+// Work sent to the server without making the person wait for it. The teacher asked to click
+// through grading and other one-press jobs without a pause after each: the screen moves on at
+// once and the save finishes behind it. If it fails, a message says so and `onFail` can put the
+// screen back. Leaving the page while a save is still going asks first, so nothing is lost quietly.
+let saving = 0;
+window.addEventListener('beforeunload', (e) => { if (saving > 0) { e.preventDefault(); e.returnValue = ''; } });
+export function later(work, failed, onFail) {
+  saving++;
+  return Promise.resolve().then(work).then((v) => v, (e) => {
+    console.error(e);
+    toast(`${failed} ${e && e.message ? e.message : ''}`.trim(), 'error');
+    if (onFail) onFail(e);
+    return undefined;
+  }).finally(() => { saving--; });
+}
+export const savesInFlight = () => saving;
+
 export function debounce(fn, ms) {
   let t;
   const wrapped = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };

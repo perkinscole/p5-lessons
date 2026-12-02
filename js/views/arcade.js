@@ -1,5 +1,5 @@
 // The class Arcade: games students chose to share, playable right here.
-import { h, clear, modal, attempt, toast, confirmBox } from '../ui.js';
+import { h, clear, modal, attempt, toast, confirmBox, later } from '../ui.js';
 import { app, render } from '../main.js';
 import { getLesson } from '../curriculum/engine.js';
 import { PATHS } from '../curriculum/graph.js';
@@ -33,11 +33,12 @@ export async function viewArcade(_main, classIdParam) {
     h('div.row',
       h('button.btn.primary', { onclick: () => playGame(g) }, 'Play'),
       !isStudent && h('button.btn', {
-        onclick: async () => {
+        onclick: async (e) => {
           if (await confirmBox('Remove this game from the Arcade?', 'The student keeps their work. It just stops being shared.', 'Remove')) {
-            await attempt(() => app.store.teacherUnshare(g.id));
             toast('Removed from the Arcade.');
-            render();
+            const tile = e.target.closest('article');
+            if (tile) tile.hidden = true;
+            later(() => app.store.teacherUnshare(g.id), 'That game could not be removed from the Arcade.', () => { if (tile) tile.hidden = false; });
           }
         },
       }, 'Remove'),

@@ -1,5 +1,5 @@
 // Reporting a problem with the app itself, and the teacher's list of what was reported.
-import { h, clear, toast, attempt, modal, download } from '../ui.js';
+import { h, clear, toast, attempt, modal, download, later } from '../ui.js';
 import { app } from '../main.js';
 import { getSettings } from '../settings.js';
 import { buildBugReport } from '../curriculum/report.js';
@@ -62,7 +62,7 @@ export function bugsCard(first) {
         h('p', h('strong', { translate: 'no' }, b.name), h('span.muted', { translate: 'no' }, ` · ${b.class_name || b.role} · ${new Date(b.at).toLocaleString()} · `), h('code', b.page)),
         h('p', { translate: 'no' }, b.note),
         (b.details?.errors || []).length > 0 && h('pre.bug-errors', b.details.errors.join('\n')),
-        h('button.btn.small', { onclick: async () => { const next = await attempt(() => app.store.closeBug(b.id)); if (next) draw(next); } }, '✓ Done'))) : [h('p.muted', 'All clear.')]));
+        h('button.btn.small', { onclick: () => { const before = bugs; draw(bugs.filter((x) => x.id !== b.id)); later(() => app.store.closeBug(b.id), 'That report could not be marked done.', () => draw(before)); } }, '✓ Done'))) : [h('p.muted', 'All clear.')]));
   };
   draw(first);
   return card;

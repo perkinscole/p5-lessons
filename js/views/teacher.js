@@ -1,7 +1,7 @@
 // Teacher screens: classes, roster, gradebook, reviewing work, and browsing lessons.
 import { buildClassFile } from '../curriculum/classfile.js';
 import { effortOf, worthALook } from '../curriculum/effort.js';
-import { h, clear, toast, attempt, modal, confirmBox, download, md } from '../ui.js';
+import { h, clear, toast, attempt, modal, confirmBox, download, md, later } from '../ui.js';
 import { app, go, render } from '../main.js';
 import { getLesson, rubricFor, checkSummary } from '../curriculum/engine.js';
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
@@ -151,7 +151,7 @@ function rosterTab(cls, students, board, reload) {
         h('td.mono', s.username),
         h('td', h('select', {
           'aria-label': `Road for ${s.display_name}`,
-          onchange: async (e) => { await attempt(() => app.store.setStudentPath(s.id, e.target.value || null)); toast(`Road changed for ${s.display_name}. Their saved work stays.`); reload(); },
+          onchange: (e) => { const road = e.target.value || null; const was = s.path; const box = e.target; s.path = road; toast(`Road changed for ${s.display_name}. Their saved work stays.`); later(() => app.store.setStudentPath(s.id, road), `The road for ${s.display_name} did not save.`, () => { s.path = was; box.value = was || ''; }); },
         }, h('option', { value: '', selected: !s.path }, 'Not chosen'), PATH_IDS.map((p) => h('option', { value: p, selected: s.path === p }, PATHS[p].road)))),
         h('td', s.game_name || ''),
         h('td.num', statsById.get(s.id)?.done.size ?? 0),
@@ -224,7 +224,7 @@ function awardDialog(student, reload) {
     const draw = () => clear(list).append(...TEACHER_BADGES.map((b) => h('button.badge', { 'aria-pressed': chosen === b.id ? 'true' : 'false', onclick: () => { chosen = b.id; draw(); } }, h('span.badge-icon', b.icon), h('span', b.name), h('small', b.desc))));
     draw();
     return h('div.stack', h('h2', `Give ${student.display_name} a badge`), list, note, h('div.row.end', h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.primary', {
-      onclick: async () => { await attempt(() => app.store.giveAward(student.id, chosen, note.value.trim())); toast('Badge awarded! +25 XP.'); close(); reload(); },
+      onclick: () => { const text = note.value.trim(); toast('Badge awarded! +25 XP.'); close(); later(() => app.store.giveAward(student.id, chosen, text), `The badge for ${student.display_name} did not save.`).then(reload); },
     }, 'Give badge')));
   });
 }
@@ -374,7 +374,7 @@ function musicToggle(cls) {
 export async function viewClass(main, classId, tabParam) {
   const tab = tabParam || 'journey';
   // Asked for together, so they travel to the server as one trip.
-  const [cls, students, board, works, alerts] = await Promise.all([app.store.getClass(classId), app.store.listStudents(classId), app.store.classBoard(classId), app.store.classWork(classId),
+  const [cls, students, board, works, alerts] = await Promise.all([app.store.getClass(classId), app.store.listStudents(classId), app.store.classBoard(classId), app.store.classWork(classId).then((ws) => { lists.set(classId, ws); for (const x of ws) classOf.set(x.id, classId); return ws; }),
     app.store.classAlerts ? app.store.classAlerts(classId, false) : { students: [] }]);
   if (!cls) throw new Error('That class was not found.');
   const waiting = works.filter((w) => w.status === 'submitted').length;
@@ -424,8 +424,29 @@ function quickComments(box, extra) {
   return groups;
 }
 
+// Grading is a run of the same page, so two things keep it quick. The next piece of work is
+// fetched while the teacher looks at this one (`ahead`), and Approve or Send back moves on at once
+// while the grade saves behind it. `graded` is what has been graded since the page was opened, so a
+// piece whose save is still on its way is not offered again.
+const ahead = new Map();
+// Which class each piece of work belongs to, once a list has shown it, so a review page can ask for
+// the next piece of work without first asking for the list again.
+const classOf = new Map();
+const lists = new Map();
+const graded = new Set();
+const fullWork = (id) => {
+  if (!ahead.has(id)) { const p = app.store.getWorkFull(id); p.catch(() => {}); ahead.set(id, p); }
+  return ahead.get(id);
+};
+
 export async function viewReview(main, workId) {
-  const w = await app.store.getWorkFull(workId);
+  // The work and the class list travel together, in one trip.
+  const first = fullWork(workId);
+  ahead.delete(workId);
+  // The class's list is already here if the gradebook or an earlier review fetched it. Using that
+  // copy means the next review does not wait behind the grade that is still saving.
+  const kept = classOf.has(workId) ? lists.get(classOf.get(workId)) : null;
+  const w = await first;
   if (!w) throw new Error('That work was not found.');
   const lesson = getLesson(w.lesson_id);
   const rubric = rubricFor(lesson);
@@ -439,8 +460,12 @@ export async function viewReview(main, workId) {
   const host = h('div.editor-host.review-code');
   const live = checkSummary(lesson, w.code);
 
-  const works = await app.store.classWork(w.student.class_id);
-  const queue = works.filter((x) => x.status === 'submitted' && x.id !== w.id);
+  const works = kept || await app.store.classWork(w.student.class_id);
+  lists.set(w.student.class_id, works);
+  for (const x of works) classOf.set(x.id, w.student.class_id);
+  const queue = works.filter((x) => x.status === 'submitted' && x.id !== w.id && !graded.has(x.id));
+  // Have the next one ready before it is asked for.
+  if (queue[0]) fullWork(queue[0].id);
   const nextHref = queue[0] ? `#/review/${queue[0].id}` : `#/class/${w.student.class_id}/grades`;
 
   const total = () => rubric.reduce((a, r) => a + (scores[r.id] || 0), 0);
@@ -460,8 +485,12 @@ export async function viewReview(main, workId) {
 
   const finish = async (status) => {
     if (status === 'approved' && rubric.some((r) => !scores[r.id])) { toast('Score each row of the rubric first.', 'error'); return; }
-    const ok = await attempt(async () => { await app.store.saveGrade(w.id, { scores, total: total(), max_total: rubric.length * 4, feedback: feedback.value.trim(), status, to_team: shareGrade.checked }); return true; });
-    if (ok) { toast(status === 'approved' ? 'Approved. +50 XP for the student.' : 'Sent back with your feedback.'); location.hash = nextHref; }
+    const grade = { scores: { ...scores }, total: total(), max_total: rubric.length * 4, feedback: feedback.value.trim(), status, to_team: shareGrade.checked };
+    const name = `${w.student.display_name}: ${lesson.title}`;
+    graded.add(w.id);
+    toast(status === 'approved' ? 'Approved. +50 XP for the student.' : 'Sent back with your feedback.');
+    location.hash = nextHref;
+    later(() => app.store.saveGrade(w.id, grade), `The grade for ${name} did not save. Open it and grade it again.`, () => { graded.delete(w.id); ahead.delete(w.id); });
   };
 
   // Comments worked out from this piece of work: the steps its code has not passed, and a missing reflection.
