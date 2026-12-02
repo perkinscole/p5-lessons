@@ -4,6 +4,7 @@ import { effortOf, worthALook } from '../curriculum/effort.js';
 import { h, clear, toast, attempt, modal, confirmBox, download, md, later } from '../ui.js';
 import { app, go, render } from '../main.js';
 import { getLesson, rubricFor, checkSummary } from '../curriculum/engine.js';
+import { pointsFor, asPoints, isProject } from '../curriculum/classroom.js';
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { PATHS, PATH_IDS, STAGES, SIDE_TRAILS, sequence, stageOf, isBeyond } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
@@ -474,18 +475,26 @@ export async function viewReview(main, workId) {
 
   const total = () => rubric.reduce((a, r) => a + (scores[r.id] || 0), 0);
   const totalEl = h('strong');
+  // The rubric total, and what it is worth in points: 12 for a lesson, 25 for a project, unless the
+  // assignment in Classroom was given something else. Grades are scaled the same way when sent.
+  const worth = pointsFor([w.lesson_id]);
+  const pointsEl = h('span.muted');
+  const showTotal = () => {
+    totalEl.textContent = `${total()} of ${rubric.length * 4}`;
+    pointsEl.textContent = ` · ${asPoints(total(), rubric.length * 4, worth)} of ${worth} points${isProject([w.lesson_id]) ? ' (project)' : ''}`;
+  };
   const teammates = w.team ? w.team.members.filter((m) => m.id !== w.student_id).map((m) => m.display_name) : [];
   const shareGrade = h('input', { type: 'checkbox' });
   const rubricRows = rubric.map((r) => {
     const row = h('div.levels', { role: 'radiogroup', 'aria-label': r.label });
     const draw = () => clear(row).append(...r.levels.map((label, i) => h('button.level', {
       type: 'button', role: 'radio', 'aria-checked': scores[r.id] === i + 1 ? 'true' : 'false',
-      onclick: () => { scores[r.id] = i + 1; draw(); totalEl.textContent = `${total()} of ${rubric.length * 4}`; },
+      onclick: () => { scores[r.id] = i + 1; draw(); showTotal(); },
     }, h('b', i + 1), h('span', label))));
     draw();
     return h('div.stack.tight', h('h3', r.label), row);
   });
-  totalEl.textContent = `${total()} of ${rubric.length * 4}`;
+  showTotal();
 
   const finish = async (status) => {
     if (status === 'approved' && rubric.some((r) => !scores[r.id])) { toast('Score each row of the rubric first.', 'error'); return; }
@@ -521,7 +530,7 @@ export async function viewReview(main, workId) {
       ),
       h('section.stack', h('h2', 'Code'), host),
       w.team && teamPanel(w.team),
-      h('section.card.stack.rubric', h('h2', 'Rubric'), standardsBlock(w.lesson_id), rubricRows, h('p', 'Total: ', totalEl), h('label.field', h('span', 'Feedback for the student (private)'), feedback),
+      h('section.card.stack.rubric', h('h2', 'Rubric'), standardsBlock(w.lesson_id), rubricRows, h('p', 'Total: ', totalEl, pointsEl), h('label.field', h('span', 'Feedback for the student (private)'), feedback),
         h('p.small.muted', 'Quick comments: press to add, press again to remove.'), quickBox,
         teammates.length > 0 && h('label.check', shareGrade, h('span', `Give the same grade to ${teammates.join(' and ')}, if they have submitted`)),
         h('div.row', h('button.btn.primary', { onclick: () => finish('approved') }, 'Approve'), h('button.btn', { onclick: () => finish('returned') }, 'Send back for changes')),

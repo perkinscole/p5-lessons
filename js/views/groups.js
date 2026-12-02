@@ -1,5 +1,5 @@
 // Teacher screens for group projects, and for sending grades to Google Classroom.
-import { h, clear, toast, attempt, confirmBox } from '../ui.js';
+import { h, clear, toast, attempt, confirmBox, later } from '../ui.js';
 import { lessonSlots } from '../curriculum/classroom.js';
 import { app } from '../main.js';
 import { allLessons, getLesson } from '../curriculum/engine.js';
@@ -86,7 +86,9 @@ export async function groupsTab(cls, students, reload) {
       editor,
       h('div.row.end', h('button.btn.primary', { type: 'button', onclick: async () => {
         if (groups.some((g) => g.length < 2)) { toast('Every group needs 2 or 3 students.', 'error'); return; }
-        if (await attempt(async () => { await app.store.saveTeams(cls.id, lessonId, groups); return true; })) { toast('Groups saved.'); reload(); }
+        const saved = groups.map((g) => [...g]);
+        toast('Groups saved.');
+        later(() => app.store.saveTeams(cls.id, lessonId, saved), 'The groups did not save. Press Save groups again.');
       } }, 'Save groups')),
       h('p.muted.small', 'Group members share one project and can work at the same time, each in a different file: one person per file. Splitting the game into files, like enemies.js or levels.js, lets everyone build at once. Each student still writes their own reflection and gets their own grade.'),
     ),
@@ -110,8 +112,9 @@ export async function sendGradesTab(cls, reload) {
   const status = new Map(data.items.map((i) => [i.key, i]));
   const picks = [];
 
-  const points = h('input', { type: 'number', min: 1, max: 1000, value: 100, 'aria-label': 'Points for each assignment', style: 'width:6em' });
-  const due = h('input', { type: 'date', min: todayText(), 'aria-label': 'Due date' });
+  // Every assignment has its own points and due date. This one date fills the rows that are chosen
+  // and have none yet, for a teacher who wants them all due together.
+  const due = h('input', { type: 'date', min: todayText(), 'aria-label': 'Due date for every chosen assignment', onchange: () => { for (const p of picks) if (p.box.checked && (!p.due.value || !p.dueTyped)) p.due.value = due.value; } });
   const publish = h('input', { type: 'checkbox' });
   // The teacher's name for this unit. It leads each assignment's name and description, and is the
   // topic the assignments are filed under where Classroom topics are allowed. Kept in this browser.
@@ -138,6 +141,21 @@ export async function sendGradesTab(cls, reload) {
     create.textContent = n ? `Create ${n} assignment${n === 1 ? '' : 's'}` : 'Create assignments';
   };
 
+  // An assignment already in Classroom keeps its points and due date editable: change one and it is
+  // saved to Classroom. This waits for the answer, because Classroom can refuse.
+  const saveMade = async (slot, st, change, box) => {
+    box.disabled = true;
+    const r = await attempt(() => app.store.updateAssignments(cls.id, [{ key: slot.key, ids: slot.ids, ...change }]));
+    box.disabled = false;
+    if (r && r.updated) { Object.assign(st, change); toast(`Saved to Classroom: ${st.title}.`); return; }
+    if (r) toast([...r.skipped, ...r.failed][0] || 'Classroom did not take that change.', 'error');
+    if (change.points !== undefined) box.value = st.points; else box.value = st.due || '';
+  };
+  const madePoints = (slot, st) => h('input', { type: 'number', min: 1, max: 1000, value: st.points, 'aria-label': `Points for ${st.title}`, style: 'width:5em',
+    onchange: (e) => { const points = Math.round(Number(e.target.value)); if (points >= 1 && points <= 1000 && points !== st.points) saveMade(slot, st, { points }, e.target); else e.target.value = st.points; } });
+  const madeDue = (slot, st) => h('input', { type: 'date', value: st.due || '', 'aria-label': `Due date for ${st.title}`,
+    onchange: (e) => { if (e.target.value && e.target.value !== st.due) saveMade(slot, st, { due: e.target.value }, e.target); else e.target.value = st.due || ''; } });
+
   const row = (slot) => {
     const st = status.get(slot.key);
     const lessonLine = h('div.small.muted', `Lesson ${slot.n}${slot.detail ? `: ${slot.detail}` : ''}`);
@@ -145,13 +163,16 @@ export async function sendGradesTab(cls, reload) {
       return h('tr',
         h('td', { 'aria-label': 'In Classroom' }, '✓'),
         h('th', { scope: 'row' }, h('div', st.title), lessonLine),
-        h('td.num', st.points),
-        h('td', st.due || '—'),
+        h('td.num', madePoints(slot, st)),
+        h('td', madeDue(slot, st)),
         h('td.num', st.waiting ? h('strong', `${st.waiting} to send`) : st.approved ? 'All sent' : ''),
         h('td', st.link && h('a.small', { href: st.link, target: '_blank', rel: 'noopener noreferrer' }, 'Open ↗')));
     }
     const box = h('input', { type: 'checkbox', onchange: drawCreate, 'aria-label': `Choose lesson ${slot.n}` });
-    const entry = { slot, box, typed: false };
+    const entry = { slot, box, typed: false, dueTyped: false };
+    const pts = h('input', { type: 'number', min: 1, max: 1000, value: slot.points, 'aria-label': `Points for lesson ${slot.n}`, style: 'width:5em', oninput: () => { box.checked = true; drawCreate(); } });
+    const dueBox = h('input', { type: 'date', min: todayText(), 'aria-label': `Due date for lesson ${slot.n}`, oninput: () => { entry.dueTyped = true; box.checked = true; drawCreate(); } });
+    Object.assign(entry, { points: pts, due: dueBox });
     const name = h('input', { value: `${unitName()}: ${slot.title}`, maxlength: 150, 'aria-label': `Assignment name for lesson ${slot.n}`, style: 'width:100%', oninput: () => { entry.typed = true; box.checked = true; drawCreate(); } });
     const preview = h('pre.assignment-text', { translate: 'no' }, describe(slot));
     Object.assign(entry, { name, preview });
@@ -160,8 +181,9 @@ export async function sendGradesTab(cls, reload) {
       h('td', box),
       h('th', { scope: 'row' }, name, lessonLine,
         // Exactly what students and families will read in Classroom.
+        slot.project && h('span.tag', 'Project'),
         h('details.small', h('summary', 'What the assignment will say'), preview)),
-      h('td.num', ''), h('td', ''),
+      h('td.num', pts), h('td', dueBox),
       h('td.num', st.approved ? `${st.approved} approved` : ''),
       h('td', ''));
   };
@@ -182,7 +204,7 @@ export async function sendGradesTab(cls, reload) {
     create.disabled = true;
     create.textContent = 'Creating...';
     const r = await attempt(() => app.store.createAssignments(cls.id, list.map((p) => ({
-      key: p.slot.key, ids: p.slot.ids, title: p.name.value.trim(), points: Number(points.value), due: due.value, description: describe(p.slot),
+      key: p.slot.key, ids: p.slot.ids, title: p.name.value.trim(), points: Number(p.points.value), due: p.due.value, description: describe(p.slot),
     })), { publish: publish.checked, unit: unitName() }));
     if (!r) { drawCreate(); return; }
     toast(`Created ${r.created} assignment${r.created === 1 ? '' : 's'} in Classroom${r.created && r.topic ? `, under the ${r.unit || unitName()} topic` : ''}.`);
@@ -226,7 +248,7 @@ export async function sendGradesTab(cls, reload) {
       h('p', waiting ? `${waiting} approved grade${waiting === 1 ? '' : 's'} not in Classroom yet.` : 'Everything approved is already in Classroom.'),
       unmade > 0 && h('p.muted.small', `${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet. Create ${unmade === 1 ? 'it' : 'them'} below first.`),
       h('div.row', send), sendOut,
-      h('p.muted.small', 'Only approved work is sent. Rubric scores are scaled to each assignment\'s points, so 9 of 12 on a 100-point assignment sends 75.')),
+      h('p.muted.small', 'Only approved work is sent. Rubric scores are scaled to each assignment\'s points: 9 of 12 sends 9 on a 12-point lesson and 18.8 on a 25-point project.')),
     h('section.card.stack',
       h('h2', 'Classroom assignments'),
       h('p.muted.small', 'Each assignment matches a lesson number in the gradebook. Road lessons share a number, so one assignment covers all four roads.'),
@@ -238,8 +260,7 @@ export async function sendGradesTab(cls, reload) {
       coreTable,
       h('details', h('summary', 'Beyond the Summit lessons'), beyondTable),
       h('div.row',
-        h('label.field.small', h('span', 'Points each'), points),
-        h('label.field.small', h('span', 'Due date (optional)'), due),
+        h('label.field.small', h('span', 'One due date for every chosen row (optional)'), due),
         h('label.check', publish, h('span', 'Post now (otherwise saved as drafts in Classroom)'))),
       h('div.row', create), createOut,
       refresh && h('div.row', refresh), refreshOut,
@@ -247,7 +268,7 @@ export async function sendGradesTab(cls, reload) {
     h('section.card.stack',
       h('h2', 'Getting grades into PowerSchool'),
       h('ol.steps',
-        h('li', 'Create assignments here, with due dates inside your PowerSchool grading period.'),
+        h('li', 'Create assignments here. Give each one its own points and due date, inside your PowerSchool grading period.'),
         h('li', 'If you saved them as drafts, post them in Classroom. Grades can only go to posted assignments.'),
         h('li', 'In Classroom, give each assignment a grade category that matches PowerSchool.'),
         h('li', 'After sending grades, select your students in Classroom and press Return. PowerSchool only takes returned grades.')),

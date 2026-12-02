@@ -452,6 +452,16 @@ test('warm-ups come from an earlier lesson, never the one just before', () => {
   }
 });
 
+test('lessons are worth 12 points and projects 25', async () => {
+  const { lessonSlots, pointsFor, asPoints } = await import('../js/curriculum/classroom.js');
+  const slots = lessonSlots();
+  for (const slot of slots) assert.equal(slot.points, slot.project ? 25 : 12, slot.key);
+  assert.deepEqual(slots.filter((x) => x.project).map((x) => x.ids[0]), ['c2', 'c6'], 'the projects are Draw Your Hero and the Summit');
+  assert.equal(pointsFor(['t3']), 12);
+  assert.equal(asPoints(9, 12, 12), 9);
+  assert.equal(asPoints(9, 12, 25), 18.8);
+});
+
 test('a warm-up question is not asked twice on a road', () => {
   for (const path of PATH_IDS) {
     const seen = new Map();

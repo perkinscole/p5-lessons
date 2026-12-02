@@ -105,8 +105,9 @@ export async function keepingUpTab(cls, reload) {
         h('label.field.small', h('span', 'Term starts'), start),
         h('label.field.small', h('span', 'Term ends'), end),
         h('button.btn.primary', { onclick: async () => {
-          const ok = await attempt(async () => { await app.store.savePace(cls.id, { term_start: start.value, term_end: end.value }); return true; });
-          if (ok) { toast('Pace saved.'); reload(); }
+          const dates = { term_start: start.value, term_end: end.value };
+          toast('Pace saved.');
+          later(() => app.store.savePace(cls.id, dates), 'The term dates did not save.').then(reload);
         } }, 'Save')),
     ),
     digest.can && h('section.card.stack',

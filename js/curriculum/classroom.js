@@ -10,6 +10,16 @@ import { alignmentFor, standardByCode } from './alignment.js';
 /** Classroom accepts far more, but a description this long is already more than anyone reads. */
 export const DESCRIPTION_MAX = 8000;
 
+// What an assignment is worth unless the teacher changes it. A lesson's rubric is three rows of 4,
+// so 12 sends the rubric score as it is. A project (a shared lesson with a rubric of its own, where
+// students make something that is theirs: their hero, their finished game) counts for more.
+export const LESSON_POINTS = 12;
+export const PROJECT_POINTS = 25;
+export const isProject = (ids) => ids.length === 1 && !!getLesson(ids[0]).rubric;
+export const pointsFor = (ids) => (isProject(ids) ? PROJECT_POINTS : LESSON_POINTS);
+/** A rubric total as points, the way the server scales it when grades are sent. */
+export const asPoints = (total, max, points) => Math.round((total / (max || 1)) * points * 10) / 10;
+
 /** Lesson numbers, as in the gradebook. Roads share numbers, so a road number lists each road's lesson. */
 export function lessonSlots() {
   const slots = [];
@@ -21,7 +31,7 @@ export function lessonSlots() {
       n++;
       const ids = shared ? [st.lessons[i]] : PATH_IDS.map((p) => st.branches[p][i]);
       const slot = {
-        key: `L${n}`, n, ids, beyond: !!st.beyond, stage: st.name, theme: st.theme || '',
+        key: `L${n}`, n, ids, beyond: !!st.beyond, stage: st.name, theme: st.theme || '', project: isProject(ids), points: pointsFor(ids),
         title: shared ? getLesson(ids[0]).title : `${st.name} ${i + 1}`,
         detail: shared ? '' : [...new Set(ids.map((id) => getLesson(id).title))].join(' · '),
       };

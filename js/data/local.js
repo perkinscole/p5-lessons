@@ -499,7 +499,7 @@ export function createLocalStore() {
       const synced = db.gradeSync || {};
       return { linked: true, items: slots.map((slot) => {
         const sync = synced[`${classId}/${slot.key}`];
-        const grades = demoSlotGrades(classId, slot, sync ? sync.points : 100);
+        const grades = demoSlotGrades(classId, slot, sync ? sync.points : 12);
         const sent = sync?.sent || {};
         return { key: slot.key, approved: grades.length, synced: !!sync, waiting: grades.filter((g) => !sync || sent[g.id] !== g.value).length,
           title: sync?.title || '', points: sync?.points ?? null, link: sync?.link || '', due: sync?.due || '' };
@@ -510,7 +510,9 @@ export function createLocalStore() {
       for (const it of items) {
         const sync = (db.gradeSync || {})[`${classId}/${it.key}`];
         if (!sync) { out.skipped.push(`${it.key}: not in Classroom yet`); continue; }
-        sync.description = String(it.description || '');
+        if (it.description) sync.description = String(it.description);
+        if (it.points) sync.points = Number(it.points);
+        if (it.due) sync.due = it.due;
         out.updated++;
       }
       save();
@@ -523,7 +525,7 @@ export function createLocalStore() {
         const k = `${classId}/${it.key}`;
         if (db.gradeSync[k]) { out.skipped.push(`${it.title}: already in Classroom`); continue; }
         if (!String(it.title || '').trim()) { out.failed.push(`${it.key}: needs a name`); continue; }
-        db.gradeSync[k] = { title: it.title.trim(), description: String(it.description || ''), points: Number(it.points) || 100, due: it.due || '', link: 'https://classroom.google.com', state: publish ? 'PUBLISHED' : 'DRAFT', sent: {} };
+        db.gradeSync[k] = { title: it.title.trim(), description: String(it.description || ''), points: Number(it.points) || 12, due: it.due || '', link: 'https://classroom.google.com', state: publish ? 'PUBLISHED' : 'DRAFT', sent: {} };
         out.created++;
       }
       save();

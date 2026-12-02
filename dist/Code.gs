@@ -1236,9 +1236,27 @@ function updateAssignments_(me, classId, items) {
     const sync = syncs.find((g) => g.lesson_id === slot.key);
     const text = description_(it.description);
     if (!sync) { out.skipped.push(`${slot.key}: not in Classroom yet`); return; }
-    if (!text) { out.failed.push(`${sync.title || slot.key}: nothing to write`); return; }
+    // Each assignment can also be given its own points and due date after it is made.
+    const name = sync.title || slot.key;
+    const body = {};
+    const mask = [];
+    const keep = {};
+    if (text) { body.description = text; mask.push('description'); }
+    if (it.points !== undefined && it.points !== null && it.points !== '') {
+      const points = Math.round(Number(it.points));
+      if (!(points >= 1 && points <= 1000)) { out.failed.push(`${name}: points must be 1 to 1000`); return; }
+      body.maxPoints = points; mask.push('maxPoints'); keep.points = points;
+    }
+    if (it.due) {
+      const due = String(it.due);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) { out.failed.push(`${name}: bad due date`); return; }
+      Object.assign(body, dueParts_(due)); mask.push('dueDate', 'dueTime'); keep.due = due;
+    }
+    if (!mask.length) { out.failed.push(`${name}: nothing to write`); return; }
     try {
-      Classroom.Courses.CourseWork.patch({ description: text }, link.course_id, sync.coursework_id, { updateMask: 'description' });
+      Classroom.Courses.CourseWork.patch(body, link.course_id, sync.coursework_id, { updateMask: mask.join(',') });
+      // Remember the new points and date, so grades are scaled to them and the list shows them.
+      if (Object.keys(keep).length) withLock_(() => { const row = rows_('GradeSync').find((g) => g.class_id === classId && g.lesson_id === slot.key); if (row) update_('GradeSync', { ...row, ...keep }); });
       out.updated++;
     } catch (e) {
       out.failed.push(`${sync.title || slot.key}: ${text_(e && e.message, 160)}`);

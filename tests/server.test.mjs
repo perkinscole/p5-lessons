@@ -1289,4 +1289,15 @@ test('Classroom assignments: descriptions, the topic, and bringing old ones up t
   const partly = t('updateAssignments', r.class_id, [{ key: 'L2', ids: ['t3'], description: 'x' }, { key: 'L1', ids: ['t1'], description: 'Again.' }]);
   assert.equal(partly.updated, 1);
   assert.match(partly.failed[0], /It Moves!/);
+  // Each assignment can be given its own points and due date after it is made.
+  const own = t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 25, due: '2030-05-01' }]);
+  assert.equal(own.updated, 1);
+  assert.equal(data.created[0].maxPoints, 25);
+  assert.equal(data.created[0].description, 'Again.', 'the description was left alone');
+  assert.ok(data.created[0].dueDate && data.created[0].dueDate.year === 2030);
+  const after = t('gradeSyncStatus', r.class_id, [{ key: 'L1', ids: ['t1'] }]).items[0];
+  assert.equal(after.points, 25);
+  assert.equal(after.due, '2030-05-01');
+  assert.equal(t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 0 }]).failed.length, 1, 'points must be 1 to 1000');
+  assert.equal(t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], due: 'soon' }]).failed.length, 1);
 });
