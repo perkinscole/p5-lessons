@@ -180,6 +180,10 @@ The teacher asked to click through grading without a pause after each piece, and
 
 The review page (`viewReview`) also stops waiting for reads. Every browser sends one trip at a time, so a read asked for after a save waits behind it. So the next piece of work is fetched while the teacher is still on this one (`ahead`), the class's list is the copy the gradebook already fetched (`lists`, `classOf`), and `graded` keeps work graded since the page opened out of the queue while its save is on the way.
 
+### The class page is one page
+
+A class used to be eight tabs, and each was a new page: a wait and a trip to the server every time. The teacher asked for one page, or drop-downs. So `viewClass` (`teacher.js`) lays every part out as a drop-down (`details.class-section`) that opens in place. A part is built the first time it is opened and kept; the address follows the last one opened (`history.replaceState`, which does not redraw the page), so `#/class/<id>/grades` still opens Grades. After a change inside a part, `refresh` fetches the class once and redraws only what is open; parts are handed `refresh`, not the app's `render`. Add a new part to `SECTIONS`, and don't bring back links that reload the page to move between parts.
+
 ### One student at a time
 
 The teacher asked for the per-student controls another of their apps has: set a student's display, give them XP, and make them a "wizard" who helps classmates. **Set up** on a Roster row opens `studentPanel` (`teacher.js`).

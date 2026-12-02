@@ -1,7 +1,7 @@
 // Teacher screens: classes, roster, gradebook, reviewing work, and browsing lessons.
 import { buildClassFile } from '../curriculum/classfile.js';
 import { effortOf, worthALook } from '../curriculum/effort.js';
-import { h, clear, toast, attempt, modal, confirmBox, download, md, later } from '../ui.js';
+import { h, clear, toast, attempt, modal, confirmBox, download, md, later, loading } from '../ui.js';
 import { TEACHER_DISPLAY } from '../settings.js';
 import { app, go, render } from '../main.js';
 import { getLesson, rubricFor, checkSummary } from '../curriculum/engine.js';
@@ -379,33 +379,85 @@ function musicToggle(cls) {
 }
 
 export async function viewClass(main, classId, tabParam) {
-  const tab = tabParam || 'journey';
-  // Asked for together, so they travel to the server as one trip.
-  const [cls, students, board, works, alerts] = await Promise.all([app.store.getClass(classId), app.store.listStudents(classId), app.store.classBoard(classId), app.store.classWork(classId).then((ws) => { lists.set(classId, ws); for (const x of ws) classOf.set(x.id, classId); return ws; }),
-    app.store.classAlerts ? app.store.classAlerts(classId, false) : { students: [] }]);
-  if (!cls) throw new Error('That class was not found.');
-  const waiting = works.filter((w) => w.status === 'submitted').length;
-  const link = (id, label) => h('a.tab', { href: `#/class/${classId}/${id}`, role: 'tab', 'aria-selected': tab === id ? 'true' : 'false' }, label);
-  const needing = alerts.students.filter((s) => s.level !== 'ok').length;
-  const content = tab === 'roster' ? rosterTab(cls, students, board, render)
-    : tab === 'grades' ? gradebookTab(cls, students, works)
-      : tab === 'groups' ? await groupsTab(cls, students, render)
-      : tab === 'feedback' ? await feedbackTab(cls, students).catch((e) => h('p.warn', e.message))
-      : tab === 'send' ? await sendGradesTab(cls, render).catch((e) => h('p.warn', e.message))
-      : tab === 'assignments' ? await assignmentsTab(cls)
-        : tab === 'keeping' ? await keepingUpTab(cls, render)
-          : journeyTab(board, cls);
-  // Students asking for help show here straight away, with a doorbell, whichever tab is open.
+  // One page, with each part in a drop-down that opens in place. The teacher asked for this after
+  // tabs: every tab was a new page, with a wait and a fresh trip to the server each time. A part is
+  // built the first time it is opened and then kept, so going back to it costs nothing.
+  let cls; let students; let board; let works; let alerts;
+  const load = async () => {
+    // Asked for together, so they travel to the server as one trip.
+    [cls, students, board, works, alerts] = await Promise.all([app.store.getClass(classId), app.store.listStudents(classId), app.store.classBoard(classId),
+      app.store.classWork(classId).then((ws) => { lists.set(classId, ws); for (const x of ws) classOf.set(x.id, classId); return ws; }),
+      app.store.classAlerts ? app.store.classAlerts(classId, false) : { students: [] }]);
+    if (!cls) throw new Error('That class was not found.');
+  };
+  await load();
+  const waiting = () => works.filter((w) => w.status === 'submitted').length;
+  const needing = () => alerts.students.filter((x) => x.level !== 'ok').length;
+  const SECTIONS = [
+    ['journey', () => '🗺️ Journey', () => journeyTab(board, cls)],
+    ['grades', () => (waiting() ? `✅ Grades (${waiting()} to review)` : '✅ Grades'), () => gradebookTab(cls, students, works)],
+    ['roster', () => `🧑‍🎓 Roster (${students.length})`, () => rosterTab(cls, students, board, refresh)],
+    ['groups', () => '👥 Groups', () => groupsTab(cls, students, refresh)],
+    ['feedback', () => '💬 Feedback', () => feedbackTab(cls, students)],
+    ['send', () => '📤 Classroom grades and assignments', () => sendGradesTab(cls, refresh)],
+    ['assignments', () => '📚 Classroom work', () => assignmentsTab(cls)],
+    ['keeping', () => (needing() ? `🔔 Keeping up (${needing()})` : '🔔 Keeping up'), () => keepingUpTab(cls, refresh)],
+  ];
+  const parts = new Map();
+  const build = (id) => {
+    const part = parts.get(id);
+    part.built = true;
+    const turn = ++part.turn;
+    clear(part.body).append(loading());
+    // A part may leave something to tidy up when the page closes; keep ours as well.
+    const mine = app.cleanup;
+    Promise.resolve().then(part.make).then((el) => {
+      if (turn !== part.turn) return;
+      if (app.cleanup !== mine) { const theirs = app.cleanup; app.cleanup = () => { if (theirs) theirs(); return mine ? mine() : undefined; }; }
+      clear(part.body).append(el);
+    }, (e) => { if (turn === part.turn) clear(part.body).append(h('p.warn', e.message || 'That could not be loaded.')); });
+  };
+  /** After a change: fetch the class again and redraw what is open, without leaving the page. */
+  async function refresh() {
+    const ok = await attempt(async () => { await load(); return true; });
+    if (!ok) return;
+    for (const [id, part] of parts) {
+      part.label.textContent = part.name();
+      if (part.el.open) build(id); else { part.built = false; clear(part.body); }
+    }
+  }
+  const wanted = SECTIONS.some(([id]) => id === tabParam) ? tabParam : 'journey';
+  const sections = SECTIONS.map(([id, name, make]) => {
+    const label = h('span', name());
+    const body = h('div.class-section-body');
+    const el = h('details.class-section', { id: `part-${id}`, open: id === wanted }, h('summary', label), body);
+    parts.set(id, { el, body, label, name, make, built: false, turn: 0 });
+    el.addEventListener('toggle', () => {
+      if (!el.open) return;
+      if (!parts.get(id).built) build(id);
+      // The address follows what was opened last, so a reload or a shared link comes back here.
+      try { history.replaceState(null, '', `#/class/${classId}/${id}`); } catch (_) { /* The page still works. */ }
+    });
+    return el;
+  });
+  // Students asking for help show here straight away, with a doorbell, whatever is open.
   const help = helpCard(classId);
   const stalled = stalledCard(classId, students, works);
   const before = app.cleanup;
   app.cleanup = () => { help.stop(); stalled.stop(); if (before) return before(); return undefined; };
+  build(wanted);
+  const jump = h('nav.class-jump', { 'aria-label': 'Parts of this page' }, SECTIONS.map(([id]) => h('button.btn.small', { type: 'button', onclick: () => {
+    const part = parts.get(id);
+    part.el.open = true;
+    part.el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } }, parts.get(id).label.textContent.replace(/\s*\(.*\)$/, ''))));
+  if (wanted !== 'journey') setTimeout(() => parts.get(wanted).el.scrollIntoView({ block: 'start' }), 0);
   return h('div.stack',
     h('div.row.between', h('div', h('p.eyebrow', h('a', { href: '#/' }, 'Classes')), h('h1', cls.name)), h('div.row', cls.code && h('p.class-code', 'Class code ', h('strong.code', cls.code)), musicToggle(cls), questButton(cls), h('a.btn.primary', { href: `#/project/${classId}` }, 'Project this class'))),
-    h('div.tabs', { role: 'tablist' }, link('journey', 'Journey'), link('grades', waiting ? `Grades (${waiting})` : 'Grades'), link('roster', `Roster (${students.length})`), link('groups', 'Groups'), link('feedback', 'Feedback'), link('send', 'Classroom grades'), link('assignments', 'Assignments'), link('keeping', needing ? `Keeping up (${needing})` : 'Keeping up')),
+    jump,
     help.el,
     stalled.el,
-    content,
+    sections,
   );
 }
 
