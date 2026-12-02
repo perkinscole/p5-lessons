@@ -279,7 +279,7 @@ window.addEventListener('keydown', function (e) {
 });
 window.addEventListener('load', function () { parent.postMessage({ pt: 'ready' }, '*'); });
 `;
-  const head = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>html,body{margin:0;height:100%;background:#14141f;display:flex;align-items:center;justify-content:center;overflow:hidden}canvas{display:block}</style><script>${boot}<\/script><script>${p5Source}<\/script>${ml5Source ? `<script>${ml5Source}<\/script><script>${CAMERA_BRIDGE}ml5.setBackend('webgl');<\/script>` : ''}<script>`;
+  const head = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>html,body{margin:0;height:100%;background:#14141f;display:flex;align-items:center;justify-content:center;overflow:hidden}canvas{display:block}</style><script>${boot}<\/script><script>${p5Source}<\/script><script>${CAMERA_BRIDGE}<\/script>${ml5Source ? `<script>${ml5Source}<\/script><script>ml5.setBackend('webgl');<\/script>` : ''}<script>`;
   // Extra files load first, each as its own script, so students can share code between them.
   // Each one's position is recorded, so an error can name the right file and line.
   const lines = (t) => t.split('\n').length - 1;
@@ -342,9 +342,7 @@ async function cameraWhy(e) {
   if (/NotReadable|AbortError/.test(name)) return `The camera is busy. Close other tabs or apps that use it, then press Run again.${tail}`;
   if (/NotAllowed|Security/.test(name)) {
     // The page this app sits inside can forbid the camera outright. No browser setting changes that.
-    let framed = true;
-    try { const rules = document.permissionsPolicy || document.featurePolicy; if (rules && rules.allowsFeature) framed = rules.allowsFeature('camera'); } catch (_) { framed = true; }
-    if (!framed) return `This page is not allowed to use the camera here. Tell your teacher it says "camera not allowed in this frame".${tail}`;
+    if (cameraBlockedHere()) return `This page is not allowed to use the camera here. Tell your teacher it says "camera not allowed in this frame".${tail}`;
     let state = '';
     try { state = (await navigator.permissions.query({ name: 'camera' })).state; } catch (_) { state = ''; }
     if (state === 'denied') return `The camera is turned off for this site. Click the icon at the left of the address bar, allow the camera, and reload.${tail}`;
@@ -352,6 +350,48 @@ async function cameraWhy(e) {
   }
   return friendlyError(`${name}: ${e && e.message}`);
 }
+
+// Apps Script does not give the page it serves the camera, and no browser setting changes that:
+// the teacher allowed the camera and was still refused. A window of its own is not inside that
+// frame, so the camera is opened there and its picture is used here. The window is shared by every
+// game on the page and stays open between runs, so the student is asked once.
+let camWin = null;
+let camStream = null;
+let camVideo = null;
+const cameraBlockedHere = () => {
+  // Browsers name this differently, and a newer one may have the name without the question.
+  try { return [document.permissionsPolicy, document.featurePolicy].some((rules) => rules && typeof rules.allowsFeature === 'function' && !rules.allowsFeature('camera')); } catch (_) { return false; }
+};
+const windowCameraOn = () => !!(camWin && !camWin.closed && camStream && camStream.active);
+/** Open the camera window and start the camera in it. Must be called from a click. */
+async function openWindowCamera() {
+  if (windowCameraOn()) return camStream;
+  if (!camWin || camWin.closed) camWin = window.open('', 'pixeltrail-camera', 'width=380,height=360');
+  let doc = null;
+  try { doc = camWin && camWin.document; } catch (_) { doc = null; }
+  if (!doc) throw Object.assign(new Error('The camera window did not open.'), { name: 'PopupBlocked' });
+  doc.title = 'Pixel Trail camera';
+  doc.body.textContent = '';
+  doc.body.style.cssText = 'margin:0;padding:12px;font:16px/1.4 system-ui,sans-serif;background:#17122e;color:#fff;text-align:center';
+  const head = doc.createElement('p');
+  head.style.cssText = 'margin:0 0 8px;font-weight:700';
+  head.textContent = '📷 Pixel Trail camera';
+  const video = doc.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.style.cssText = 'width:100%;max-width:320px;border-radius:6px;background:#000;transform:scaleX(-1)';
+  const note = doc.createElement('p');
+  note.style.cssText = 'margin:8px 0 0;font-size:14px';
+  note.textContent = 'Keep this window open and go back to your game. Close it to turn the camera off.';
+  doc.body.append(head, video, note);
+  const media = await camWin.navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+  camStream = media;
+  camVideo = video;
+  video.srcObject = media;
+  video.play().catch(() => {});
+  return media;
+}
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { try { if (camWin) camWin.close(); } catch (_) { /* It closes with the browser. */ } });
 
 export function createPlayer(onEvent = () => {}, { askCamera = false, takeFocus = true } = {}) {
   const el = document.createElement('div');
@@ -377,7 +417,8 @@ export function createPlayer(onEvent = () => {}, { askCamera = false, takeFocus 
   const stopCamera = () => {
     clearInterval(timer);
     timer = null;
-    if (stream) stream.getTracks().forEach((t) => t.stop());
+    // The camera window's picture is shared and outlives a run; only a camera of our own is stopped.
+    if (stream && stream !== camStream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
     if (prompt) prompt.remove();
     prompt = null;
@@ -385,23 +426,54 @@ export function createPlayer(onEvent = () => {}, { askCamera = false, takeFocus 
   const startCamera = async () => {
     const token = runToken;
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
-      if (token !== runToken) { media.getTracks().forEach((t) => t.stop()); return; }
+      const apart = cameraBlockedHere();
+      if (apart && !windowCameraOn()) { showWindowPrompt(); return; }
+      const media = apart ? camStream : await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+      if (token !== runToken) { if (!apart) media.getTracks().forEach((t) => t.stop()); return; }
       stream = media;
       const video = document.createElement('video');
       video.muted = true;
       video.playsInline = true;
-      video.srcObject = media;
-      await video.play();
+      // The picture plays on this page, which is the one in view. If this page will not play a
+      // picture from the camera window, the window's own copy is read.
+      try { video.srcObject = media; await video.play(); } catch (e) { if (!apart) throw e; }
       timer = setInterval(async () => {
-        if (!frame || video.readyState < 2) return;
-        const bitmap = await createImageBitmap(video, { resizeWidth: 160, resizeHeight: 120 });
+        if (!frame) return;
+        if (apart && !windowCameraOn()) { clearInterval(timer); timer = null; onEvent({ type: 'warn', message: 'The camera window was closed. Press Run to open it again. The arrow keys still work.' }); return; }
+        const own = video.readyState >= 2;
+        if (!own && !(apart && camVideo && camVideo.readyState >= 2)) return;
+        const bitmap = own ? await createImageBitmap(video, { resizeWidth: 160, resizeHeight: 120 }) : await camWin.createImageBitmap(camVideo, { resizeWidth: 160, resizeHeight: 120 });
         if (frame && frame.contentWindow) frame.contentWindow.postMessage({ ptFrame: bitmap }, '*', [bitmap]);
         else bitmap.close();
       }, 100);
     } catch (e) {
       onEvent({ type: 'error', message: await cameraWhy(e), raw: `${e.name}: ${e.message}`, line: null });
     }
+  };
+  // The camera window can only be opened by a press, so the game asks with a button.
+  const showWindowPrompt = () => {
+    if (prompt) return;
+    prompt = document.createElement('button');
+    prompt.className = 'camera-prompt btn primary';
+    prompt.textContent = '📷 Open the camera window';
+    prompt.addEventListener('click', async () => {
+      const button = prompt;
+      button.disabled = true;
+      try {
+        await openWindowCamera();
+        button.remove();
+        if (prompt === button) prompt = null;
+        try { window.focus(); } catch (_) { /* The student clicks back. */ }
+        startCamera();
+      } catch (e) {
+        button.disabled = false;
+        const tail = ' The arrow keys still work.';
+        const why = e.name === 'PopupBlocked' ? `Your browser stopped the camera window. Allow pop-ups for this site, then press the button again.${tail}`
+          : /NotAllowed|Security/.test(e.name) ? `The camera was not allowed in the camera window. Press the button again and choose Allow.${tail}` : await cameraWhy(e);
+        onEvent({ type: 'error', message: why, raw: `${e.name}: ${e.message}`, line: null });
+      }
+    });
+    el.appendChild(prompt);
   };
   const showCameraPrompt = () => {
     if (prompt) return;
