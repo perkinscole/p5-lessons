@@ -5,7 +5,7 @@ import { h, clear, toast, attempt, modal, confirmBox, download, md, later, loadi
 import { TEACHER_DISPLAY } from '../settings.js';
 import { app, go, render } from '../main.js';
 import { getLesson, rubricFor, checkSummary } from '../curriculum/engine.js';
-import { pointsFor, asPoints, isProject } from '../curriculum/classroom.js';
+import { pointsFor, asPoints, isProject, lessonSlots } from '../curriculum/classroom.js';
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { PATHS, PATH_IDS, STAGES, SIDE_TRAILS, sequence, stageOf, isBeyond } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
@@ -23,9 +23,13 @@ export async function viewTeacherHome() {
   const [classes, alerts, data, bugs] = await Promise.all([app.store.listClasses(), app.store.alertSummary ? app.store.alertSummary() : {},
     // Only the teacher who set the app up gets an answer here.
     app.store.dataInfo().catch(() => null), app.store.bugReports().catch(() => [])]);
+  // Every class's work, asked for at the same moment so it is one trip. It fills the review page's
+  // own lists, so reviewing from here starts without another wait.
+  const allWork = await Promise.all(classes.map((c) => app.store.classWork(c.id).then((ws) => { lists.set(c.id, ws); for (const x of ws) classOf.set(x.id, c.id); return ws; }).catch(() => [])));
   const name = h('input', { required: true, maxlength: 80, placeholder: 'Period 3: Game Design', 'aria-label': 'New class name' });
   return h('div.stack',
     h('div.row.between', h('h1', 'Your classes'), h('div.row', classes.length > 0 && h('a.btn', { href: '#/feedback' }, '💬 Feedback from all classes'), app.store.hasClassroom && h('button.btn', { onclick: () => openImport(render) }, 'Import from Google Classroom'))),
+    classes.length > 0 && gradingCard(classes, allWork),
     classes.length
       ? h('div.class-grid', classes.map((c) => h('a.card.class-card', { href: `#/class/${c.id}` }, h('h2', c.name), alerts[c.id] > 0 && h('p.alert-chip', `${alerts[c.id]} need${alerts[c.id] === 1 ? 's' : ''} a check-in`), c.code && h('p', 'Class code: ', h('strong.code', c.code)))))
       : h('p.muted', 'No classes yet. Make your first one below.'),
@@ -50,6 +54,54 @@ export async function viewTeacherHome() {
       ),
     ),
   );
+}
+
+/**
+ * Grading for every class from the Classes page. The teacher asked to review everything waiting in
+ * one run, without opening each class, and to send every class's grades to Classroom in one press.
+ */
+function gradingCard(classes, allWork) {
+  const waiting = classes.map((c, i) => ({ c, list: allWork[i].filter((w) => w.status === 'submitted' && !graded.has(w.id)).sort((a, b) => String(a.submitted_at || '').localeCompare(String(b.submitted_at || ''))) }));
+  const total = waiting.reduce((a, x) => a + x.list.length, 0);
+  const start = () => {
+    // One queue, a class at a time, oldest first within a class.
+    across = waiting.flatMap(({ c, list }) => list.map((w) => ({ id: w.id, class_id: c.id, class_name: c.name })));
+    go(`/review/${across[0].id}`);
+  };
+  const out = h('div.stack.tight');
+  const send = app.store.hasClassroom && h('button.btn', { type: 'button', onclick: async () => {
+    const sure = await confirmBox('Send approved grades to Classroom for every class?', 'Only approved work is sent, to assignments that already exist in Classroom. Classes that are not linked are skipped.', 'Send');
+    if (!sure) return;
+    send.disabled = true;
+    clear(out);
+    const slots = lessonSlots.all.map(({ key, ids }) => ({ key, ids }));
+    // One class at a time: each is several calls to Classroom, and they share one account's limits.
+    for (const c of classes) {
+      const line = h('p.small', { translate: 'no' }, `${c.name}: sending…`);
+      out.append(line);
+      try {
+        const st = await app.store.gradeSyncStatus(c.id, slots);
+        if (!st.linked) { line.textContent = `${c.name}: not linked to Google Classroom.`; continue; }
+        const made = new Set(st.items.filter((i) => i.synced).map((i) => i.key));
+        const unmade = st.items.filter((i) => !i.synced && i.approved).length;
+        const r = made.size ? await app.store.pushGrades(c.id, slots.filter((x) => made.has(x.key))) : { sent: 0, assignments: 0, skipped: [], failed: [] };
+        const notes = [...r.skipped, ...r.failed];
+        line.textContent = `${c.name}: sent ${r.sent} grade${r.sent === 1 ? '' : 's'}${unmade ? `. ${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet` : ''}${notes.length ? `. ${notes.slice(0, 3).join(' ')}` : ''}.`;
+        if (notes.length || unmade) line.className = 'small warn';
+      } catch (e) {
+        line.textContent = `${c.name}: ${(e && e.message) || 'Classroom did not answer.'}`;
+        line.className = 'small warn';
+      }
+    }
+    send.disabled = false;
+  } }, '📤 Send grades for all classes');
+  return h('section.card.stack',
+    h('h2', total ? `Waiting for review (${total})` : 'Waiting for review'),
+    total
+      ? h('p', { translate: 'no' }, waiting.filter((x) => x.list.length).map((x) => `${x.c.name}: ${x.list.length}`).join(' · '))
+      : h('p.muted', 'All caught up in every class.'),
+    h('div.row', total > 0 && h('button.btn.primary', { type: 'button', onclick: start }, `Review all ${total}`), send),
+    out);
 }
 
 /** Where the app keeps its data, with backups and the tools to get it back. Only the owner sees it. */
@@ -576,6 +628,8 @@ const ahead = new Map();
 const classOf = new Map();
 const lists = new Map();
 const graded = new Set();
+// The run started with **Review all** on the Classes page: every class's waiting work, in order.
+let across = null;
 const fullWork = (id) => {
   if (!ahead.has(id)) { const p = app.store.getWorkFull(id); p.catch(() => {}); ahead.set(id, p); }
   return ahead.get(id);
@@ -602,13 +656,18 @@ export async function viewReview(main, workId) {
   const host = h('div.editor-host.review-code');
   const live = checkSummary(lesson, w.code);
 
-  const works = kept || await app.store.classWork(w.student.class_id);
-  lists.set(w.student.class_id, works);
-  for (const x of works) classOf.set(x.id, w.student.class_id);
-  const queue = works.filter((x) => x.status === 'submitted' && x.id !== w.id && !graded.has(x.id));
+  // In a run across every class, the queue is that run's: what comes after this piece first, then
+  // anything skipped earlier, so Skip never hands back the piece just skipped until the end.
+  const at = across ? across.findIndex((x) => x.id === w.id) : -1;
+  const all = at >= 0;
+  if (!all) across = null;
+  const works = all ? [] : kept || await app.store.classWork(w.student.class_id);
+  if (!all) { lists.set(w.student.class_id, works); for (const x of works) classOf.set(x.id, w.student.class_id); }
+  const queue = all ? [...across.slice(at + 1), ...across.slice(0, at)].filter((x) => !graded.has(x.id))
+    : works.filter((x) => x.status === 'submitted' && x.id !== w.id && !graded.has(x.id));
   // Have the next one ready before it is asked for.
   if (queue[0]) fullWork(queue[0].id);
-  const nextHref = queue[0] ? `#/review/${queue[0].id}` : `#/class/${w.student.class_id}/grades`;
+  const nextHref = queue[0] ? `#/review/${queue[0].id}` : all ? '#/' : `#/class/${w.student.class_id}/grades`;
 
   const total = () => rubric.reduce((a, r) => a + (scores[r.id] || 0), 0);
   const totalEl = h('strong');
@@ -653,9 +712,9 @@ export async function viewReview(main, workId) {
   const quickBox = quickComments(feedback, forThis);
   const page = h('div.review',
     h('div.row.between',
-      h('div', h('p.eyebrow', h('a', { href: `#/class/${w.student.class_id}/grades` }, 'Gradebook')), h('h1', `${w.student.display_name}: ${lesson.title}`),
+      h('div', h('p.eyebrow', all ? [h('a', { href: '#/' }, 'All classes'), h('span', { translate: 'no' }, ` · ${across[at].class_name}`)] : h('a', { href: `#/class/${w.student.class_id}/grades` }, 'Gradebook')), h('h1', `${w.student.display_name}: ${lesson.title}`),
         h('p.muted', w.student.path ? `${PATHS[w.student.path].road}` : 'Base Camp', w.student.game_name ? ` · ${w.student.game_name}` : '', ` · Status: ${w.status}`)),
-      h('p', h('a.btn', { href: nextHref }, queue[0] ? `Skip to next (${queue.length} left)` : 'Back to gradebook')),
+      h('p', h('a.btn', { href: nextHref }, queue[0] ? `Skip to next (${queue.length} left${all ? ' in all classes' : ''})` : all ? 'Back to classes' : 'Back to gradebook')),
     ),
     h('div.review-grid',
       h('section.stack', h('div.row.between', h('h2', 'Game'), h('button.btn.run', { onclick: () => { clear(consoleBox); player.run(w.code, w.assets || {}, w.files || {}); } }, '▶ Restart')), h('div.game-frame', player.el), consoleBox,
