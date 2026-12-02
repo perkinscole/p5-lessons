@@ -11,6 +11,7 @@ import { recentAchievements } from '../game/rules.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { planRace, paintRace, placeTags } from '../game/raceworld.js';
 import { standingOn } from './map.js';
+import { lessonSlots } from '../curriculum/classroom.js';
 import { helpCard } from './feedback.js';
 import { chime } from '../celebrate.js';
 
@@ -19,7 +20,7 @@ let needsHelp = new Set();
 
 const todayKey = () => new Date().toLocaleDateString('en-CA');
 const shortCode = (code) => code.replace('6-8.', '');
-const emptyPlan = () => ({ day: todayKey(), question: '', focus: '', standards: [], timer_end: '', lesson: '' });
+const emptyPlan = () => ({ day: todayKey(), question: '', focus: '', standards: [], timer_end: '', lesson: '', lessons: [] });
 /** A saved plan only counts on the day it was made. */
 const currentPlan = (saved) => (saved && saved.day === todayKey() ? { ...emptyPlan(), ...saved } : emptyPlan());
 
@@ -217,6 +218,45 @@ function raceWorld(stops, at, busiest, lessonId) {
     stops.map((st, i) => at.get(st.key).map((s, k) => personChip(s, i, k))));
 }
 
+/**
+ * Focus mode: the trail's stretches are whole lessons the teacher chose, and each student stands on
+ * the lesson they are on. The teacher asked for this for when a class has spread out over several
+ * lessons and one lesson's steps no longer show most of the room. Lessons are numbered as in the
+ * gradebook, so one stretch covers the same lesson on every road.
+ */
+function focusPanel(board, numbers, focus) {
+  const slots = lessonSlots().filter((x) => numbers.includes(x.n));
+  const first = slots[0].n; const last = slots[slots.length - 1].n;
+  const stops = [
+    { key: 'start', mark: '▶', label: 'Earlier lessons' },
+    ...slots.map((x, i) => ({ key: i, mark: String(x.n), label: x.title })),
+    { key: 'finish', mark: '🏁', label: 'Further on' },
+  ];
+  const at = new Map(stops.map((st) => [st.key, []]));
+  const others = [];
+  const numberOf = (s) => { const id = standingOn(s); const slot = lessonSlots.all.find((x) => x.ids.includes(id)); return slot ? slot.n : 0; };
+  for (const s of board) {
+    const n = numberOf(s);
+    const i = slots.findIndex((x) => x.n === n);
+    if (i >= 0) at.get(i).push(s);
+    else if (n && n < first) at.get('start').push(s);
+    else if (n > last) at.get('finish').push(s);
+    else others.push({ s, n });
+  }
+  const here = slots.reduce((a, _, i) => a + at.get(i).length, 0);
+  const busiest = Math.max(...slots.map((_, i) => at.get(i).length));
+  const range = slots.length === 1 ? `Lesson ${first}` : slots.length === last - first + 1 ? `Lessons ${first} to ${last}` : `Lessons ${slots.map((x) => x.n).join(', ')}`;
+  return h('section.pj-panel.pj-race-panel',
+    h('div.pj-race-head',
+      h('h2', `Today: ${range}`),
+      h('span.pj-sub', `${here} on these lessons · ${at.get('start').length} earlier · ${at.get('finish').length} further on`)),
+    focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
+    raceWorld(stops, at, busiest, `focus${numbers.join('.')}`),
+    others.length > 0 && h('div.pj-others', h('strong', 'On other lessons:'),
+      others.map(({ s, n }) => h('span.pj-other', { class: needsHelp.has(s.id) ? 'needs-help' : '' }, h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), `${s.display_name} · ${n ? `Lesson ${n}` : getLesson(standingOn(s)).title}`))),
+  );
+}
+
 function racePanel(board, lessons, focus, picked) {
   const main = lessons[0];
   if (!main) return h('section.pj-panel.pj-race-panel', h('h2', 'Today'), h('p.pj-sub', 'Nobody has started yet. Open Home to begin.'));
@@ -287,6 +327,16 @@ function openSetup(plan, lessons, onSave) {
     h('option', { value: '' }, 'Automatic: the lesson most students are on'),
     h('optgroup', { label: 'Students are on' }, lessons.map((l) => h('option', { value: l.id, selected: plan.lesson === l.id }, `${getLesson(l.id).title} · ${l.n}`))),
     h('optgroup', { label: 'Every lesson' }, allLessons().filter((l) => !inUse.has(l.id) && !isSideTrail(l.id)).map((l) => h('option', { value: l.id, selected: plan.lesson === l.id }, l.title))));
+  // Focus mode: tick lessons and the display shows who is on each of them, in place of one lesson's steps.
+  const chosen = new Set(plan.lessons || []);
+  const onNow = new Set(lessons.map((l) => (lessonSlots.all.find((x) => x.ids.includes(l.id)) || {}).n).filter(Boolean));
+  const boxes = lessonSlots.all.map((x) => ({ n: x.n, box: h('input', { type: 'checkbox', checked: chosen.has(x.n) }), title: x.title, on: onNow.has(x.n) }));
+  const focusPick = h('details.pj-focus-pick', { open: chosen.size > 0 },
+    h('summary', 'Focus mode: show several lessons'),
+    h('p.muted.small', 'Tick lessons and the display shows who is on each one. Leave all blank for one lesson\'s steps.'),
+    h('div.row', h('button.btn.small', { type: 'button', onclick: () => { for (const b of boxes) b.box.checked = b.on; } }, 'Lessons students are on'),
+      h('button.btn.small', { type: 'button', onclick: () => { for (const b of boxes) b.box.checked = false; } }, 'Clear')),
+    h('div.pj-focus-list', boxes.map((b) => h('label.check', { class: b.on ? 'on-now' : '', title: b.title }, b.box, h('span', { translate: 'no' }, `${b.n}. ${b.title}`)))));
   const end = h('input', { type: 'time', value: endValue ? `${pad(endValue.getHours())}:${pad(endValue.getMinutes())}` : '' });
   const setIn = (mins) => { const d = new Date(Date.now() + mins * 60000); end.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const taught = coverage().filter((c) => c.anchor.length || c.support.length);
@@ -303,7 +353,7 @@ function openSetup(plan, lessons, onSave) {
         d.setHours(hh, mm, 0, 0);
         timer = d.toISOString();
       }
-      const next = { day: todayKey(), question: q.value.trim(), focus: focus.value.trim(), standards: picks.map((p) => p.value).filter(Boolean), timer_end: timer, lesson: lessonPick.value };
+      const next = { day: todayKey(), question: q.value.trim(), focus: focus.value.trim(), standards: picks.map((p) => p.value).filter(Boolean), timer_end: timer, lesson: lessonPick.value, lessons: boxes.filter((b) => b.box.checked).map((b) => b.n).slice(0, 12) };
       close();
       onSave(next);
     },
@@ -312,6 +362,7 @@ function openSetup(plan, lessons, onSave) {
   h('label.field', h('span', 'Class ends at'), end),
   h('div.row', [30, 45, 60].map((m) => h('button.btn.small', { type: 'button', onclick: () => setIn(m) }, `${m} min from now`))),
   h('label.field', h('span', 'Lesson to show'), lessonPick),
+  focusPick,
   h('label.field', h('span', 'What to work on'), focus),
   h('label.field', h('span', 'Question of the day'), q),
   h('div.field', h('span', 'Standards for today'), picks),
@@ -386,7 +437,7 @@ export async function viewProject(main, classId) {
     const lessons = picked ? [found.find((l) => l.id === plan.lesson) || { id: plan.lesson, n: 0 }, ...found.filter((l) => l.id !== plan.lesson)] : found;
     const custom = plan.focus.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
     clear(panels).append(
-      racePanel(board, lessons, custom, picked),
+      (plan.lessons || []).length ? focusPanel(board, plan.lessons, custom) : racePanel(board, lessons, custom, picked),
       questionPanel(lessons),
       h('section.pj-panel.pj-feed-panel', h('h2', 'Recent achievements'), achievements(board)),
       standardsPanel(lessons),

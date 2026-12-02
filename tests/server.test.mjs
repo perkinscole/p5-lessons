@@ -214,6 +214,9 @@ test('a daily plan is the teacher\'s alone, and bad input is cleaned', () => {
   assert.equal(plan.lesson, '');
   assert.equal(teacher('saveClassPlan', cls.id, { day: '2026-11-08', lesson: 'c3' }).lesson, 'c3');
   assert.equal(teacher('saveClassPlan', cls.id, { day: '2026-11-08', lesson: '=EVIL()' }).lesson, '');
+  // Focus mode: only whole lesson numbers are kept, in order, once each.
+  assert.deepEqual(teacher('saveClassPlan', cls.id, { day: '2026-11-08', lessons: [5, 3, '4', 3, 'x', 999, -1, 2.5] }).lessons, [3, 4, 5]);
+  assert.deepEqual(teacher('saveClassPlan', cls.id, { day: '2026-11-08', lessons: '=EVIL()' }).lessons, []);
   assert.equal(plan.timer_end, '2026-11-08T15:00:00.000Z');
 });
 

@@ -43,6 +43,9 @@ export function lessonSlots() {
   return slots;
 }
 
+// The same list, made once, for screens that only look lessons up by number.
+Object.defineProperty(lessonSlots, 'all', { get() { if (!lessonSlots.made) lessonSlots.made = lessonSlots(); return lessonSlots.made; } });
+
 const HOW = [
   'How to do this assignment',
   '1. Open the Pixel Trail link below and sign in with your school Google account.',

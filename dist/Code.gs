@@ -1570,6 +1570,8 @@ function cleanPlan_(p) {
     timer_end: when && !Number.isNaN(Date.parse(when)) ? new Date(when).toISOString() : '',
     // The lesson the class display shows, when the teacher picks one. Blank means automatic.
     lesson: /^[a-z]\d{1,2}$/.test(String(p.lesson || '')) ? String(p.lesson) : '',
+    // Focus mode: the lesson numbers the display shows side by side. Empty means one lesson's steps.
+    lessons: [...new Set((Array.isArray(p.lessons) ? p.lessons : []).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 60))].sort((a, b) => a - b).slice(0, 12),
   };
 }
 
