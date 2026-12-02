@@ -87,7 +87,9 @@ export function createLocalStore() {
     }
     return [...best.values()];
   };
-  const publicStudent = ({ passcode, ...s }) => clone(s);
+  const publicStudent = ({ passcode, ...s }) => clone({ ...s, extras: { display: {}, display_at: 0, wizard: false, ...(s.extras || {}) } });
+  // A wizard who came to help earns a little XP when the request closes.
+  const creditHelper = (help) => { if (help.helper_id && help.helper_id !== help.student_id) db.awards.push({ id: uid(), student_id: help.helper_id, badge_id: 'xp:15', note: 'Helped a classmate', created_at: now() }); };
   const me = () => {
     const s = readSession();
     if (!s) return null;
@@ -197,15 +199,47 @@ export function createLocalStore() {
       save();
       return true;
     },
-    async cancelHelp() { db.help = (db.help || []).filter((x) => x.student_id !== readSession().id); save(); return true; },
-    myHelp: async () => ({ open: (db.help || []).some((x) => x.student_id === readSession().id) }),
+    async cancelHelp() { (db.help || []).filter((x) => x.student_id === readSession().id).forEach(creditHelper); db.help = (db.help || []).filter((x) => x.student_id !== readSession().id); save(); return true; },
+    async myHelp() {
+      const row = (db.help || []).find((x) => x.student_id === readSession().id);
+      const helper = row && row.helper_id ? db.students.find((s) => s.id === row.helper_id) : null;
+      return { open: !!row, helper: helper ? helper.display_name : '' };
+    },
+    async helpBoard() {
+      const me = db.students.find((s) => s.id === readSession().id);
+      if (!me || !(me.extras && me.extras.wizard)) return [];
+      return (db.help || []).filter((x) => x.class_id === me.class_id && x.student_id !== me.id).map((x) => ({
+        student_id: x.student_id, display_name: (db.students.find((s) => s.id === x.student_id) || {}).display_name || '', lesson_id: x.lesson_id, step: x.step,
+        mine: x.helper_id === me.id, taken: !!x.helper_id && x.helper_id !== me.id }));
+    },
+    async offerHelp(studentId) {
+      const row = (db.help || []).find((x) => x.student_id === studentId);
+      if (!row) throw new Error('That request is closed.');
+      if (!row.helper_id) row.helper_id = readSession().id;
+      save();
+      return true;
+    },
+    async setStudentExtras(studentId, patch) {
+      const st = db.students.find((s) => s.id === studentId);
+      const next = { display: {}, display_at: 0, wizard: false, ...(st.extras || {}) };
+      if (patch.display !== undefined) { next.display = { ...patch.display }; next.display_at = Date.now(); }
+      if (patch.wizard !== undefined) next.wizard = !!patch.wizard;
+      st.extras = next;
+      save();
+      return clone(next);
+    },
+    async giveXP(studentId, amount, note) {
+      db.awards.push({ id: uid(), student_id: studentId, badge_id: `xp:${Number(amount)}`, note: String(note || '').slice(0, 140), created_at: now() });
+      save();
+      return true;
+    },
     async helpRequests(classId) {
       return clone((db.help || []).filter((x) => x.class_id === classId).map((x) => {
         const st = db.students.find((s) => s.id === x.student_id) || {};
         return { ...x, display_name: st.display_name || '', avatar: st.avatar || null };
       }));
     },
-    async markHelped(classId, studentId) { db.help = (db.help || []).filter((x) => !(x.class_id === classId && x.student_id === studentId)); save(); return true; },
+    async markHelped(classId, studentId) { (db.help || []).filter((x) => x.class_id === classId && x.student_id === studentId).forEach(creditHelper); db.help = (db.help || []).filter((x) => !(x.class_id === classId && x.student_id === studentId)); save(); return true; },
     async lessonRatings(classId) {
       const ids = new Set(db.students.filter((x) => x.class_id === classId).map((x) => x.id));
       const by = new Map();
@@ -405,7 +439,7 @@ export function createLocalStore() {
     },
 
     classBoard: async (classId) => db.students.filter((s) => s.class_id === classId).sort((a, b) => a.display_name.localeCompare(b.display_name)).map((s) => ({
-      id: s.id, display_name: s.display_name, avatar: clone(s.avatar), path: s.path, game_name: s.game_name,
+      id: s.id, display_name: s.display_name, avatar: clone(s.avatar), path: s.path, game_name: s.game_name, wizard: !!(s.extras && s.extras.wizard),
       works: db.works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, status: w.status, step_at: w.step_at || 0, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
       awards: db.awards.filter((a) => a.student_id === s.id).map((a) => ({ badge_id: a.badge_id, note: a.note, created_at: a.created_at })),
       sprites_shared: db.sprites.filter((sp) => sp.student_id === s.id && sp.published).length,

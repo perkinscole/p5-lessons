@@ -45,3 +45,13 @@ test('every piece of gear is drawn on the 16-wide grid with a colour for each le
   assert.equal(defaultAvatar('x').costume, 'none');
   assert.equal(defaultAvatar('x').face, 'none');
 });
+
+test('bonus XP counts as XP, never as a badge', async () => {
+  const { statsFor, isBonus, bonusOf } = await import('../js/game/rules.js');
+  const plain = statsFor({ works: [], awards: [] });
+  const gifted = statsFor({ works: [], awards: [{ badge_id: 'xp:25', note: '' }, { badge_id: 'xp:15', note: 'Helped a classmate' }] });
+  assert.equal(gifted.xp - plain.xp, 40);
+  assert.deepEqual(gifted.badges, plain.badges, 'bonus XP is not listed as a badge');
+  assert.ok(isBonus({ badge_id: 'xp:5' }) && !isBonus({ badge_id: 'helper' }) && !isBonus({ badge_id: 'xp:abc' }));
+  assert.equal(bonusOf({ badge_id: 'xp:999' }), 100, 'one gift is never worth more than 100');
+});

@@ -2,6 +2,7 @@
 import { buildClassFile } from '../curriculum/classfile.js';
 import { effortOf, worthALook } from '../curriculum/effort.js';
 import { h, clear, toast, attempt, modal, confirmBox, download, md, later } from '../ui.js';
+import { TEACHER_DISPLAY } from '../settings.js';
 import { app, go, render } from '../main.js';
 import { getLesson, rubricFor, checkSummary } from '../curriculum/engine.js';
 import { pointsFor, asPoints, isProject } from '../curriculum/classroom.js';
@@ -161,6 +162,7 @@ function rosterTab(cls, students, board, reload) {
         h('td', s.game_name || ''),
         h('td.num', statsById.get(s.id)?.done.size ?? 0),
         h('td.row.tight-row',
+          h('button.btn.small.primary', { onclick: () => studentPanel(s, reload) }, s.extras && s.extras.wizard ? '🧙 Set up' : 'Set up'),
           h('button.btn.small', { onclick: () => awardDialog(s, reload) }, 'Give badge'),
           usesPasscodes && h('button.btn.small', {
             onclick: async () => {
@@ -405,6 +407,62 @@ export async function viewClass(main, classId, tabParam) {
     stalled.el,
     content,
   );
+}
+
+/**
+ * One student at a time: the display settings to hand them, bonus XP, and whether they are a class
+ * wizard. The teacher asked for this after having it in another app. Each press saves behind the
+ * panel, which stays open for the next thing.
+ */
+function studentPanel(student, reload) {
+  const extras = { display: {}, display_at: 0, wizard: false, ...(student.extras || {}) };
+  const display = { ...extras.display };
+  let changed = false;
+  modal((close) => {
+    const body = h('div.stack.student-panel');
+    const saveDisplay = () => {
+      const sent = { ...display };
+      changed = true;
+      later(() => app.store.setStudentExtras(student.id, { display: sent }), `The display settings for ${student.display_name} did not save.`).then((next) => { if (next) student.extras = next; });
+    };
+    const draw = () => {
+      clear(body).append(
+        h('h2', { translate: 'no' }, student.display_name),
+        h('section.stack.tight',
+          h('h3', 'Display for this student'),
+          h('p.muted.small', 'These are applied the next time they open Pixel Trail. They can still change their own Display afterwards. Leave a row alone to keep whatever they have.'),
+          TEACHER_DISPLAY.map(([key, label, options]) => h('div.setting-row',
+            h('span.setting-label', label),
+            h('div.options', { role: 'radiogroup', 'aria-label': label }, options.map(([value, text]) => h('button.item', {
+              type: 'button', role: 'radio', translate: key === 'lang' ? 'no' : null, 'aria-checked': display[key] === value ? 'true' : 'false',
+              onclick: () => { if (display[key] === value) delete display[key]; else display[key] = value; saveDisplay(); draw(); },
+            }, text)))))),
+        h('section.stack.tight',
+          h('h3', 'Give XP'),
+          h('p.muted.small', 'For effort, kindness, or anything else you want to notice. It is never taken from a grade.'),
+          note,
+          h('div.row', [5, 10, 25, 50].map((n) => h('button.btn', { type: 'button', onclick: () => {
+            const why = note.value.trim();
+            note.value = '';
+            changed = true;
+            toast(`+${n} XP for ${student.display_name}.`);
+            later(() => app.store.giveXP(student.id, n, why), `The XP for ${student.display_name} did not save.`);
+          } }, `+${n} XP`)))),
+        h('section.stack.tight',
+          h('h3', '🧙 Class wizard'),
+          h('p.muted.small', 'A wizard sees which classmates asked for help and can say "I\'ll help". They earn 15 XP each time that classmate is marked as helped, up to five times a day. They see names and steps, never what a classmate wrote.'),
+          h('label.check', h('input', { type: 'checkbox', checked: extras.wizard, onchange: (e) => {
+            const on = e.target.checked; const box = e.target;
+            extras.wizard = on; changed = true;
+            toast(on ? `${student.display_name} is now a wizard.` : `${student.display_name} is no longer a wizard.`);
+            later(() => app.store.setStudentExtras(student.id, { wizard: on }), 'That did not save.', () => { extras.wizard = !on; box.checked = !on; }).then((next) => { if (next) student.extras = next; });
+          } }), h('span', 'Make this student a wizard'))),
+        h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Done')));
+    };
+    const note = h('input', { maxlength: 140, placeholder: 'What for? (optional, classmates can see it)', 'aria-label': 'What the XP is for' });
+    draw();
+    return body;
+  }, { wide: true, onClose: () => { if (changed) reload(); } });
 }
 
 // Comments a teacher gives again and again, so they need not be typed each time. A press adds the

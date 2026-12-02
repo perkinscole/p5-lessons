@@ -28,14 +28,17 @@ const SCHEMA = {
   // A student marking one step or check question as confusing, and each time they asked for help.
   Flags: ['student_id', 'class_id', 'lesson_id', 'target', 'reason', 'note', 'at'],
   // Open "I'm stuck" requests: at most one per student, cleared when the teacher has helped.
-  Help: ['student_id', 'class_id', 'lesson_id', 'step', 'note', 'at'],
+  // helper_id is the class wizard who said they are coming, if any. It is last, where older rows have nothing.
+  Help: ['student_id', 'class_id', 'lesson_id', 'step', 'note', 'at', 'helper_id'],
   // One row per student who has played Trail Quest. Coins come from play, never from grades.
   World: ['student_id', 'class_id', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'run_free', 'updated_at',
     // A student's best run, replayed for classmates as a ghost: the world it was in, and the path walked.
     'ghost_seed', 'ghost',
     // The deepest dungeon floor they have reached.
     'best_floor'],
-  Students: ['id', 'class_id', 'email', 'display_name', 'avatar', 'path', 'game_name', 'created_at', 'google_id'],
+  // extras is what the teacher set for this one student: display settings to hand them, and whether they
+  // are a class wizard. It is last, where older rows have nothing.
+  Students: ['id', 'class_id', 'email', 'display_name', 'avatar', 'path', 'game_name', 'created_at', 'google_id', 'extras'],
   Works: [...WORK_META, ...chunkCols_(WORK_CELLS), ...WORK_TAIL],
   Grades: ['work_id', 'scores', 'total', 'max_total', 'feedback', 'graded_at'],
   Awards: ['id', 'student_id', 'badge_id', 'note', 'created_at'],
@@ -57,7 +60,7 @@ const SCHEMA = {
 };
 const NUMBERS = new Set(['best_floor', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
 const BOOLEANS = new Set(['run_free', 'auto_ok', 'shared', 'published', 'started', 'music_open']);
-const OBJECTS = new Set(['details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent']);
+const OBJECTS = new Set(['extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent']);
 const PATHS = ['platformer', 'adventure', 'arcade', 'mind'];
 const ML5_PARTS = 0; // Set by the build: how many ML5_n files it made.
 
@@ -453,7 +456,86 @@ const text_ = (v, max) => String(v === null || v === undefined ? '' : v).slice(0
 
 /** What other people and the browser may see about a student. */
 function publicStudent_(s) {
-  return { id: s.id, class_id: s.class_id, display_name: s.display_name, username: s.email, avatar: s.avatar, path: s.path, game_name: s.game_name };
+  return { id: s.id, class_id: s.class_id, display_name: s.display_name, username: s.email, avatar: s.avatar, path: s.path, game_name: s.game_name, extras: extrasOf_(s) };
+}
+
+// ---- What a teacher sets for one student: display settings, bonus XP, and the wizard role ----
+
+const DISPLAY_CHOICES_ = {
+  lang: ['en', 'pt-BR'], font: ['atkinson', 'lexend', 'system', 'rounded'], theme: ['auto', 'light', 'dark', 'contrast'],
+  textSize: [100, 115, 130, 150], spacing: ['normal', 'wide'], codeSize: [14, 17, 20, 24], readRate: [0.75, 1, 1.25],
+  plainHeadings: [true, false], autoRead: [true, false],
+};
+/** Only settings the Display panel offers, with values it offers. Anything else is dropped. */
+function cleanDisplay_(d) {
+  const out = {};
+  if (!d || typeof d !== 'object') return out;
+  Object.keys(DISPLAY_CHOICES_).forEach((k) => { if (DISPLAY_CHOICES_[k].indexOf(d[k]) >= 0) out[k] = d[k]; });
+  return out;
+}
+/** A student's extras as stored, tidied: { display, display_at, wizard }. */
+function extrasOf_(s) {
+  const e = s && s.extras && typeof s.extras === 'object' ? s.extras : {};
+  return { display: cleanDisplay_(e.display), display_at: Number(e.display_at) || 0, wizard: !!e.wizard };
+}
+
+function setStudentExtras_(me, studentId, patch) {
+  studentOfTeacher_(me, studentId);
+  return withLock_(() => {
+    // Read again inside the lock: the student may have saved their character a moment ago.
+    const row = rows_('Students').find((x) => x.id === String(studentId));
+    if (!row) throw new Error('That student was not found.');
+    const next = extrasOf_(row);
+    if (patch && patch.display !== undefined) { next.display = cleanDisplay_(patch.display); next.display_at = Date.now(); }
+    if (patch && patch.wizard !== undefined) next.wizard = !!patch.wizard;
+    update_('Students', { ...row, extras: next });
+    return next;
+  });
+}
+
+// Bonus XP is an Awards row whose badge is "xp:<amount>". It is given by the teacher or earned by a
+// wizard for helping, never worked out from a grade.
+const XP_GIFTS_ = [5, 10, 25, 50];
+const HELPER_XP_ = 15;
+const HELPER_NOTE_ = 'Helped a classmate';
+const HELPER_DAILY_ = 5;
+function giveXP_(me, studentId, amount, note) {
+  studentOfTeacher_(me, studentId);
+  const n = Math.round(Number(amount));
+  if (XP_GIFTS_.indexOf(n) < 0) throw new Error('Choose 5, 10, 25 or 50 XP.');
+  withLock_(() => insert_('Awards', { id: uuid_(), student_id: String(studentId), badge_id: `xp:${n}`, note: text_(note, 140), created_at: now_() }));
+  return true;
+}
+
+/** A wizard who came to help gets a little XP when the request closes, a few times a day at most. Call inside the lock. */
+function creditHelper_(help) {
+  const helper = help && help.helper_id;
+  if (!helper || helper === help.student_id) return;
+  const today = now_().slice(0, 10);
+  const mine = findRows_('Awards', 'student_id', helper).map((r) => readRow_('Awards', r));
+  if (mine.filter((a) => a.note === HELPER_NOTE_ && String(a.created_at).slice(0, 10) === today).length >= HELPER_DAILY_) return;
+  insert_('Awards', { id: uuid_(), student_id: helper, badge_id: `xp:${HELPER_XP_}`, note: HELPER_NOTE_, created_at: now_() });
+  // The class board is kept for a while; this is worth showing at once.
+  boardDirty_(help.class_id);
+}
+
+/** For a class wizard: classmates with an open request, so they can go and help. No notes, no emails. */
+function helpBoard_(me) {
+  if (!extrasOf_(me.student).wizard) return [];
+  const names = new Map(rows_('Students').filter((x) => x.class_id === me.student.class_id).map((x) => [x.id, x.display_name]));
+  return rows_('Help').filter((h) => h.class_id === me.student.class_id && helpOpen_(h) && h.student_id !== me.student.id && names.has(h.student_id))
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .map((h) => ({ student_id: h.student_id, display_name: names.get(h.student_id), lesson_id: h.lesson_id, step: h.step, mine: h.helper_id === me.student.id, taken: !!h.helper_id && h.helper_id !== me.student.id }));
+}
+
+function offerHelp_(me, studentId) {
+  if (!extrasOf_(me.student).wizard) throw new Error('Only a class wizard can do that.');
+  return withLock_(() => {
+    const row = rows_('Help').find((h) => h.student_id === String(studentId) && h.class_id === me.student.class_id && helpOpen_(h));
+    if (!row || row.student_id === me.student.id) throw new Error('That request is closed.');
+    if (!row.helper_id) update_('Help', { ...row, helper_id: me.student.id });
+    return true;
+  });
 }
 
 function ownedClass_(me, classId) {
@@ -584,7 +666,7 @@ function buildBoard_(classId) {
   const ratings = rows_('Ratings', ['student_id']);
   // Progress only: never code, grades, feedback, reflections, or emails.
   return students.map((s) => ({
-    id: s.id, display_name: s.display_name, avatar: s.avatar, path: s.path, game_name: s.game_name,
+    id: s.id, display_name: s.display_name, avatar: s.avatar, path: s.path, game_name: s.game_name, wizard: extrasOf_(s).wizard,
     works: works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, status: w.status, step_at: w.step_at, checks_passed: w.checks_passed, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
     awards: awards.filter((a) => a.student_id === s.id).map((a) => ({ badge_id: a.badge_id, note: a.note, created_at: a.created_at })),
     sprites_shared: sprites.filter((sp) => sp.student_id === s.id && sp.published).length,
@@ -744,7 +826,7 @@ function askHelp_(me, lessonId, step, note) {
   if (!/^[a-z]\d{1,2}$/.test(lesson)) throw new Error('Unknown lesson.');
   const n = Math.max(0, Math.min(40, Math.round(Number(step)) || 0));
   withLock_(() => {
-    const row = { student_id: me.student.id, class_id: me.student.class_id, lesson_id: lesson, step: n, note: text_(note, 140), at: now_() };
+    const row = { student_id: me.student.id, class_id: me.student.class_id, lesson_id: lesson, step: n, note: text_(note, 140), at: now_(), helper_id: '' };
     const old = rows_('Help').find((h) => h.student_id === me.student.id);
     if (old) update_('Help', { ...row, _row: old._row });
     else insert_('Help', row);
@@ -757,11 +839,20 @@ function askHelp_(me, lessonId, step, note) {
 }
 
 function cancelHelp_(me) {
-  withLock_(() => deleteRows_('Help', (h) => h.student_id === me.student.id, SCHEMA.Help));
+  withLock_(() => {
+    // "I figured it out" with a wizard on the way counts as helped.
+    rows_('Help').filter((h) => h.student_id === me.student.id && helpOpen_(h)).forEach(creditHelper_);
+    deleteRows_('Help', (h) => h.student_id === me.student.id, SCHEMA.Help);
+  });
   return true;
 }
 
-const myHelp_ = (me) => ({ open: rows_('Help').some((h) => h.student_id === me.student.id && helpOpen_(h)) });
+function myHelp_(me) {
+  const row = rows_('Help').find((h) => h.student_id === me.student.id && helpOpen_(h));
+  if (!row) return { open: false, helper: '' };
+  const helper = row.helper_id ? rows_('Students').find((x) => x.id === row.helper_id) : null;
+  return { open: true, helper: helper ? helper.display_name : '' };
+}
 
 function helpRequests_(me, classId) {
   ownedClass_(me, classId);
@@ -773,7 +864,10 @@ function helpRequests_(me, classId) {
 
 function markHelped_(me, classId, studentId) {
   ownedClass_(me, classId);
-  withLock_(() => deleteRows_('Help', (h) => h.class_id === classId && h.student_id === String(studentId), SCHEMA.Help));
+  withLock_(() => {
+    rows_('Help').filter((h) => h.class_id === classId && h.student_id === String(studentId) && helpOpen_(h)).forEach(creditHelper_);
+    deleteRows_('Help', (h) => h.class_id === classId && h.student_id === String(studentId), SCHEMA.Help);
+  });
   return true;
 }
 
@@ -1513,6 +1607,8 @@ const TEACHER_ROUTES = {
   lessonRatings: lessonRatings_,
   helpRequests: helpRequests_,
   markHelped: markHelped_,
+  setStudentExtras: setStudentExtras_,
+  giveXP: giveXP_,
   setWorld: (me, id, opts) => withLock_(() => {
     const cls = ownedClass_(me, id);
     const mode = opts && (opts.mode === 'earned' || opts.mode === 'free') ? opts.mode : '';
@@ -2394,6 +2490,8 @@ const STUDENT_ROUTES = {
   askHelp: askHelp_,
   cancelHelp: cancelHelp_,
   myHelp: myHelp_,
+  helpBoard: helpBoard_,
+  offerHelp: offerHelp_,
   worldState: worldState_,
   worldEnter: worldEnter_,
   worldRun: worldRun_,

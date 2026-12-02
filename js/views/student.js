@@ -7,6 +7,7 @@ import { statsFor, RANKS, BADGES, TEACHER_BADGES, badgeById, isDone } from '../g
 import { SLOTS, avatarURL, defaultAvatar, isUnlocked, unlockLabel, unlockables, rarityOf, RARITY_NAMES, titleOf, auraColor } from '../game/avatar.js';
 import { installSynth } from '../game/synth.js';
 import { chime, sparkle, pop, celebrateNew } from '../celebrate.js';
+import { wizardCard } from './feedback.js';
 
 // Sound effects for the character maker. The Display setting "Play sound" turns them off.
 const sfxSynth = installSynth({}, {});
@@ -104,6 +105,7 @@ export async function viewHome() {
       ),
     ),
     nextCard,
+    app.session.student.extras && app.session.student.extras.wizard && !app.session.preview && wizardCard(),
     cls.world_mode && h('a.card.quest-card', { href: '#/quest' }, h('strong', '🗺️ Trail Quest'), h('span', cls.world_mode === 'free' ? 'Open now. Play as your character!' : 'Spend the play time your lessons earned.'), h('span.btn.small', 'Play')),
     sideTrails.length > 0 && h('section.card.stack', h('h2', 'Side trail'), sideTrails.map((t) => h('a.row.linkrow', { href: `#/lesson/${t.id}` }, h('strong', getLesson(t.id).title), h('span.muted', 'Optional. ', getLesson(t.id).hook)))),
     returned.length > 0 && h('section.card.stack.alert', h('h2', 'Your teacher asked for changes'), returned.map((w) => h('a.row.linkrow', { href: `#/lesson/${w.lesson_id}` }, h('strong', getLesson(w.lesson_id).title), h('span', w.grade?.feedback || 'Open it to see what to fix.')))),

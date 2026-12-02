@@ -838,11 +838,11 @@ test('confusing flags and first tries: per student, added up for the teacher wit
 
 test('"I\'m stuck": one open request per student, seen and cleared only by their teacher', () => {
   const { teacher, other, ari, bea, zed, cls, clsB, ids } = setup();
-  assert.deepEqual(ari('myHelp'), { open: false });
+  assert.deepEqual(ari('myHelp'), { open: false, helper: '' });
   ari('askHelp', 't1', 2, 'x'.repeat(300));
   ari('askHelp', 't1', 2, 'I cannot find line 6');
   bea('askHelp', 't3', 0, '');
-  assert.deepEqual(ari('myHelp'), { open: true });
+  assert.deepEqual(ari('myHelp'), { open: true, helper: '' });
   denied(() => ari('helpRequests', cls.id));
   denied(() => other('helpRequests', cls.id));
   denied(() => other('markHelped', cls.id, ids[ARI]));
@@ -852,13 +852,64 @@ test('"I\'m stuck": one open request per student, seen and cleared only by their
   assert.deepEqual(other('helpRequests', clsB.id), []);
 
   teacher('markHelped', cls.id, ids[ARI]);
-  assert.deepEqual(ari('myHelp'), { open: false });
+  assert.deepEqual(ari('myHelp'), { open: false, helper: '' });
   bea('cancelHelp');
   assert.deepEqual(teacher('helpRequests', cls.id), []);
   // Asking twice about the same step counts once; the report still knows the step needed help.
   assert.deepEqual(teacher('lessonRatings', cls.id).find((l) => l.lesson_id === 't1').help, { 2: 1 });
   assert.deepEqual(ari('myFlags', 't1'), [], 'a help request is not a "confusing" flag');
   void zed;
+});
+
+test('one student at a time: display settings, bonus XP and the wizard role', () => {
+  const { teacher, other, ari, bea, zed, cls, ids } = setup();
+  // Only this student's teacher, only settings the Display panel offers.
+  denied(() => other('setStudentExtras', ids[ARI], { wizard: true }));
+  denied(() => ari('setStudentExtras', ids[ARI], { wizard: true }));
+  denied(() => other('giveXP', ids[ARI], 25, ''));
+  denied(() => ari('giveXP', ids[ARI], 25, ''));
+  const set = teacher('setStudentExtras', ids[ARI], { display: { lang: 'pt-BR', textSize: 130, autoRead: true, theme: 'pink', evil: '<script>' } });
+  assert.deepEqual(set.display, { lang: 'pt-BR', textSize: 130, autoRead: true });
+  assert.ok(set.display_at > 0);
+  const me = ari('session').student.extras;
+  assert.deepEqual(me.display, { lang: 'pt-BR', textSize: 130, autoRead: true });
+  assert.equal(me.wizard, false);
+  assert.deepEqual(bea('session').student.extras.display, {}, 'nobody else is changed');
+  // Saving a character afterwards keeps what the teacher set.
+  ari('updateProfile', { avatar: { skin: 1 } });
+  assert.equal(ari('session').student.extras.display.textSize, 130);
+
+  // Bonus XP: fixed amounts, as an award classmates can see like a badge.
+  denied(() => teacher('giveXP', ids[ARI], 5000, ''));
+  teacher('giveXP', ids[ARI], 25, 'Helped set up the room');
+  teacher('giveXP', ids[ARI], 10, '');
+  const awards = teacher('classBoard', cls.id).find((x) => x.id === ids[ARI]).awards;
+  assert.deepEqual(awards.map((a) => a.badge_id).sort(), ['xp:10', 'xp:25']);
+
+  // A wizard sees who is stuck, says they are coming, and earns XP when the request closes.
+  bea('askHelp', 't3', 1, 'private note');
+  assert.deepEqual(ari('helpBoard'), [], 'not a wizard yet');
+  denied(() => ari('offerHelp', ids[BEA]));
+  teacher('setStudentExtras', ids[ARI], { wizard: true });
+  assert.equal(ari('session').student.extras.wizard, true);
+  assert.equal(ari('session').student.extras.display.textSize, 130, 'the display settings stayed');
+  const board = ari('helpBoard');
+  assert.deepEqual(board.map((h) => [h.display_name, h.lesson_id, h.step, h.mine]), [['Bea T', 't3', 1, false]]);
+  assert.ok(!JSON.stringify(board).includes('private note') && !JSON.stringify(board).includes('@'), 'no notes or emails for classmates');
+  denied(() => zed('offerHelp', ids[BEA]));
+  ari('offerHelp', ids[BEA]);
+  assert.equal(ari('helpBoard')[0].mine, true);
+  assert.deepEqual(bea('myHelp'), { open: true, helper: 'Ari M' });
+  bea('cancelHelp');
+  const after = teacher('classBoard', cls.id).find((x) => x.id === ids[ARI]).awards;
+  assert.equal(after.filter((a) => a.badge_id === 'xp:15' && a.note === 'Helped a classmate').length, 1);
+  // A wizard cannot earn from their own request, and only a few times a day.
+  ari('askHelp', 't1', 0, '');
+  denied(() => ari('offerHelp', ids[ARI]));
+  ari('cancelHelp');
+  for (let i = 0; i < 8; i++) { bea('askHelp', 't3', i, ''); ari('offerHelp', ids[BEA]); teacher('markHelped', cls.id, ids[BEA]); }
+  const total = teacher('classBoard', cls.id).find((x) => x.id === ids[ARI]).awards.filter((a) => a.note === 'Helped a classmate').length;
+  assert.equal(total, 5, 'at most five a day');
 });
 
 // Reliability: an error must never look like "no data", and a class must stay under Google's limits.

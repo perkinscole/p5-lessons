@@ -62,6 +62,9 @@ export const TEACHER_BADGES = [
 export const badgeById = (id) => BADGES.find((b) => b.id === id) || TEACHER_BADGES.find((b) => b.id === id);
 
 /** Turn a student's record into XP, rank, and badges. `s` comes from classBoard(). */
+export const isBonus = (a) => /^xp:\d{1,3}$/.test(String(a && a.badge_id));
+export const bonusOf = (a) => (isBonus(a) ? Math.min(100, Number(String(a.badge_id).slice(3))) : 0);
+
 export function statsFor(s) {
   const works = s.works || [];
   const done = new Set(works.filter((w) => w.status === 'submitted' || w.status === 'approved' || w.status === 'returned').map((w) => w.lesson_id));
@@ -77,8 +80,12 @@ export function statsFor(s) {
     xp += n * XP.stretch;
     stretch += n;
   }
-  const awards = s.awards || [];
+  // An award is a badge from the teacher, or bonus XP ("xp:25"): given by the teacher, or earned by a
+  // class wizard for helping. Neither comes from a grade.
+  const all = s.awards || [];
+  const awards = all.filter((a) => !isBonus(a));
   xp += awards.length * XP.award;
+  xp += all.filter(isBonus).reduce((sum, a) => sum + bonusOf(a), 0);
   // Telling the teacher what you thought of a lesson earns a little, whatever you said.
   xp += (s.rated || 0) * XP.rating;
   const record = { done, path: s.path, stretch, spritesShared: s.sprites_shared || 0, shared: works.filter((w) => w.shared).length };
@@ -121,7 +128,8 @@ export function recentAchievements(board, days = 7) {
       before = now;
     });
     for (const a of s.awards || []) {
-      if (a.created_at) add(a.created_at, 3, badgeById(a.badge_id)?.icon || '🏅', `earned ${badgeById(a.badge_id)?.name || 'a badge'}`);
+      if (a.created_at && isBonus(a)) add(a.created_at, 3, '✨', a.note === 'Helped a classmate' ? 'helped a classmate' : `earned ${bonusOf(a)} bonus XP`);
+      else if (a.created_at) add(a.created_at, 3, badgeById(a.badge_id)?.icon || '🏅', `earned ${badgeById(a.badge_id)?.name || 'a badge'}`);
     }
   }
   return events.sort((a, b) => b.time - a.time || b.priority - a.priority);

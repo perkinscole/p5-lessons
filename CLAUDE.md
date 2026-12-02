@@ -180,6 +180,14 @@ The teacher asked to click through grading without a pause after each piece, and
 
 The review page (`viewReview`) also stops waiting for reads. Every browser sends one trip at a time, so a read asked for after a save waits behind it. So the next piece of work is fetched while the teacher is still on this one (`ahead`), the class's list is the copy the gradebook already fetched (`lists`, `classOf`), and `graded` keeps work graded since the page opened out of the queue while its save is on the way.
 
+### One student at a time
+
+The teacher asked for the per-student controls another of their apps has: set a student's display, give them XP, and make them a "wizard" who helps classmates. **Set up** on a Roster row opens `studentPanel` (`teacher.js`).
+
+- **Display.** The teacher picks from the Display panel's own choices (`TEACHER_DISPLAY` in `settings.js`, checked again by `cleanDisplay_` on the server) and they are kept on the student's row in `extras` (the last `Students` column) with the time they were set. `takeTeacherDisplay` applies them once per change when the student signs in, so the student can still adjust their own Display afterwards; a language change reloads the page. To offer another setting, add it to both lists.
+- **Bonus XP.** An `Awards` row whose badge is `xp:<amount>` (`giveXP_`: 5, 10, 25 or 50, with an optional note classmates can see). `statsFor` adds it as XP and never lists it as a badge (`isBonus`, `bonusOf`). It is the teacher's to give and is never worked out from a grade.
+- **Wizard.** `extras.wizard`. A wizard's Home page has `wizardCard` (`feedback.js`): classmates with an open help request, by name, lesson and step only, never the note they wrote (`helpBoard_`). **I'll help** puts the wizard on the request (`offerHelp_`, `helper_id`, the last `Help` column), the stuck student's help box then names who is coming, and when the request closes (the teacher's **✓ Helped** or the student's "I figured it out") the wizard gets 15 XP (`creditHelper_`), at most five times a day and never for their own request. `helpBoard` is polled once a minute, so it is in `LIVE`.
+
 ### Quick comments when grading
 
 The teacher asked for comment buttons so feedback need not be typed every time. On the review page (`viewReview` in `teacher.js`), `quickComments` puts chips under the feedback box: a press adds the sentence to the box and a second press takes it out, and the box stays editable. `QUICK_COMMENTS` holds the fixed ones ("Went well", "Try next"); "For this work" is worked out from the work itself (the steps its code has not passed, an empty reflection). They only fill the box; nothing new is stored or sent.

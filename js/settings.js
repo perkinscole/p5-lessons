@@ -38,6 +38,36 @@ function update(patch) {
   applySettings();
 }
 
+// What a teacher can set for one student, and the choices offered. The same lists as the Display panel.
+export const TEACHER_DISPLAY = [
+  ['lang', 'Language', [['en', 'English'], ['pt-BR', 'Português (Brasil)']]],
+  ['textSize', 'Text size', [[100, 'Normal'], [115, 'Large'], [130, 'Larger'], [150, 'Largest']]],
+  ['font', 'Font', [['atkinson', 'Atkinson'], ['lexend', 'Lexend'], ['system', 'Plain'], ['rounded', 'Rounded']]],
+  ['spacing', 'Line spacing', [['normal', 'Normal'], ['wide', 'Wide']]],
+  ['theme', 'Theme', [['auto', 'Match their device'], ['light', 'Light'], ['dark', 'Dark'], ['contrast', 'High contrast']]],
+  ['codeSize', 'Code size', [[14, 'Normal'], [17, 'Large'], [20, 'Larger'], [24, 'Largest']]],
+  ['readRate', 'Reading speed', [[0.75, 'Slow'], [1, 'Normal'], [1.25, 'Fast']]],
+  ['autoRead', 'Read each step aloud', [[false, 'Off'], [true, 'On']]],
+  ['plainHeadings', 'Plain headings', [[false, 'Off'], [true, 'On']]],
+];
+const FROM_KEY = 'pixeltrail.settings.from';
+
+/**
+ * Take the display settings a teacher set for this student. They are applied once each time the
+ * teacher changes them (`at` is when), so the student can still adjust their own Display afterwards.
+ * Returns true if the language changed, which needs the page drawn again.
+ */
+export function takeTeacherDisplay(display, at) {
+  if (!display || !at || !Object.keys(display).length) return false;
+  let seen = 0;
+  try { seen = Number(localStorage.getItem(FROM_KEY)) || 0; } catch (_) { seen = 0; }
+  if (at <= seen) return false;
+  const langChanged = display.lang !== undefined && display.lang !== settings.lang;
+  update(display);
+  try { localStorage.setItem(FROM_KEY, String(at)); } catch (_) { /* then it is applied again next visit, which is harmless */ }
+  return langChanged;
+}
+
 // Read aloud ---------------------------------------------------------------------------------------
 
 const canSpeak = () => 'speechSynthesis' in window;

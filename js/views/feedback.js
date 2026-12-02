@@ -5,7 +5,7 @@
 //             "Needs help" card that rings when a student asks.
 // None of it affects grades, and nothing here shows the teacher who said what, except a help
 // request, which has to.
-import { h, clear, debounce, toast, attempt, download } from '../ui.js';
+import { h, clear, debounce, toast, attempt, download, later } from '../ui.js';
 import { app } from '../main.js';
 import { getLesson, allLessons } from '../curriculum/engine.js';
 import { buildReport, mergeFeedback, troubleSteps, quizRows, REASONS, stalledList } from '../curriculum/report.js';
@@ -93,19 +93,21 @@ export function helpBox(lessonId, getStep, startOpen) {
   const el = h('div.help-box');
   let waiting = !!startOpen;
   let timer = null;
+  // The class wizard who said they are coming, if one has.
+  let helper = '';
   const watch = () => {
     clearInterval(timer);
     // While waiting, check now and then whether the teacher has marked it helped.
     timer = waiting ? setInterval(async () => {
       if (document.hidden) return;
-      try { const now = await app.store.myHelp(); if (!now.open) { waiting = false; watch(); draw(); toast('Your teacher marked you as helped.'); } } catch (_) { /* try again next time */ }
+      try { const now = await app.store.myHelp(); if (!now.open) { waiting = false; helper = ''; watch(); draw(); toast('Marked as helped.'); } else if (now.helper !== helper) { helper = now.helper; draw(); } } catch (_) { /* try again next time */ }
     }, 20000) : null;
   };
   function draw() {
     clear(el);
     el.classList.toggle('waiting', waiting);
     if (waiting) {
-      el.append(h('p', h('strong', '✋ Help is on the way! '), 'Keep trying while you wait.'),
+      el.append(helper ? h('p', h('strong', '🧙 ', h('span', { translate: 'no' }, helper), ' is coming to help. '), 'Keep trying while you wait.') : h('p', h('strong', '✋ Help is on the way! '), 'Keep trying while you wait.'),
         h('button.btn.small', { type: 'button', onclick: async () => { if (await attempt(() => app.store.cancelHelp())) { waiting = false; watch(); draw(); } } }, 'I figured it out 👍'));
       return;
     }
@@ -293,4 +295,25 @@ async function feedbackPage(raw, about, extra) {
       h('p.muted.small', 'The report lists each lesson\'s file, its confusing steps, missed questions, ratings, and comments, with no names. Students\' typed notes are included as written, so read it before sharing in case one mentions a name.')),
     extra,
     useful.map(card));
+}
+
+/**
+ * For a class wizard, on their Home page: classmates who asked for help, and a button to say "I'm
+ * coming". The teacher makes a student a wizard; helping earns a little XP when the request closes.
+ * It looks again once a minute, and never while the tab is hidden.
+ */
+export function wizardCard() {
+  const list = h('div.stack.tight');
+  const el = h('section.card.stack.wizard-card', h('h2', '🧙 Class wizard'), h('p.muted.small', 'Your teacher made you a wizard. Go and help a classmate who is stuck. Explain, do not type for them.'), list);
+  const draw = (rows) => {
+    clear(list).append(...(rows.length ? rows.map((r) => h('div.row.between',
+      h('span', h('strong', { translate: 'no' }, r.display_name), ` is stuck on step ${r.step + 1} of `, h('span', getLesson(r.lesson_id)?.title || 'a lesson')),
+      r.mine ? h('span.tag', 'You are helping') : r.taken ? h('span.tag', 'Someone is helping')
+        : h('button.btn.small.primary', { type: 'button', onclick: () => { r.mine = true; draw(rows); later(() => app.store.offerHelp(r.student_id), 'That did not save.', () => { r.mine = false; draw(rows); }); } }, "I'll help")))
+      : [h('p.muted', 'Nobody needs help right now.')]));
+  };
+  const look = async () => { if (document.hidden || !el.isConnected) return; try { draw(await app.store.helpBoard()); } catch (_) { /* try again next time */ } };
+  app.store.helpBoard().then(draw, () => draw([]));
+  const timer = setInterval(() => { if (!el.isConnected) { clearInterval(timer); return; } look(); }, 60000);
+  return el;
 }

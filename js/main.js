@@ -21,7 +21,7 @@ import { viewProject } from './views/project.js';
 import { viewQuest } from './views/quest.js';
 import { viewCheats } from './views/cheats.js';
 import { viewCards } from './views/cards.js';
-import { applySettings, openSettings } from './settings.js';
+import { applySettings, openSettings, takeTeacherDisplay } from './settings.js';
 import { initLanguage } from './translate.js';
 import { lessonForStop } from './curriculum/classroom.js';
 import { PATH_IDS } from './curriculum/graph.js';
@@ -364,6 +364,9 @@ applySettings();
   }
   app.session = await first || null;
   rememberBoot(app.session);
+  // Display settings the teacher set for this student are taken once each time they change.
+  const mine = app.session && app.session.role === 'student' && !app.session.preview ? app.session.student.extras : null;
+  if (mine && takeTeacherDisplay(mine.display, mine.display_at)) { location.reload(); return; }
   // A link from a Classroom assignment opens that stop: the lesson on this student's own road.
   if (app.session && !location.hash.slice(1)) {
     const stop = await stopFromLink();
