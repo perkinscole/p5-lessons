@@ -1218,11 +1218,21 @@ function slotGrades_(approved, slot, points) {
 function gradeSyncStatus_(me, classId, slots) {
   ownerOnly_(me);
   ownedClass_(me, classId);
-  if (!linkFor_(classId)) return { linked: false };
+  const link = linkFor_(classId);
+  if (!link) return { linked: false };
   const approved = approvedFor_(classId);
-  const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
+  let syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
+  // An assignment the teacher deleted in Classroom is forgotten here, so it can be posted again
+  // with new dates. Classroom is asked outside the lock, and only a clear answer removes anything.
+  const gone = goneFromClassroom_(link.course_id, syncs);
+  if (gone.length) {
+    const ids = gone.map((g) => g.coursework_id);
+    withLock_(() => deleteRows_('GradeSync', (g) => g.class_id === classId && ids.indexOf(g.coursework_id) >= 0, SCHEMA.GradeSync));
+    syncs = syncs.filter((g) => ids.indexOf(g.coursework_id) < 0);
+  }
   return {
     linked: true,
+    removed: gone.map((g) => g.title || g.lesson_id),
     items: cleanSlots_(slots).map((slot) => {
       const sync = syncs.find((g) => g.lesson_id === slot.key);
       const points = sync ? Number(sync.points) || 100 : 100;
@@ -1235,6 +1245,22 @@ function gradeSyncStatus_(me, classId, slots) {
       };
     }),
   };
+}
+
+/**
+ * The assignments this app made that are no longer in the Classroom course. Drafts count as there.
+ * If Classroom cannot be asked, the answer is "none": a failed request must never look like a
+ * deleted assignment.
+ */
+function goneFromClassroom_(courseId, syncs) {
+  if (!syncs.length) return [];
+  try {
+    const there = new Set(allPages_((t) => Classroom.Courses.CourseWork.list(courseId, pageOpts_(t, { courseWorkStates: ['PUBLISHED', 'DRAFT'] })), 'courseWork').map((w) => String(w.id)));
+    return syncs.filter((g) => !there.has(String(g.coursework_id)));
+  } catch (e) {
+    console.warn(`COURSEWORK_LIST_FAILED: ${e && e.message}`);
+    return [];
+  }
 }
 
 /** Make named assignments in the linked Classroom course, before or after any grading. */

@@ -114,7 +114,7 @@ export async function sendGradesTab(cls, reload) {
 
   // Every assignment has its own points and due date. This one date fills the rows that are chosen
   // and have none yet, for a teacher who wants them all due together.
-  const due = h('input', { type: 'date', min: todayText(), 'aria-label': 'Due date for every chosen assignment', onchange: () => { for (const p of picks) if (p.box.checked && (!p.due.value || !p.dueTyped)) p.due.value = due.value; } });
+  const due = h('input', { type: 'date', min: todayText(), 'aria-label': 'Due date for every chosen assignment', onchange: () => { for (const p of picks) if (p.box.checked && (!p.due.value || !p.dueTyped)) p.due.value = due.value; drawCal(); } });
   const publish = h('input', { type: 'checkbox' });
   // The teacher's name for this unit. It leads each assignment's name and description, and is the
   // topic the assignments are filed under where Classroom topics are allowed. Kept in this browser.
@@ -166,8 +166,15 @@ export async function sendGradesTab(cls, reload) {
   };
   const madePoints = (slot, st) => h('input', { type: 'number', min: 1, max: 1000, value: st.points, 'aria-label': `Points for ${st.title}`, style: 'width:5em',
     onchange: (e) => { const points = Math.round(Number(e.target.value)); if (points >= 1 && points <= 1000 && points !== st.points) saveMade(slot, st, { points }, e.target); else e.target.value = st.points; } });
-  const madeDue = (slot, st) => h('input', { type: 'date', value: st.due || '', 'aria-label': `Due date for ${st.title}`,
-    onchange: (e) => { if (e.target.value && e.target.value !== st.due) saveMade(slot, st, { due: e.target.value }, e.target); else e.target.value = st.due || ''; } });
+  const madeBoxes = new Map();
+  const madeDue = (slot, st) => {
+    const box = h('input', { type: 'date', value: st.due || '', 'aria-label': `Due date for ${st.title}`,
+      onchange: (e) => { if (e.target.value && e.target.value !== st.due) saveMade(slot, st, { due: e.target.value }, e.target).then(() => drawCal()); else e.target.value = st.due || ''; } });
+    madeBoxes.set(slot.key, box);
+    return box;
+  };
+  // The calendar is drawn further down; rows call this when a date changes.
+  let drawCal = () => {};
 
   const row = (slot) => {
     const st = status.get(slot.key);
@@ -184,7 +191,7 @@ export async function sendGradesTab(cls, reload) {
     const box = h('input', { type: 'checkbox', onchange: drawCreate, 'aria-label': `Choose lesson ${slot.n}` });
     const entry = { slot, box, typed: false, dueTyped: false };
     const pts = h('input', { type: 'number', min: 1, max: 1000, value: slot.points, 'aria-label': `Points for lesson ${slot.n}`, style: 'width:5em', oninput: () => { box.checked = true; drawCreate(); } });
-    const dueBox = h('input', { type: 'date', min: todayText(), 'aria-label': `Due date for lesson ${slot.n}`, oninput: () => { entry.dueTyped = true; box.checked = true; drawCreate(); } });
+    const dueBox = h('input', { type: 'date', min: todayText(), 'aria-label': `Due date for lesson ${slot.n}`, oninput: () => { entry.dueTyped = true; box.checked = true; drawCreate(); drawCal(); } });
     Object.assign(entry, { points: pts, due: dueBox });
     const name = h('input', { value: nameOf(slot), maxlength: 150, 'aria-label': `Assignment name for lesson ${slot.n}`, style: 'width:100%', oninput: () => { entry.typed = true; box.checked = true; drawCreate(); } });
     const preview = h('pre.assignment-text', { translate: 'no' }, describe(slot));
@@ -207,6 +214,82 @@ export async function sendGradesTab(cls, reload) {
   const beyondTable = table(slots.filter((x) => x.beyond));
   const pick = (test) => { picks.forEach((p) => { p.box.checked = test(p.slot); }); drawCreate(); };
 
+  // ---- Planning the dates: spread lessons over school days, or place them on a calendar ----
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dayOf = (text) => { const [y, m, d] = String(text).split('-').map(Number); return y && m && d ? new Date(y, m - 1, d) : null; };
+  const weekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+  const dueOf = (slot) => { const st = status.get(slot.key); if (st.synced) return st.due || ''; const p = picks.find((x) => x.slot === slot); return p ? p.due.value : ''; };
+  const setDue = (slot, date) => {
+    const st = status.get(slot.key);
+    if (st.synced) {
+      // Already in Classroom: the new date is saved there.
+      const box = madeBoxes.get(slot.key);
+      if (box && date !== st.due) { box.value = date; saveMade(slot, st, { due: date }, box).then(() => drawCal()); }
+      return;
+    }
+    const p = picks.find((x) => x.slot === slot);
+    if (!p) return;
+    p.due.value = date; p.dueTyped = true; p.box.checked = true;
+    drawCreate();
+    drawCal();
+  };
+  const spreadStart = h('input', { type: 'date', min: todayText(), value: todayText(), 'aria-label': 'First due date' });
+  const spreadGap = h('input', { type: 'number', min: 1, max: 10, value: 1, 'aria-label': 'School days between lessons', style: 'width:4.5em' });
+  const spreadBtn = h('button.btn', { type: 'button', onclick: () => {
+    const first = dayOf(spreadStart.value);
+    if (!first) { toast('Choose the first due date.', 'error'); return; }
+    // With nothing ticked, every core lesson not yet in Classroom is spread.
+    if (!chosen().length) pick((x) => !x.beyond);
+    const gap = Math.max(1, Math.min(10, Math.round(Number(spreadGap.value)) || 1));
+    const d = new Date(first);
+    const list = chosen().sort((a, b) => a.slot.n - b.slot.n);
+    for (const p of list) {
+      while (weekend(d)) d.setDate(d.getDate() + 1);
+      p.due.value = iso(d); p.dueTyped = true;
+      for (let k = 0; k < gap; k++) { d.setDate(d.getDate() + 1); while (weekend(d)) d.setDate(d.getDate() + 1); }
+    }
+    month = new Date(first.getFullYear(), first.getMonth(), 1);
+    drawCreate();
+    drawCal();
+    toast(`${list.length} lesson${list.length === 1 ? '' : 's'} spread from ${spreadStart.value}, skipping weekends. Check the calendar, then create them.`);
+  } }, 'Spread the chosen lessons');
+  let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let moving = null;
+  const cal = h('div.due-calendar');
+  const short = (slot) => `${slot.n}. ${slot.title}`;
+  const chip = (slot) => h('button.due-chip', {
+    type: 'button', class: `${status.get(slot.key).synced ? 'made' : 'planned'} ${moving === slot ? 'moving' : ''}`, title: 'Press, then press a day to move it there',
+    'aria-pressed': moving === slot ? 'true' : 'false', onclick: (e) => { e.stopPropagation(); moving = moving === slot ? null : slot; drawCal(); },
+  }, short(slot));
+  drawCal = () => {
+    const year = month.getFullYear();
+    const mon = month.getMonth();
+    const lead = (new Date(year, mon, 1).getDay() + 6) % 7; // weeks start on Monday
+    const days = new Date(year, mon + 1, 0).getDate();
+    const byDay = new Map();
+    for (const slot of slots) { const d = dueOf(slot); if (d) byDay.set(d, [...(byDay.get(d) || []), slot]); }
+    const waiting = slots.filter((x) => !x.beyond && !dueOf(x));
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push(h('div.due-day.blank'));
+    for (let n = 1; n <= days; n++) {
+      const date = new Date(year, mon, n);
+      const key = iso(date);
+      cells.push(h('div.due-day', { class: `${weekend(date) ? 'weekend' : ''} ${key === todayText() ? 'today' : ''} ${moving ? 'target' : ''}`, role: 'button', tabindex: moving ? '0' : null,
+        'aria-label': `${date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}${moving ? `. Put ${moving.title} here.` : ''}`,
+        onclick: () => { if (!moving) return; const slot = moving; moving = null; setDue(slot, key); drawCal(); },
+        onkeydown: (e) => { if (moving && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } } },
+      h('span.due-num', n), (byDay.get(key) || []).map(chip)));
+    }
+    clear(cal).append(
+      h('div.row.between',
+        h('button.btn.small', { type: 'button', 'aria-label': 'Earlier month', onclick: () => { month = new Date(year, mon - 1, 1); drawCal(); } }, '◀'),
+        h('strong', { translate: 'no' }, month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })),
+        h('button.btn.small', { type: 'button', 'aria-label': 'Later month', onclick: () => { month = new Date(year, mon + 1, 1); drawCal(); } }, '▶')),
+      h('p.small', { class: moving ? 'due-hint on' : 'due-hint muted' }, moving ? `Now press the day "${short(moving)}" is due.` : 'Press a lesson, then press a day. Solid ones are already in Classroom; outlined ones are planned.'),
+      waiting.length > 0 ? h('div.due-waiting', h('span.small.muted', 'No date yet: '), waiting.map(chip)) : '',
+      h('div.due-grid', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => h('div.due-head', d)), cells));
+  };
+
   create.onclick = async () => {
     const list = chosen();
     if (!list.length) return;
@@ -228,6 +311,7 @@ export async function sendGradesTab(cls, reload) {
     else reload();
   };
   drawCreate();
+  drawCal();
 
   // Assignments made before descriptions covered the trail and the standards can be brought up to date.
   const made = slots.filter((x) => status.get(x.key).synced);
@@ -285,11 +369,19 @@ export async function sendGradesTab(cls, reload) {
       h('p.muted.small', 'Only approved work is sent. Rubric scores are scaled to each assignment\'s points: 9 of 12 sends 9 on a 12-point lesson and 18.8 on a 25-point project.')),
     h('section.card.stack',
       h('h2', 'Classroom assignments'),
+      (data.removed || []).length > 0 && h('p.warn', { translate: 'no' }, `${data.removed.length === 1 ? 'This assignment was' : 'These assignments were'} deleted in Classroom, so you can post ${data.removed.length === 1 ? 'it' : 'them'} again with new dates: ${data.removed.join(', ')}.`),
       h('p.muted.small', 'Each assignment matches a lesson number in the gradebook. Road lessons share a number, so one assignment covers all four roads.'),
       h('div.row',
         h('label.field', h('span', 'Unit name'), unit),
         h('label.field', h('span', 'Every name starts with'), prefix)),
       h('p.muted.small', 'The unit is the topic your assignments are filed under in Classroom. The prefix starts each assignment\'s name, such as "Unit 3: " or "PT ".'),
+      h('details.due-plan', { open: true }, h('summary', h('strong', '📅 Plan the dates')),
+        h('div.stack.tight',
+          h('div.row',
+            h('label.field.small', h('span', 'First due date'), spreadStart),
+            h('label.field.small', h('span', 'School days apart'), spreadGap),
+            spreadBtn),
+          cal)),
       h('div.row',
         h('button.btn.small', { type: 'button', onclick: () => pick((x) => !x.beyond) }, 'Select core lessons'),
         h('button.btn.small', { type: 'button', onclick: () => pick(() => false) }, 'Clear')),

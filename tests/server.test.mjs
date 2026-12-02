@@ -1369,6 +1369,33 @@ test('Classroom assignments: descriptions, the topic, and bringing old ones up t
   assert.equal(refused.updated, 1, 'the rename still went through');
 });
 
+test('an assignment deleted in Classroom can be posted again', () => {
+  const data = { courses: [{ id: 'c1', name: 'CS 7' }], rosters: { c1: [] }, topicsAllowed: true };
+  const server = createServer({ owner: OWNER, classroom: data });
+  const t = server.as(OWNER);
+  t('listClasses');
+  const [r] = t('importCourses', ['c1']);
+  const slots = [{ key: 'L1', ids: ['t1'] }, { key: 'L2', ids: ['t3'] }];
+  t('createAssignments', r.class_id, [{ ...slots[0], title: 'One', points: 12, due: '2030-01-10' }, { ...slots[1], title: 'Two', points: 12 }], {});
+  let st = t('gradeSyncStatus', r.class_id, slots);
+  assert.deepEqual(st.items.map((i) => i.synced), [true, true]);
+  assert.deepEqual(st.removed, []);
+  // Classroom cannot be reached: nothing is forgotten.
+  data.listFails = true;
+  data.created[0].deleted = true;
+  st = t('gradeSyncStatus', r.class_id, slots);
+  assert.deepEqual(st.items.map((i) => i.synced), [true, true], 'a failed request is not a deleted assignment');
+  // The teacher deleted one in Classroom: it is forgotten, named, and can be made again.
+  data.listFails = false;
+  st = t('gradeSyncStatus', r.class_id, slots);
+  assert.deepEqual(st.items.map((i) => i.synced), [false, true]);
+  assert.deepEqual(st.removed, ['One']);
+  assert.deepEqual(t('gradeSyncStatus', r.class_id, slots).removed, [], 'reported once');
+  const again = t('createAssignments', r.class_id, [{ ...slots[0], title: 'One again', points: 12, due: '2030-02-01' }], {});
+  assert.equal(again.created, 1);
+  assert.equal(t('gradeSyncStatus', r.class_id, slots).items[0].due, '2030-02-01');
+});
+
 test('the app asks for the Classroom topics permission, so units can be made', async () => {
   const { readFileSync } = await import('node:fs');
   const manifest = JSON.parse(readFileSync(new URL('../gas/appsscript.json', import.meta.url), 'utf8'));

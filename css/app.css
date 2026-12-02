@@ -1449,3 +1449,22 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .wizard-card { border-color: #7a3fc4; }
 @media (max-width: 640px) { .student-panel .setting-row { grid-template-columns: 1fr; } }
 .student-panel .item[aria-checked='true'] { background: var(--sun); color: #2b2350; }
+/* Planning due dates on a calendar, on the Assignments screen. */
+.due-plan { border: 3px solid var(--line); border-radius: 6px; padding: 10px 12px; background: var(--paper-2); }
+.due-calendar { display: flex; flex-direction: column; gap: 8px; }
+.due-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.due-head { font-size: .78rem; font-weight: 700; text-align: center; color: var(--ink-2); }
+.due-day { min-height: 68px; padding: 3px; border: 2px solid var(--line); border-radius: 4px; background: var(--card); display: flex; flex-direction: column; gap: 3px; }
+.due-day.blank { border: 0; background: none; }
+.due-day.weekend { background: var(--paper-2); opacity: .75; }
+.due-day.today { border-color: var(--accent); }
+.due-day.target { cursor: pointer; }
+.due-day.target:hover, .due-day.target:focus { background: #fff3bf; outline: 3px solid var(--sun); }
+.due-num { font-size: .78rem; font-weight: 700; color: var(--ink-2); }
+.due-chip { display: block; width: 100%; padding: 2px 5px; border: 2px solid var(--line); border-radius: 4px; font: 400 .74rem/1.25 var(--font-body); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); background: var(--card); }
+.due-chip.made { background: var(--go); color: #fff; }
+.due-chip.planned { border-style: dashed; }
+.due-chip.moving { outline: 3px solid var(--sun); background: var(--sun); color: #2b2350; }
+.due-waiting { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.due-waiting .due-chip { width: auto; max-width: 16em; }
+.due-hint.on { font-weight: 700; }

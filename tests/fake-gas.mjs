@@ -78,7 +78,8 @@ function fakeClassroom(data) {
         },
       },
       CourseWork: {
-        list: (id, o) => page((data.work || {})[id] || [], 'courseWork', o.pageToken),
+        // What the teacher sees in the course: work made elsewhere, plus what this app created and nobody deleted.
+        list: (id, o) => { if (data.listFails) throw new Error('Service unavailable'); return page([...((data.work || {})[id] || []), ...(data.created || []).filter((w) => w.courseId === id && !w.deleted)], 'courseWork', o.pageToken); },
         // Like the real API: grades can only be written on coursework this app created.
         create: (body, courseId) => {
           data.created = data.created || [];
