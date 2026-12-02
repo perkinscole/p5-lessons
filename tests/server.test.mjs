@@ -1075,6 +1075,11 @@ test('reliability: the owner gets a daily backup and can make one', () => {
   server.props.delete('LAST_BACKUP');
   server.current().copy = () => { throw new Error('Drive is full'); };
   assert.equal(teacher('session').role, 'teacher');
+  // ...and the teacher is told why, and every copy is named as a backup.
+  info = teacher('dataInfo');
+  assert.match(info.backup_error.message, /Drive is full/);
+  for (const b of info.backups) assert.match(server.books.get(b.id).getName(), /^Pixel Trail Backup \d{4}-\d{2}-\d{2}$/);
+  assert.notEqual(info.backups[0].id, info.id, 'a backup is never the Sheet the app uses');
 });
 
 test('reliability: only the owner can see, move, or combine the data', () => {

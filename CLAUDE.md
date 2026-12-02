@@ -70,6 +70,7 @@ Every student's request counts against the deploying teacher's account, which al
 - A routine autosave waits only 6 seconds for the lock and is sent once (`ONCE` in `appsscript.js`, `once` in the queue); the lesson page saves again later. A submit waits the full 20 seconds and is retried.
 - Nothing slow (Classroom, mail, `backup_`) runs inside `withLock_`.
 - Anything on a timer that calls the server must skip while `document.hidden` and use the slowest interval that works.
+- The daily copy (`backup_`) is named `Pixel Trail Backup <date>`. The app has no Drive permission, so it cannot delete a backup or the original, and must not be given one for a clean-up: the teacher asked that the Sheet in use never be at risk, and a new permission locks everyone out until it is approved. Old backups are the teacher's to delete. A copy that fails is recorded (`BACKUP_ERROR`) and shown in **Your data and backups**, because the copies once stopped with nothing to say why.
 - `dataInfo`, `backupNow`, `dataSwitch`, and `dataCombine` are owner-only (`dataOwner_`). `combinePlan_` only adds or improves, matches students by email, and is safe to run twice.
 
 ### Lessons are data that build their own answer key

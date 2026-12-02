@@ -1954,9 +1954,21 @@ function dataOwner_(me) {
 /** Copy the whole Sheet into the teacher's Drive. Never while holding the save lock: a copy is slow. */
 function backup_(ss) {
   const props = PropertiesService.getScriptProperties();
+  // The try is noted first, so a copy that fails is not tried again on every visit that day.
   props.setProperty('LAST_BACKUP', String(Date.now()));
   const day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  const copy = ss.copy(`Pixel Trail Backup ${day}`);
+  // Every copy is named as a backup, so it is never mistaken for the Sheet the app really uses.
+  // The app has no access to Drive files, so it cannot delete a backup or the original: old
+  // backups stay until the teacher removes them.
+  let copy;
+  try {
+    copy = ss.copy(`Pixel Trail Backup ${day}`);
+  } catch (e) {
+    props.setProperty('BACKUP_ERROR', JSON.stringify({ day, message: String(e && e.message ? e.message : e).slice(0, 300) }));
+    throw e;
+  }
+  props.setProperty('BACKUP_ERROR', '');
+  props.setProperty('BACKUP_OK', day);
   const list = parseList_(props.getProperty('BACKUPS'));
   list.push({ id: copy.getId(), url: copy.getUrl(), day });
   props.setProperty('BACKUPS', JSON.stringify(list.slice(-8)));
@@ -1984,6 +1996,8 @@ function dataInfo_(me) {
     id: ss.getId(), name: ss.getName(), url: ss.getUrl(),
     classes: countRows_(ss, 'Classes'), students: countRows_(ss, 'Students'), works: countRows_(ss, 'Works'),
     backups: parseList_(props.getProperty('BACKUPS')).reverse(),
+    backup_ok: props.getProperty('BACKUP_OK') || '',
+    backup_error: (() => { try { return JSON.parse(props.getProperty('BACKUP_ERROR') || 'null'); } catch (_) { return null; } })(),
     history: parseList_(props.getProperty('DATA_SHEET_HISTORY')).reverse(),
   };
 }

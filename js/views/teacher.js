@@ -63,6 +63,10 @@ function dataCard(first) {
         h('button.btn.small', { onclick: async () => { const next = await attempt(() => app.store.backupNow()); if (next) { toast('Backup saved to your Google Drive.'); draw(next); } } }, 'Back up now'),
         h('span.muted', d.backups.length ? 'Backups: ' : 'A backup is made each day you open the app.'),
         d.backups.slice(0, 5).map((b) => h('a', { href: b.url, target: '_blank', rel: 'noopener' }, b.day))),
+      // Say which file is the real one, and whether today's copy worked: the teacher saw copies pile
+      // up in Drive, then stop, and worried a clean-up might take the original.
+      d.backup_error && d.backup_error.message && h('p.warn', { translate: 'no' }, `The backup on ${d.backup_error.day} did not work: ${d.backup_error.message}`),
+      h('p.small.muted', 'The Sheet named above is the one Pixel Trail uses. Do not delete or rename it. Each daily copy in your Drive is named "Pixel Trail Backup" with its date. Pixel Trail never deletes anything in your Drive, so you can delete old backups yourself whenever you like.'),
       h('details', h('summary', 'Classes or students look missing?'),
         h('div.stack',
           h('p.muted', 'Do not make them again. First check the Sheet above is the right one. If your data is in a different Sheet, use it or bring it in here.'),
