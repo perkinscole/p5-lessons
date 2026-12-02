@@ -382,12 +382,14 @@ export async function viewClass(main, classId, tabParam) {
   // One page, with each part in a drop-down that opens in place. The teacher asked for this after
   // tabs: every tab was a new page, with a wait and a fresh trip to the server each time. A part is
   // built the first time it is opened and then kept, so going back to it costs nothing.
-  let cls; let students; let board; let works; let alerts;
+  let cls; let students; let board; let works; let alerts; let classes = [];
   const load = async () => {
     // Asked for together, so they travel to the server as one trip.
-    [cls, students, board, works, alerts] = await Promise.all([app.store.getClass(classId), app.store.listStudents(classId), app.store.classBoard(classId),
+    // The list of classes rides along in the same trip, for the switcher beside the class's name.
+    [cls, students, board, works, alerts, classes] = await Promise.all([app.store.getClass(classId), app.store.listStudents(classId), app.store.classBoard(classId),
       app.store.classWork(classId).then((ws) => { lists.set(classId, ws); for (const x of ws) classOf.set(x.id, classId); return ws; }),
-      app.store.classAlerts ? app.store.classAlerts(classId, false) : { students: [] }]);
+      app.store.classAlerts ? app.store.classAlerts(classId, false) : { students: [] },
+      app.store.listClasses().catch(() => [])]);
     if (!cls) throw new Error('That class was not found.');
   };
   await load();
@@ -445,6 +447,8 @@ export async function viewClass(main, classId, tabParam) {
   // also shift the frames around it, which hides the bottom of a long part.
   const goTo = (el, smooth) => window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - 12), behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
   const wanted = SECTIONS.some(([id]) => id === tabParam) ? tabParam : 'journey';
+  // The part opened last, so switching class lands on the same part of the next one.
+  let here = wanted;
   const sections = SECTIONS.map(([id, name, make]) => {
     const label = h('span', name());
     const body = h('div.class-section-body');
@@ -454,6 +458,7 @@ export async function viewClass(main, classId, tabParam) {
       if (!el.open) return;
       if (!parts.get(id).built) build(id);
       // The address follows what was opened last, so a reload or a shared link comes back here.
+      here = id;
       try { history.replaceState(null, '', `#/class/${classId}/${id}`); } catch (_) { /* The page still works. */ }
     });
     return el;
@@ -471,7 +476,11 @@ export async function viewClass(main, classId, tabParam) {
   } }, parts.get(id).label.textContent.replace(/\s*\(.*\)$/, ''))));
   if (wanted !== 'journey') setTimeout(() => goTo(parts.get(wanted).el), 0);
   return h('div.stack',
-    h('div.row.between', h('div', h('p.eyebrow', h('a', { href: '#/' }, 'Classes')), h('h1', cls.name)), h('div.row', cls.code && h('p.class-code', 'Class code ', h('strong.code', cls.code)), musicToggle(cls), questButton(cls), h('a.btn.primary', { href: `#/project/${classId}` }, 'Project this class'))),
+    h('div.row.between', h('div', h('p.eyebrow', h('a', { href: '#/' }, 'Classes')), h('h1', cls.name),
+      // Another class, without going back to the list. The teacher asked for this.
+      (classes || []).length > 1 && h('label.class-switch', h('span', 'Switch class'),
+        h('select', { translate: 'no', 'aria-label': 'Switch to another class', onchange: (e) => go(`/class/${e.target.value}${here === 'journey' ? '' : `/${here}`}`) },
+          classes.map((c) => h('option', { value: c.id, selected: c.id === classId }, c.name))))), h('div.row', cls.code && h('p.class-code', 'Class code ', h('strong.code', cls.code)), musicToggle(cls), questButton(cls), h('a.btn.primary', { href: `#/project/${classId}` }, 'Project this class'))),
     jump,
     help.el,
     stalled.el,

@@ -1492,3 +1492,5 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .pj-focus-list .check.on-now span { font-weight: 700; }
 /* Characters keep their own stacking order, so they never show through a pop-up. */
 .pj-race { isolation: isolate; }
+.class-switch { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 700; }
+.class-switch select { min-width: 12em; }
