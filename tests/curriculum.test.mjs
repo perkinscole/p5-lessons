@@ -16,8 +16,8 @@ import { allLessons, buildSolution, buildThrough, applySkeleton, stepPasses, che
 
 const allCode = (id, path, count = Infinity) => [buildThrough(id, path, count), ...Object.values(filesThrough(id, path, count))].join('\n');
 
-test('there are 56 lessons and all are on the map', () => {
-  assert.equal(allLessons().length, 56);
+test('there are 57 lessons and all are on the map', () => {
+  assert.equal(allLessons().length, 57);
   const onMap = new Set(mapLayout().nodes.map((n) => n.id));
   for (const l of allLessons()) assert.ok(onMap.has(l.id), `${l.id} missing from map`);
 });

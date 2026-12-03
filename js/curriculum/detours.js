@@ -300,3 +300,177 @@ function draw() {
   stretch: ['Change the `drums` line: `k` is a kick, `s` is a snare and `h` is a hi-hat.', 'Make the star fall faster and raise the tempo to match.', 'Add a comment at the top of `theme.js` with your name, because you wrote it.'],
   reflect: 'Why does `playMusic` go in `setup()` and not in `draw()`? Then name one place outside this lesson where starting something once, and letting it repeat, would be useful.',
 });
+
+// The teacher taught this one as a class project the year before: design a mask as a picture, and
+// have ml5's FaceMesh stretch it over your face. Here the hard part (the camera, the model and the
+// stretching) is a finished helper file, and the student's code places things by point number.
+// It needs a 3D canvas (WEBGL), because that is what can stretch a picture over triangles.
+lesson({
+  id: 'x5', title: 'Face Mask', mins: 30, concepts: ['machine learning', 'keypoints', 'images'],
+  hook: 'A machine learning model can find your face and 468 points on it, live. Pin shapes to your nose and eyes, then design a mask and wear it on camera.',
+  starter: `function setup() {
+  createCanvas(400, 300, WEBGL);
+}
+
+function draw() {
+  background(30, 30, 50);
+}
+`,
+  steps: [
+    {
+      title: 'Add the face file', mins: 3,
+      say: 'Finding a face takes **machine learning**: a model that has studied thousands of faces. The code that runs it is already written, in a file of its own. Press **Add the finished file**.',
+      provides: { name: 'face.js', code: `// A finished helper file. You can use it without changing it.
+// It uses machine learning (ml5 FaceMesh) to find 468 points on a face.
+
+let faceModel;
+let faceCam;
+let faces = [];
+
+// Turn on the camera and the face finder. Call this once, in setup().
+function startFace() {
+  faceCam = createCapture(VIDEO);
+  faceCam.size(320, 240);
+  faceCam.hide();
+  faceModel = ml5.faceMesh({ maxFaces: 1 }, function () {
+    // The model is fetched from the internet. If that did not work, say so and stop here.
+    if (faceModel.model === null) {
+      print("The face finder could not load. Check the internet connection and press Run again.");
+      return;
+    }
+    faceModel.detectStart(faceCam, function (results) {
+      faces = results;
+    });
+  });
+  if (faceModel.ready && faceModel.ready.catch) {
+    faceModel.ready.catch(function () {});
+  }
+}
+
+// Draw the camera picture like a mirror. Call this first in draw().
+function showCamera() {
+  translate(-width / 2, -height / 2);
+  background(30, 30, 50);
+  push();
+  translate(width, 0);
+  scale(-1, 1);
+  image(faceCam, 0, 0, width, height);
+  pop();
+}
+
+// True when the model can see a face.
+function faceFound() {
+  return faces.length > 0;
+}
+
+// How far across point number n is. Off the screen when no face is seen.
+function faceX(n) {
+  if (!faceFound()) {
+    return -500;
+  }
+  return width - faces[0].keypoints[n].x * (width / faceCam.width);
+}
+
+// How far down point number n is.
+function faceY(n) {
+  if (!faceFound()) {
+    return -500;
+  }
+  return faces[0].keypoints[n].y * (height / faceCam.height);
+}
+
+// Stretch a picture over the whole face, one small triangle at a time.
+function drawMask(img) {
+  if (!faceFound()) {
+    return;
+  }
+  let corners = faceModel.getTriangles();
+  let spots = faceModel.getUVCoords();
+  push();
+  noStroke();
+  textureMode(NORMAL);
+  texture(img);
+  beginShape(TRIANGLES);
+  for (let i = 0; i < corners.length; i = i + 1) {
+    for (let j = 0; j < 3; j = j + 1) {
+      let n = corners[i][j];
+      vertex(faceX(n), faceY(n), spots[n][0], spots[n][1]);
+    }
+  }
+  endShape();
+  pop();
+}
+` },
+
+    },
+    {
+      title: 'Start the camera', mins: 3,
+      say: '`startFace()` turns on the camera and loads the model. It only needs to happen once, so it goes in `setup()`. Add this line below `createCanvas`:',
+      code: '  startFace();',
+      at: { after: 'createCanvas(400, 300, WEBGL);' },
+      check: /startFace\s*\(/,
+      hint: 'If a button says Open the camera window, press it and choose Allow.',
+    },
+    {
+      title: 'Show yourself', mins: 2,
+      say: '`showCamera()` draws what the camera sees, flipped like a mirror. Replace the `background` line in `draw()` with this:',
+      code: 'showCamera();',
+      at: { replace: 'background(30, 30, 50);' },
+      check: /showCamera\s*\(/,
+    },
+    {
+      title: 'Find your nose', mins: 4,
+      say: 'The model marks 468 points on your face, and each has a number. Point 4 is the tip of your nose. `faceX(4)` and `faceY(4)` say where it is right now. Add these lines at the end of `draw()`:',
+      code: `
+  noStroke();
+  fill(255, 40, 40);
+  ellipse(faceX(4), faceY(4), 36, 36);`,
+      at: { endOf: 'function draw' },
+      check: /faceX\s*\(\s*4\s*\)/,
+    },
+    {
+      title: 'Try other points', mins: 2,
+      say: 'Change both `4`s to `10` and press Run: the dot jumps to your forehead. Try `152` for your chin. Then change them back to `4`.',
+    },
+    {
+      title: 'Something for the eyes', mins: 3,
+      say: 'Draw a shape on each eye yourself. Your eyes are points 159 and 386. Use `faceX` and `faceY` with each number, the way the nose does.',
+      reveal: true,
+      code: `  ellipse(faceX(159), faceY(159), 24, 24);
+  ellipse(faceX(386), faceY(386), 24, 24);`,
+      at: { after: 'ellipse(faceX(4), faceY(4), 36, 36);' },
+      check: [/face[XY]\s*\(\s*159\s*\)/, /face[XY]\s*\(\s*386\s*\)/],
+      hint: 'Copy the nose line twice. In one copy use 159, in the other use 386.',
+    },
+    {
+      title: 'Get the template', mins: 2, action: 'facemap',
+      say: 'A mask is a picture. The model needs it drawn on a **template**: a flat map of a face. Whatever you draw over the eyes of the map lands on your eyes. Press **Download the mask template**.',
+    },
+    {
+      title: 'Design your mask', mins: 5,
+      say: 'Open the template in a drawing app, such as Canva. Draw your mask on top of it, lined up with the eyes, nose and mouth. Then delete the template layer and download your design as a PNG with a transparent background, named `mask`.',
+    },
+    {
+      title: 'Load your mask', mins: 4,
+      say: 'Press **+ Images or files** above your code and choose your `mask` picture. Then load it before the sketch starts. Add these lines above `setup()`:',
+      code: `let maskImg;
+
+function preload() {
+  maskImg = loadImage(SPRITES.mask);
+}
+`,
+      at: { before: 'function setup() {' },
+      check: [/function\s+preload/, /loadImage\s*\(/],
+      hint: 'If you see a pink checkerboard, your picture has a different name. Look at its name beside your code tabs, and use that name after SPRITES.',
+    },
+    {
+      title: 'Wear it', mins: 2,
+      say: '`drawMask` stretches your picture over your face, using all 468 points. Add this line in `draw()`, below `showCamera();`:',
+      code: '  drawMask(maskImg);',
+      at: { after: 'showCamera();' },
+      check: /drawMask\s*\(/,
+    },
+  ],
+  stretch: ['Make the nose grow when you open your mouth: points 13 and 14 are your lips.', 'Design a second mask and switch between them with the mouse.', 'Draw a small mask in the Sprite Studio and load it the same way, for a pixel look.'],
+  reflect: 'The model was never told where your nose is. How do you think it learned to find one? Then name one place outside this lesson where a computer finding a face or a hand would be useful.',
+});

@@ -54,6 +54,14 @@ const TODAY = {
       { term: 'tempo', means: 'How fast a song plays. A bigger number is faster.' },
     ],
   },
+  x5: {
+    build: 'A mask you design, worn on your own face through the camera.',
+    ideas: [
+      { term: 'machine learning', means: 'A program that learned a job from many examples, not from written rules.' },
+      { term: 'points', means: 'The 468 numbered spots the model finds on a face.' },
+      { term: 'template', means: 'A flat map of a face that shows where to draw each part of a mask.' },
+    ],
+  },
   t3: {
     build: 'A night sky where a flying saucer moves by itself.',
     ideas: [

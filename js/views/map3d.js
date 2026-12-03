@@ -656,7 +656,7 @@ function* buildWorld(myPath) {
   // Each detour's hill gets a little life of its own: a few trees on its slopes and around its
   // foot, and two or three small things that suit it. The teacher asked for this after the hills
   // looked bare. Places are picked by number, so the hill looks the same on every visit.
-  const NEAR_DETOUR = { den: ['bigshroom', 'mushroom', 'rock'], easel: ['oak', 'sign', 'pumpkin'], kennel: ['oak', 'haystack', 'well'], speaker: ['pine', 'boulder', 'rock'], bandstand: ['maple', 'flag', 'pumpkin'] };
+  const NEAR_DETOUR = { den: ['bigshroom', 'mushroom', 'rock'], easel: ['oak', 'sign', 'pumpkin'], kennel: ['oak', 'haystack', 'well'], speaker: ['pine', 'boulder', 'rock'], bandstand: ['maple', 'flag', 'pumpkin'], theater: ['oak', 'flag', 'sign'] };
   // A detour hill is all steps, so the usual rule (level ground for several cells round) leaves it
   // bare. Here a thing may stand on any ledge three cells wide that is clear of the path.
   const mayPerch = (x, y) => {

@@ -203,7 +203,10 @@ const GRID_OVERLAY = `
 // Student code stays ordinary p5, and the game still can't reach anything else.
 const CAMERA_BRIDGE = `
 p5.prototype.createCapture = function () {
-  var g = this.createGraphics(160, 120);
+  // 320 by 240, one canvas dot for each picture dot, so a face finder gets a clear picture and the
+  // spots it reports are in the same numbers as the picture's size.
+  var g = this.createGraphics(320, 240);
+  g.pixelDensity(1);
   g.size = function () { return g; };
   g.hide = function () { return g; };
   window.addEventListener('message', function (e) {
@@ -218,7 +221,9 @@ p5.prototype.createCapture = function () {
 const usesAudio = (code) => /\b(playSound|playNote|playMusic|stopMusic|setVolume)\s*\(/.test(code);
 
 function buildDoc(code, assets, p5Source, ml5Source, files = {}) {
-  const models = 'https://teachablemachine.withgoogle.com https://storage.googleapis.com';
+  // Where a game that uses ml5 may fetch a model from: Teachable Machine, and the model store that
+  // ml5's own models (FaceMesh) come from, which hands the request on to Kaggle and Google storage.
+  const models = 'https://teachablemachine.withgoogle.com https://storage.googleapis.com https://tfhub.dev https://www.kaggle.com';
   const csp = `default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:${ml5Source ? ` ${models}` : ''}; connect-src data: blob:${ml5Source ? ` ${models}` : ''}; media-src data: blob: mediastream:; font-src data:; worker-src blob:`;
   // ml5's internals read browser storage, which this frame is forbidden on purpose. An in-memory
   // stand-in lets the library start, and nothing a game stores ever leaves the frame.
@@ -298,6 +303,8 @@ window.addEventListener('load', function () { parent.postMessage({ pt: 'ready' }
 }
 
 const ERROR_HELP = [
+  // A model or file the game asked for did not arrive: the network, or a site the school blocks.
+  [/Failed to fetch|NetworkError when attempting/i, () => 'Something your code needs could not be downloaded. Check the internet connection and press Run again. If it keeps happening, tell your teacher.'],
   [/NotAllowedError|Permission denied|NotFoundError.*device/i, () => 'The camera is blocked. Allow the camera in your browser, or ask your teacher. The arrow keys still work.'],
   [/Failed to fetch|NetworkError|model\.json/i, () => 'Your model could not be loaded. Check that the whole Teachable Machine link is pasted between the quotes, and that it ends with a slash.'],
   [/LOOP_TOO_LONG/, () => 'A loop ran for too long, so I stopped it. Check that your loop\'s counter really changes and that the condition can become false.'],
@@ -442,7 +449,7 @@ export function createPlayer(onEvent = () => {}, { askCamera = false, takeFocus 
         if (apart && !windowCameraOn()) { clearInterval(timer); timer = null; onEvent({ type: 'warn', message: 'The camera window was closed. Press Run to open it again. The arrow keys still work.' }); return; }
         const own = video.readyState >= 2;
         if (!own && !(apart && camVideo && camVideo.readyState >= 2)) return;
-        const bitmap = own ? await createImageBitmap(video, { resizeWidth: 160, resizeHeight: 120 }) : await camWin.createImageBitmap(camVideo, { resizeWidth: 160, resizeHeight: 120 });
+        const bitmap = own ? await createImageBitmap(video, { resizeWidth: 320, resizeHeight: 240 }) : await camWin.createImageBitmap(camVideo, { resizeWidth: 320, resizeHeight: 240 });
         if (frame && frame.contentWindow) frame.contentWindow.postMessage({ ptFrame: bitmap }, '*', [bitmap]);
         else bitmap.close();
       }, 100);

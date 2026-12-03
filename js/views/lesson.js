@@ -8,6 +8,7 @@ import { ratingBox, confusingButton, helpBox } from './feedback.js';
 import { openCheatSheet, lessonsSoFar } from './cheats.js';
 import { openCodeCards } from './cards.js';
 import { chime, sparkle, pop, countUp, markCelebrated, correct, incorrect, splash, popBadge, popRank, flyXP, gainXP } from '../celebrate.js';
+import { downloadFaceTemplate } from '../game/facetemplate.js';
 import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond, SIDE_TRAILS } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
 import { todayFor } from '../curriculum/today.js';
@@ -785,6 +786,7 @@ export async function viewLesson(main, id, previewPath) {
       s.action === 'cards' && h('button.btn.primary', { onclick: openCards }, '🃏 Open Code cards'),
       s.action === 'sounds' && h('button.btn.primary', { onclick: openSounds }, 'Open Sounds'),
       s.action === 'music' && h('button.btn.primary', { onclick: openMusic }, 'Open Music Maker'),
+      s.action === 'facemap' && h('button.btn.primary', { onclick: () => { downloadFaceTemplate(); toast('Saved mask-template.png to your downloads.'); } }, '⬇ Download the mask template'),
       s.action === 'share' && h('button.btn.primary', { onclick: toggleShare }, 'Share to Arcade'),
       s.action === 'teachable' && h('a.btn.primary', { href: 'https://teachablemachine.withgoogle.com/train/image', target: '_blank', rel: 'noopener noreferrer' }, 'Open Teachable Machine ↗'),
       s.hint && !passing && !wait && h('details.hint', h('summary', 'Hint'), md(s.hint)),

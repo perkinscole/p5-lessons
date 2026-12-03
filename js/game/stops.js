@@ -26,6 +26,7 @@ const ART = {
   kennel: (p) => { p(5, 10, 12, 9, '#e8a35a'); tri(p, 11, 3, 7, '#3f7fd9', 1.1); p(3, 10, 16, 1, '#2f5fa8'); p(8, 12, 6, 7, '#3a2a1c'); p(9, 11, 4, 1, '#3a2a1c'); p(9, 14, 1, 1, '#ffffff'); p(12, 14, 1, 1, '#ffffff'); p(10, 16, 2, 1, '#e4619f'); p(5, 18, 12, 1, '#b97a3c'); },
   speaker: (p) => { p(5, 3, 12, 16, '#3a3f55'); p(6, 4, 10, 14, '#4a5070'); p(8, 5, 6, 5, '#231c33'); p(9, 6, 4, 3, '#9aa5b5'); p(10, 7, 2, 1, '#ffffff'); p(7, 11, 8, 7, '#231c33'); p(8, 12, 6, 5, '#9aa5b5'); p(10, 14, 2, 1, '#ffffff'); p(19, 7, 1, 3, '#f4cf49'); p(21, 6, 1, 5, '#f4cf49'); p(2, 7, 1, 3, '#f4cf49'); p(0, 6, 1, 5, '#f4cf49'); },
   bandstand: (p) => { tri(p, 11, 3, 6, (r) => (r % 2 ? '#8350c9' : '#f4cf49'), 1.6); p(2, 9, 18, 1, '#5a3a90'); p(3, 10, 1, 8, '#f6f1e3'); p(18, 10, 1, 8, '#f6f1e3'); p(2, 17, 18, 2, '#a8743f'); p(9, 11, 1, 5, '#231c33'); p(9, 11, 4, 1, '#231c33'); p(12, 11, 1, 4, '#231c33'); p(7, 15, 3, 2, '#231c33'); p(10, 14, 3, 2, '#231c33'); p(11, 0, 1, 3, '#7a5a3a'); p(12, 0, 3, 2, '#e2574a'); },
+  theater: (p) => { p(3, 6, 16, 13, '#7a2a3a'); p(2, 4, 18, 3, '#f4cf49'); p(5, 7, 12, 10, '#231c33'); p(3, 7, 3, 12, '#c0483c'); p(16, 7, 3, 12, '#c0483c'); p(7, 9, 3, 4, '#f6f1e3'); p(8, 10, 1, 1, '#231c33'); p(12, 9, 3, 4, '#f6f1e3'); p(13, 10, 1, 1, '#231c33'); p(8, 12, 1, 1, '#e2574a'); p(13, 11, 1, 1, '#e2574a'); p(2, 18, 18, 1, '#a8743f'); },
   shrine: (p) => { p(5, 12, 12, 7, '#f1e2c4'); p(3, 10, 16, 2, '#c8554a'); p(5, 8, 12, 2, '#c8554a'); p(7, 6, 8, 2, '#c8554a'); p(9, 14, 4, 5, '#7a5a3a'); p(4, 18, 14, 1, '#9a9aa4'); p(11, 0, 1, 6, '#ffffff'); p(12, 0, 5, 3, '#ffd23f'); },
 };
 
@@ -66,7 +67,7 @@ export function stopArt(kind) {
   return urls.get(kind);
 }
 
-const DETOUR_STOPS = ['den', 'easel', 'kennel', 'speaker', 'bandstand'];
+const DETOUR_STOPS = ['den', 'easel', 'kennel', 'speaker', 'bandstand', 'theater'];
 // The landmark each land puts on the shared trail. More than one means they take turns.
 const LANDMARK = {
   camp: ['tent', 'cottage', 'tent'], forest: ['cabin'], lake: ['lighthouse', 'cottage'], autumn: ['barn', 'cottage'], highland: ['tower', 'cabin'],

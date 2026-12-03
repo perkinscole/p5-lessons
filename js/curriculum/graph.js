@@ -52,6 +52,7 @@ export const SIDE_TRAILS = [
   { id: 'x3', after: 't4', icon: '🐾', stop: 'kennel', rise: 0.6, back: 30 },
   { id: 'x2', after: 't5', icon: '🔊', stop: 'speaker', rise: 1.1, back: -10 },
   { id: 'x4', after: 't6', icon: '🎶', stop: 'bandstand', rise: 0.75, back: 20 },
+  { id: 'x5', after: 'c2', icon: '🎭', stop: 'theater', rise: 0.9, back: -6 },
 ];
 export const sideTrail = (id) => SIDE_TRAILS.find((t) => t.id === id) || null;
 export const isSideTrail = (id) => SIDE_TRAILS.some((t) => t.id === id);

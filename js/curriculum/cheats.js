@@ -210,7 +210,9 @@ export function moreCommands(metKeys) {
 }
 
 /** Plumbing a lesson's code needs but that is not worth a line on the sheet. */
-export const NOT_LISTED = new Set(['.size', '.hide', '.computeNormals', '.position', '.style', '.html']);
+export const NOT_LISTED = new Set(['.size', '.hide', '.computeNormals', '.position', '.style', '.html',
+  // Inside the Face Mask detour's finished helper file, which students use but do not write.
+  '.faceMesh', '.detectStart', '.getTriangles', '.getUVCoords', '.catch', 'texture', 'textureMode', 'scale', 'print']);
 
 /** Every piece of code a lesson shows or hands the student: its steps, its starter, and helper files. */
 function codeIn(lesson) {

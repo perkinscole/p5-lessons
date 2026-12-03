@@ -52,6 +52,12 @@ export const CHECKS = {
     Q(3, 'What does a `.` mean in this line?', ['A louder note', 'The end of the song', 'One step of silence'], 2, 'Each word is one step. A note name plays a note, and a `.` plays nothing for that step.', 'lead: "E5 . G5 A5",'),
     Q(5, 'A shop plays one playlist all day. When should it press play?', ['When the shop opens', 'Each time a customer walks in', 'Never'], 0, 'Once, at the start, like `playMusic` in `setup()`. Pressing play again and again would keep restarting it.'),
   ],
+  x5: [
+    first(3, 'Where does this circle sit?', ['On the tip of your nose', 'In the top corner', 'On your chin'], 0, 'Point 4 is the tip of the nose. `faceX(4)` and `faceY(4)` give its place, so the circle follows your nose.', 'ellipse(faceX(4), faceY(4), 36, 36);'),
+    Q(4, 'What changes when you swap the `4` for `152`?', ['The size of the dot', 'Its color', 'Which point it follows'], 2, 'The number names a point on the face. 152 is the chin, so the dot moves there.'),
+    Q(6, 'On the template, you draw stars over the eyes. Where do they show up?', ['On your eyes', 'In the corners of the screen', 'Nowhere'], 0, 'The template is a map of the face. Each part of the picture is stretched onto the matching part of your face.'),
+    Q(9, 'A phone unlocks when it sees its owner. What must it find first?', ['The points of a face', 'The battery level', 'A password'], 0, 'It finds a face and its points, as your model does, and then compares them with the owner\'s.'),
+  ],
   t3: [
     // After the first classes' feedback (about half missed every question here), the questions about
     // a line of code sit on that line's card (`first`), wording is plainer, and each explanation names the mix-up.
