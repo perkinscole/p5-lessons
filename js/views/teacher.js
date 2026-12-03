@@ -23,13 +23,10 @@ export async function viewTeacherHome() {
   const [classes, alerts, data, bugs] = await Promise.all([app.store.listClasses(), app.store.alertSummary ? app.store.alertSummary() : {},
     // Only the teacher who set the app up gets an answer here.
     app.store.dataInfo().catch(() => null), app.store.bugReports().catch(() => [])]);
-  // Every class's work, asked for at the same moment so it is one trip. It fills the review page's
-  // own lists, so reviewing from here starts without another wait.
-  const allWork = await Promise.all(classes.map((c) => app.store.classWork(c.id).then((ws) => { lists.set(c.id, ws); for (const x of ws) classOf.set(x.id, c.id); return ws; }).catch(() => [])));
   const name = h('input', { required: true, maxlength: 80, placeholder: 'Period 3: Game Design', 'aria-label': 'New class name' });
   return h('div.stack',
     h('div.row.between', h('h1', 'Your classes'), h('div.row', classes.length > 0 && h('a.btn', { href: '#/feedback' }, '💬 Feedback from all classes'), app.store.hasClassroom && h('button.btn', { onclick: () => openImport(render) }, 'Import from Google Classroom'))),
-    classes.length > 0 && gradingCard(classes, allWork),
+    classes.length > 0 && gradingCard(classes),
     classes.length
       ? h('div.class-grid', classes.map((c) => h('a.card.class-card', { href: `#/class/${c.id}` }, h('h2', c.name), alerts[c.id] > 0 && h('p.alert-chip', `${alerts[c.id]} need${alerts[c.id] === 1 ? 's' : ''} a check-in`), c.code && h('p', 'Class code: ', h('strong.code', c.code)))))
       : h('p.muted', 'No classes yet. Make your first one below.'),
@@ -60,14 +57,29 @@ export async function viewTeacherHome() {
  * Grading for every class from the Classes page. The teacher asked to review everything waiting in
  * one run, without opening each class, and to send every class's grades to Classroom in one press.
  */
-function gradingCard(classes, allWork) {
-  const waiting = classes.map((c, i) => ({ c, list: allWork[i].filter((w) => w.status === 'submitted' && !graded.has(w.id)).sort((a, b) => String(a.submitted_at || '').localeCompare(String(b.submitted_at || ''))) }));
-  const total = waiting.reduce((a, x) => a + x.list.length, 0);
-  const start = () => {
-    // One queue, a class at a time, oldest first within a class.
-    across = waiting.flatMap(({ c, list }) => list.map((w) => ({ id: w.id, class_id: c.id, class_name: c.name })));
-    go(`/review/${across[0].id}`);
-  };
+function gradingCard(classes) {
+  // What is waiting comes in a trip of its own, after the page is up, and as one light list for
+  // every class. Asking for each class's whole work list here made the app too slow to start.
+  const head = h('h2', 'Waiting for review');
+  const body = h('div.stack.tight', loading());
+  const names = new Map(classes.map((c) => [c.id, c.name]));
+  setTimeout(async () => {
+    let list;
+    try { list = await app.store.waitingWork(); } catch (e) { clear(body).append(h('p.warn', (e && e.message) || 'That could not be loaded.')); return; }
+    const mine = list.filter((w) => names.has(w.class_id) && !graded.has(w.id));
+    const waiting = classes.map((c) => ({ c, list: mine.filter((w) => w.class_id === c.id).sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at))) })).filter((x) => x.list.length);
+    const total = mine.length;
+    head.textContent = total ? `Waiting for review (${total})` : 'Waiting for review';
+    const start = () => {
+      // One queue, a class at a time, oldest first within a class.
+      across = waiting.flatMap(({ c, list: ws }) => ws.map((w) => ({ id: w.id, class_id: c.id, class_name: c.name })));
+      go(`/review/${across[0].id}`);
+    };
+    clear(body).append(total
+      ? h('p', { translate: 'no' }, waiting.map((x) => `${x.c.name}: ${x.list.length}`).join(' · '))
+      : h('p.muted', 'All caught up in every class.'),
+    total > 0 ? h('div.row', h('button.btn.primary', { type: 'button', onclick: start }, `Review all ${total}`)) : '');
+  }, 0);
   const out = h('div.stack.tight');
   const send = app.store.hasClassroom && h('button.btn', { type: 'button', onclick: async () => {
     const sure = await confirmBox('Send approved grades to Classroom for every class?', 'Only approved work is sent, to assignments that already exist in Classroom. Classes that are not linked are skipped.', 'Send');
@@ -95,13 +107,7 @@ function gradingCard(classes, allWork) {
     }
     send.disabled = false;
   } }, '📤 Send grades for all classes');
-  return h('section.card.stack',
-    h('h2', total ? `Waiting for review (${total})` : 'Waiting for review'),
-    total
-      ? h('p', { translate: 'no' }, waiting.filter((x) => x.list.length).map((x) => `${x.c.name}: ${x.list.length}`).join(' · '))
-      : h('p.muted', 'All caught up in every class.'),
-    h('div.row', total > 0 && h('button.btn.primary', { type: 'button', onclick: start }, `Review all ${total}`), send),
-    out);
+  return h('section.card.stack', head, body, send && h('div.row', send), out);
 }
 
 /** Where the app keeps its data, with backups and the tools to get it back. Only the owner sees it. */

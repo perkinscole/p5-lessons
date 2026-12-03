@@ -248,6 +248,10 @@ export async function viewLesson(main, id, previewPath) {
   const answered = new Set(work && work.quiz_total === quizzes.length && quizzes.length ? quizzes : []);
   let quizRight = work?.quiz_right || 0;
   let stepIndex = 0;
+  // After the lesson's own steps come two more cards: the stretch goals, then the reflection and
+  // Submit. The teacher asked for each to be a step of its own so neither is missed.
+  const hasStretch = (lesson.stretch || []).length > 0;
+  const lastCard = () => flow.length + (hasStretch ? 1 : 0);
   // Still to answer before this step's code is shown.
   const pending = (item) => !!(item && item.ask && !preview && !answered.has(item.ask));
   // The furthest step reached is saved, so the class display can show it and the lesson reopens there.
@@ -516,7 +520,8 @@ export async function viewLesson(main, id, previewPath) {
       dots.append(h('li', h('button', { class: `${kind} ${passing ? 'ok' : ''} ${on}`, disabled: shut, 'aria-label': `Step ${item.n + 1}: ${item.step.title}${passing ? ', done' : ''}${shut ? `, locked. ${LOCKED}` : ''}`, 'aria-current': on ? 'step' : null, title: shut ? LOCKED : item.step.title, onclick: go }, passing ? '✓' : item.n + 1)));
     });
     const shut = open < flow.length;
-    dots.append(h('li', h('button', { class: `${stepIndex === flow.length ? 'on' : ''} finish`, disabled: shut, 'aria-label': shut ? `Finish, locked. ${LOCKED}` : 'Finish', title: shut ? LOCKED : 'Finish', onclick: () => { stepIndex = flow.length; drawStep(); } }, '★')));
+    if (hasStretch) dots.append(h('li', h('button', { class: `${stepIndex === flow.length ? 'on' : ''} stretch`, disabled: shut, 'aria-label': shut ? `Stretch goals, locked. ${LOCKED}` : 'Stretch goals', title: shut ? LOCKED : 'Stretch goals', 'aria-current': stepIndex === flow.length ? 'step' : null, onclick: () => { stepIndex = flow.length; drawStep(); } }, '＋')));
+    dots.append(h('li', h('button', { class: `${stepIndex === lastCard() ? 'on' : ''} finish`, disabled: shut, 'aria-label': shut ? `Reflect and submit, locked. ${LOCKED}` : 'Reflect and submit', title: shut ? LOCKED : 'Reflect and submit', 'aria-current': stepIndex === lastCard() ? 'step' : null, onclick: () => { stepIndex = lastCard(); drawStep(); } }, '★')));
   };
 
   // Right answers in a row on the first try, for a little extra cheer.
@@ -584,18 +589,29 @@ export async function viewLesson(main, id, previewPath) {
       h('p.read-first-note', 'Answer this first. Then you get the coding step.'));
   };
 
-  const finishPane = () => {
-    const c = checkSummary(lesson, allCode());
+  const stretchPane = () => {
     const boxes = lesson.stretch.map((g, i) => h('label.check', h('input', {
       type: 'checkbox', checked: i < stretchDone, disabled: approved,
       onchange: (e) => { stretchDone += e.target.checked ? 1 : -1; stretchDone = Math.max(0, Math.min(3, stretchDone)); markDirty(); },
     }), md(g)));
     return h('div.stack',
-      h('h2', 'Finish up'),
+      h('p.eyebrow', 'Extra, if you have time'),
+      h('h2', '＋ Stretch goals'),
+      h('p', `Try one. Tick each one you finish for +${XP.stretch} XP. You can skip this step.`),
+      h('div.stretches', boxes),
+      h('div.row.step-nav',
+        h('button.btn', { onclick: () => { stepIndex--; drawStep(); } }, 'Back'),
+        h('button.btn.primary.step-next', { onclick: () => { stepIndex++; drawStep(); } }, 'Next: reflect and submit')));
+  };
+
+  const finishPane = () => {
+    const c = checkSummary(lesson, allCode());
+    return h('div.stack',
+      h('p.eyebrow', 'Last step'),
+      h('h2', '★ Reflect and submit'),
       h('div.read-row', md(lesson.reflect), readButton(() => lesson.reflect)),
       reflect,
       team && h('label.field', h('span', 'What did each person in your group do?'), contribution),
-      h('details.hint', h('summary', `Done early? Stretch goals (+${XP.stretch} XP each)`), h('div.stretches', boxes)),
       !preview && c.passed < c.total && h('p.warn', `${c.passed} of ${c.total} steps done.`),
       !preview && work && isDone(work) && !submitting && h('p.submitted-note', '✓ Submitted. Your teacher can see it.'),
       !preview && submitNote && h('p.warn', { translate: 'no' }, submitNote),
@@ -711,7 +727,7 @@ export async function viewLesson(main, id, previewPath) {
     drawDots();
     clear(stepBox);
     stopSpeaking();
-    if (stepIndex >= flow.length) { stepBox.append(finishPane()); return; }
+    if (stepIndex >= flow.length) { stepBox.append(hasStretch && stepIndex === flow.length ? stretchPane() : finishPane()); return; }
     if (flow[stepIndex].quiz) { stepBox.append(quizPane(flow[stepIndex].quiz)); return; }
     const item = flow[stepIndex];
     const s = item.step;
@@ -911,7 +927,7 @@ export async function viewLesson(main, id, previewPath) {
     submitting = true;
     submitNote = '';
     saveSoon.cancel();
-    if (stepIndex === flow.length) drawStep();
+    if (stepIndex >= flow.length) drawStep();
     const before = statsFor({ ...me.row, path, works: me.row.works });
     let saved = null;
     try {
@@ -922,7 +938,7 @@ export async function viewLesson(main, id, previewPath) {
       toast('Not submitted yet. Press Submit again.', 'error');
     }
     submitting = false;
-    if (!saved) { if (stepIndex === flow.length) drawStep(); return; }
+    if (!saved) { if (stepIndex >= flow.length) drawStep(); return; }
     work = saved;
     dirty = false;
     status.textContent = 'Submitted';
@@ -933,7 +949,7 @@ export async function viewLesson(main, id, previewPath) {
     const row = { ...me.row, works: swap(me.row.works) };
     const works = swap(me.works);
     me = { ...me, works, row, done: new Set(works.filter(isDone).map((w) => w.lesson_id)), stats: statsFor({ ...row, path }) };
-    if (stepIndex === flow.length) drawStep();
+    if (stepIndex >= flow.length) drawStep();
     try { celebrate(before, me.stats); } catch (e) { console.error(e); toast('Submitted! Your teacher can see it now.'); }
   }
 
@@ -1068,7 +1084,7 @@ export async function viewLesson(main, id, previewPath) {
     if (idle > 25 && nudged < 1) {
       nudged = 1;
       // What to look at depends on the step: where the code goes, an answer to pick, or the way on.
-      const targets = !item ? ['.btn.primary.big'] : item.quiz ? (answered.has(item.quiz) ? ['.step-nav .btn.primary'] : ['.step-kind', '.quiz-options']) : pending(item) ? ['.step-kind', '.quiz-options'] : todo ? ['.step-kind', '.step-place', '.snippet'] : ['.step-nav .step-next'];
+      const targets = !item ? ['.btn.primary.big', '.step-nav .btn.primary'] : item.quiz ? (answered.has(item.quiz) ? ['.step-nav .btn.primary'] : ['.step-kind', '.quiz-options']) : pending(item) ? ['.step-kind', '.quiz-options'] : todo ? ['.step-kind', '.step-place', '.snippet'] : ['.step-nav .step-next'];
       targets.forEach((sel) => { const el = stepBox.querySelector(sel); if (el) el.classList.add(NUDGE); });
     }
     if (idle > 50 && nudged < 2 && todo) {

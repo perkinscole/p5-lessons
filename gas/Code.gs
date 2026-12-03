@@ -120,7 +120,7 @@ function route_(me, routes, method, args) {
   }
 }
 
-const TEACHER_READS = new Set(['listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'getWorkFull', 'getClassPlan', 'classroomWork',
+const TEACHER_READS = new Set(['listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'getWorkFull', 'getClassPlan', 'classroomWork',
   'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
 const BOARD_WRITES = new Set(['updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
@@ -1735,6 +1735,15 @@ const TEACHER_ROUTES = {
     update_('Students', { ...s, path: path || null });
   }),
   classBoard: classBoard_,
+  // Work waiting for review in every class this teacher owns, for the Classes page. Three reads in
+  // all, however many classes there are: asking classWork for each of ten classes made the page
+  // wait on thirty or more reads and it stopped starting in time.
+  waitingWork: (me) => {
+    const names = new Map(rows_('Classes').filter((c) => c.teacher_email === me.email).map((c) => [c.id, c.name]));
+    const classOf = new Map(rows_('Students').filter((s) => names.has(s.class_id)).map((s) => [s.id, s.class_id]));
+    return rows_('Works', WORK_META).filter((w) => w.status === 'submitted' && classOf.has(w.student_id))
+      .map((w) => ({ id: w.id, class_id: classOf.get(w.student_id), submitted_at: w.submitted_at || w.updated_at || '' }));
+  },
   classWork: (me, classId) => {
     ownedClass_(me, classId);
     const ids = new Set(rows_('Students').filter((s) => s.class_id === classId).map((s) => s.id));

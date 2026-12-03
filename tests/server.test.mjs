@@ -220,6 +220,16 @@ test('a daily plan is the teacher\'s alone, and bad input is cleaned', () => {
   assert.equal(plan.timer_end, '2026-11-08T15:00:00.000Z');
 });
 
+test('work waiting in every class comes as one light list, only for the teacher who owns it', () => {
+  const { teacher, other, ari, cls } = setup();
+  denied(() => ari('waitingWork'));
+  const mine = teacher('waitingWork');
+  const all = teacher('classWork', cls.id).filter((w) => w.status === 'submitted');
+  assert.deepEqual(mine.map((w) => w.id).sort(), all.map((w) => w.id).sort());
+  for (const w of mine) { assert.equal(w.class_id, cls.id); assert.deepEqual(Object.keys(w).sort(), ['class_id', 'id', 'submitted_at']); }
+  assert.deepEqual(other('waitingWork'), []);
+});
+
 test('the class board gives dates for achievements, and still no private details', () => {
   const { ari, cls } = setup();
   const b = ari('classBoard', cls.id).find((s) => s.display_name === 'Bea T');

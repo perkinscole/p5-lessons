@@ -638,6 +638,10 @@ export function createLocalStore() {
       if (w) { w.shared = shared; save(); }
     },
 
+    async waitingWork() {
+      const classOf = new Map(db.students.map((s) => [s.id, s.class_id]));
+      return db.works.filter((w) => w.status === 'submitted' && classOf.has(w.student_id)).map((w) => ({ id: w.id, class_id: classOf.get(w.student_id), submitted_at: w.submitted_at || w.updated_at || '' }));
+    },
     async classWork(classId) {
       const ids = new Set(db.students.filter((s) => s.class_id === classId).map((s) => s.id));
       return db.works.filter((w) => ids.has(w.student_id)).map((w) => ({ ...meta(clone(w)), grade: clone(db.grades.find((g) => g.work_id === w.id) || null) }));
