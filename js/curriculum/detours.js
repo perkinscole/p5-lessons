@@ -232,3 +232,71 @@ function preload() {
   stretch: ['Draw a second sprite and show it in a corner of the canvas.', 'Make your pal sit in the middle of the mouse: take half its size away from `mouseX` and `mouseY`.', 'Give your pal a second frame in the Sprite Studio, like a blink.'],
   reflect: 'What is `preload()` for? What might you see if the picture had not finished loading? Then name one place outside this lesson where getting things ready before you start would be useful.',
 });
+
+lesson({
+  id: 'x4', title: 'Background Beat', mins: 20, concepts: ['music', 'music as data'],
+  hook: 'Every good game has a tune playing under it. Give yours a soundtrack, then open the Music Maker and write your own.',
+  starter: `let starY = 0;
+
+function setup() {
+  createCanvas(400, 400);
+}
+
+function draw() {
+  background(20, 20, 50);
+  fill(255, 220, 80);
+  ellipse(200, starY, 30, 30);
+
+  starY = starY + 2;
+  if (starY > 400) {
+    starY = 0;
+  }
+}
+`,
+  steps: [
+    {
+      title: 'Get a tune', mins: 3,
+      say: 'A song lives in a file of its own. Press **Add the finished file** to get a starter tune called `theme`. You can change it or replace it later.',
+      provides: { name: 'theme.js', code: `let theme = {
+  tempo: 132,
+  lead: "E5 . G5 A5 . G5 E5 . D5 . E5 G5 . E5 C5 .",
+  bass: "C3 . C3 . G3 . G3 . A3 . A3 . G3 . G3 .",
+  drums: "k . h . s . h . k . h . s . h h",
+};
+` },
+    },
+    {
+      title: 'Start the music', mins: 4,
+      say: '`playMusic` starts a song and keeps it looping. It should start **once**, so it goes in `setup()`, which runs one time. Add this line below `createCanvas`:',
+      code: '  playMusic(theme);',
+      at: { after: 'createCanvas(400, 400);' },
+      check: /playMusic\s*\(\s*theme/,
+    },
+    {
+      title: 'Read your song', mins: 4,
+      say: 'Open `theme.js` above your code. A song is just text. `tempo` is how fast it plays. Change `132` to `90` and press Run, then try `180`.',
+    },
+    {
+      title: 'Change a note', mins: 3,
+      say: 'In `lead`, each word is one step of the tune. A note name like `E5` plays that note, and a `.` is silence. Change two of the notes to `C5` and press Run.',
+    },
+    {
+      title: 'Write your own', mins: 4, action: 'music',
+      say: 'If the Music Maker is open for your class, press **Open Music Maker**, build a beat and a melody, name it `theme`, and press **Add to my game**. If it is closed, keep changing the notes in `theme.js`.',
+    },
+    {
+      title: 'Stop the music', mins: 2,
+      say: 'Let the player turn the music off. At the end of `draw()`, add an `if` that asks `mouseIsPressed`, and call `stopMusic()` inside it.',
+      reveal: true,
+      code: `
+  if (mouseIsPressed) {
+    stopMusic();
+  }`,
+      at: { endOf: 'function draw' },
+      check: /stopMusic\s*\(/,
+      hint: 'It is three lines: if (mouseIsPressed) { on the first, the stop command on the second, and } on the third.',
+    },
+  ],
+  stretch: ['Change the `drums` line: `k` is a kick, `s` is a snare and `h` is a hi-hat.', 'Make the star fall faster and raise the tempo to match.', 'Add a comment at the top of `theme.js` with your name, because you wrote it.'],
+  reflect: 'Why does `playMusic` go in `setup()` and not in `draw()`? Then name one place outside this lesson where starting something once, and letting it repeat, would be useful.',
+});

@@ -47,6 +47,11 @@ export const CHECKS = {
     Q(2, 'What do the last two numbers do here?', ['Say where it goes', 'Set its color', 'Say how big it is'], 2, 'After the picture come x and y, then width and height. The last two are its size.', 'image(palImg, 50, 80, 64, 64);'),
     Q(4, 'A game shows a loading bar before it starts. What is it doing?', ['Getting pictures and sounds ready', 'Checking your score', 'Nothing'], 0, 'It loads what the game needs first, the same job `preload()` does.'),
   ],
+  x4: [
+    first(1, 'How many times does this start the music?', ['Once', '60 times a second', 'Never'], 0, '`setup()` runs one time, so the song starts once and then loops by itself.', 'function setup() {\n  playMusic(theme);\n}'),
+    Q(3, 'What does a `.` mean in this line?', ['A louder note', 'The end of the song', 'One step of silence'], 2, 'Each word is one step. A note name plays a note, and a `.` plays nothing for that step.', 'lead: "E5 . G5 A5",'),
+    Q(5, 'A shop plays one playlist all day. When should it press play?', ['When the shop opens', 'Each time a customer walks in', 'Never'], 0, 'Once, at the start, like `playMusic` in `setup()`. Pressing play again and again would keep restarting it.'),
+  ],
   t3: [
     // After the first classes' feedback (about half missed every question here), the questions about
     // a line of code sit on that line's card (`first`), wording is plainer, and each explanation names the mix-up.

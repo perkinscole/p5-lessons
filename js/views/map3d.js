@@ -795,8 +795,11 @@ export function buildMap3d({ board, meId = null, myPath = null, myDone = new Set
     const rows = Math.max(0, ...crowd.map((c) => c.row)) + 1;
     // Far-off stops are closer together on screen, so their names are cut shorter.
     const room = n.lane < -1 ? 12 : n.lane < 0 ? 14 : 17;
-    const name = lesson.title.length > room ? `${lesson.title.slice(0, room - 1)}…` : lesson.title;
-    const el = h('div.pin', { class: `${state}${onMyRoad || !meId ? '' : ' offroad'}` },
+    const short = lesson.title.length > room ? `${lesson.title.slice(0, room - 1)}…` : lesson.title;
+    // A detour is marked with a compass, and glows once the student can take it.
+    const name = n.side ? `🧭 ${short}` : short;
+    const openDetour = !!(n.side && meId && clickable && state !== 'done');
+    const el = h('div.pin', { class: `${state}${onMyRoad || !meId ? '' : ' offroad'}${n.side ? ' detour' : ''}${openDetour ? ' open' : ''}` },
       h(clickable ? 'button.pin-stop' : 'div.pin-stop', {
         type: clickable ? 'button' : null, title: `${lesson.title} · about ${lesson.mins} minutes · ${lesson.concepts.join(', ')}`,
         'aria-label': `${lesson.title}${state === 'done' ? ', done' : state === 'current' ? ', your next lesson' : ''}`,

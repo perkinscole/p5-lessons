@@ -8,6 +8,7 @@ export const BIG_QUESTIONS = {
   x1: 'How do a few more commands change what you can draw?',
   x2: 'How does a game know the right moment to make a sound?',
   x3: 'How does your own art get into a program?',
+  x4: 'How can a song be stored as a few lines of text?',
   t3: 'How does a program remember something that keeps changing?',
   t4: 'How can a program respond to the person using it?',
   t5: 'How do programs make decisions?',

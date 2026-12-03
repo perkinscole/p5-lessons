@@ -42,7 +42,7 @@ export const STAGES = [
  * shared lessons only, where the map has room beside the trail. Monster Maker stays the first one, after
  * lesson 1; the teacher asked for more, short ones on drawing commands, sound and pixel art.
  */
-export const SIDE_TRAILS = [{ id: 't2', after: 't1' }, { id: 'x1', after: 't3' }, { id: 'x2', after: 't5' }, { id: 'x3', after: 't6' }];
+export const SIDE_TRAILS = [{ id: 't2', after: 't1' }, { id: 'x1', after: 't3' }, { id: 'x3', after: 't4' }, { id: 'x2', after: 't5' }, { id: 'x4', after: 't6' }];
 export const isSideTrail = (id) => SIDE_TRAILS.some((t) => t.id === id);
 export const sideTrailOpen = (id, doneIds) => SIDE_TRAILS.some((t) => t.id === id && doneIds.has(t.after));
 

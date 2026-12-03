@@ -47,6 +47,13 @@ const TODAY = {
       { term: 'image', means: 'The command that draws a loaded picture on the canvas.' },
     ],
   },
+  x4: {
+    build: 'A falling star with a soundtrack you can change and stop.',
+    ideas: [
+      { term: 'playMusic', means: 'Starts a song and keeps it looping until you stop it.' },
+      { term: 'tempo', means: 'How fast a song plays. A bigger number is faster.' },
+    ],
+  },
   t3: {
     build: 'A night sky where a flying saucer moves by itself.',
     ideas: [

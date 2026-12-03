@@ -17,6 +17,7 @@ export const ALIGNMENT = {
   x1: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Adds drawing commands one at a time and changes their arguments to see the effect. Optional detour.' },
   x2: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Places a sound inside a conditional and tests why it cannot sit in the loop. Optional detour.' },
   x3: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Loads a picture the student drew and replaces a shape with it. Optional detour.' },
+  x4: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Starts a song once, then edits the text that stores it and hears the change. Optional detour.' },
   t3: { anchor: [], support: [CT('b.2'), CT('d.4')], evidence: 'Reflection names making, using and changing a variable, and finds one in a real game. Foundational.' },
   t4: { anchor: [], support: [CT('b.2'), CT('d.4')], evidence: 'Output changes with mouse input; first if statement and expressions. Foundational.' },
   t5: { anchor: [CT('b.5')], support: [CT('d.6'), CT('b.1'), CT('b.2')], evidence: 'Writes all four wall checks, then fixes the check so the edge of the ball, not its center, is the boundary.' },

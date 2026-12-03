@@ -126,11 +126,11 @@ export function buildMap({ board, meId = null, myPath = null, myDone = new Set()
     const state = myDone.has(n.id) ? 'done' : n.id === myCurrent ? 'current' : 'todo';
     const clickable = onNode && onNode.can(n.id, onMyRoad, state);
     const g = svg('g', {
-      class: `node ${state}${onMyRoad || !meId ? '' : ' offroad'}${clickable ? ' clickable' : ''}`,
+      class: `node ${state}${onMyRoad || !meId ? '' : ' offroad'}${clickable ? ' clickable' : ''}${n.side ? ' detour' : ''}${n.side && meId && clickable && state !== 'done' ? ' open' : ''}`,
       transform: `translate(${x},${y})`,
       tabindex: clickable ? 0 : null,
       role: clickable ? 'link' : null,
-      'aria-label': `${l.title}${state === 'done' ? ', done' : state === 'current' ? ', your next lesson' : ''}`,
+      'aria-label': `${n.side ? 'Detour: ' : ''}${l.title}${state === 'done' ? ', done' : state === 'current' ? ', your next lesson' : ''}`,
       onclick: clickable ? () => onNode.go(n.id) : null,
       onkeydown: clickable ? (e) => { if (e.key === 'Enter') onNode.go(n.id); } : null,
     });
@@ -144,8 +144,10 @@ export function buildMap({ board, meId = null, myPath = null, myDone = new Set()
     mark.textContent = state === 'done' ? '✓' : n.id === myCurrent ? '▶' : '';
     if (state === 'todo') g.append(svg('circle', { r: 5, class: 'node-dot', style: n.path ? `fill:${PATHS[n.path].color}` : null }));
     g.append(mark);
-    const shortName = l.title.length > 15 ? `${l.title.slice(0, 14)}…` : l.title;
-    g.append(plate(0, BOX + 15, shortName.length * 6.3 + 12, 19, 'node-plate'));
+    const cut = l.title.length > 15 ? `${l.title.slice(0, 14)}…` : l.title;
+    // A detour is marked with a compass.
+    const shortName = n.side ? `🧭 ${cut}` : cut;
+    g.append(plate(0, BOX + 15, shortName.length * 6.3 + 12 + (n.side ? 8 : 0), 19, 'node-plate'));
     const name = svg('text', { class: 'node-name', 'text-anchor': 'middle', y: BOX + 19 });
     name.textContent = shortName;
     g.append(name);
@@ -257,6 +259,7 @@ export function legend() {
     Object.values(PATHS).map((p) => h('span', h('i.road-dot', { style: `background:${p.color}` }), `${p.road}: ${p.genre}`)),
     h('span', h('i.road-dot.shared'), 'Everyone together'),
     h('span', h('i.road-dot.beyond'), 'Beyond the Summit: extra challenges'),
+    h('span', '🧭 Detours: short and optional, for extra XP and a badge'),
   );
 }
 
