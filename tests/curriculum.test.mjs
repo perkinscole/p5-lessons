@@ -16,15 +16,18 @@ import { allLessons, buildSolution, buildThrough, applySkeleton, stepPasses, che
 
 const allCode = (id, path, count = Infinity) => [buildThrough(id, path, count), ...Object.values(filesThrough(id, path, count))].join('\n');
 
-test('there are 52 lessons and all are on the map', () => {
-  assert.equal(allLessons().length, 52);
+test('there are 55 lessons and all are on the map', () => {
+  assert.equal(allLessons().length, 55);
   const onMap = new Set(mapLayout().nodes.map((n) => n.id));
   for (const l of allLessons()) assert.ok(onMap.has(l.id), `${l.id} missing from map`);
 });
 
-test('each lesson fits 30-40 minutes, and step times add up', () => {
+test('each lesson fits 30-40 minutes, a detour is shorter, and step times add up', () => {
+  // A detour is optional and taken between lessons, so it is short: 15 to 35 minutes.
+  const detours = new Set(SIDE_TRAILS.map((t) => t.id));
   for (const l of allLessons()) {
-    assert.ok(l.mins >= 30 && l.mins <= 40, `${l.id} is ${l.mins} min`);
+    if (detours.has(l.id)) assert.ok(l.mins >= 15 && l.mins <= 35, `${l.id} is a detour of ${l.mins} min`);
+    else assert.ok(l.mins >= 30 && l.mins <= 40, `${l.id} is ${l.mins} min`);
     const sum = l.steps.reduce((a, s) => a + (s.mins || 0), 0);
     assert.equal(sum, l.mins, `${l.id}: steps add to ${sum}, says ${l.mins}`);
   }

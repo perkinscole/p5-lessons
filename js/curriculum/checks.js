@@ -30,6 +30,23 @@ export const CHECKS = {
     // The same idea somewhere else, to see whether it travels.
     Q(4, "You paint a wall blue, then red on top. Which color shows?", ["Blue", "Red", "Purple"], 1, "The last layer covers the ones before it, as in your code."),
   ],
+  // Detours: short and optional, so two or three questions each.
+  x1: [
+    Q(1, 'Which line makes outlines thicker?', ['strokeWeight(6);', "stroke('white');", 'noStroke();'], 0, '`strokeWeight` sets how thick the outline is. `stroke` only sets its color, and `noStroke` turns it off.'),
+    first(2, 'How many corners does this shape have?', ['Two', 'Three', 'Six'], 1, 'There are six numbers, but they come in pairs: an x and a y for each of three corners.', 'triangle(100, 220, 200, 140, 300, 220);'),
+    Q(5, 'What does this circle look like?', ['Gold with an outline', 'Only an outline', 'Gold with no outline'], 2, '`noStroke()` turns the outline off for shapes drawn after it. `fill` still colors the inside.', "noStroke();\nfill('gold');\nellipse(200, 200, 50, 50);"),
+    Q(6, 'A sign painter outlines letters in black. Which command is like choosing the outline color?', ['fill', 'strokeWeight', 'stroke'], 2, '`stroke` chooses the outline color. `fill` is the color inside the letters.'),
+  ],
+  x2: [
+    first(1, 'When does this sound play?', ['All the time', 'Only when `score` is more than 10', 'Never'], 1, 'The line is inside the `if`, so it runs only while the answer to the question is yes.', 'if (score > 10) {\n  playSound("coin");\n}'),
+    Q(2, 'Why does a sound placed straight in `draw()` buzz?', ['It is too quiet', 'Its name is wrong', 'It starts 60 times a second'], 2, '`draw()` runs about 60 times a second, so the sound starts again every time before it can finish.'),
+    Q(6, 'A doorbell rings only when the button is pressed. What is the button press like?', ['The `if`', 'The sound name', 'The canvas'], 0, 'The press is the moment that decides whether the sound plays, like the question in an `if`.'),
+  ],
+  x3: [
+    first(1, 'When does p5 run this function?', ['Before `setup()`', 'After `draw()`', 'Only on a click'], 0, 'p5 runs `preload()` first and waits for it to finish, so pictures are ready before anything is drawn.', 'function preload() {\n  palImg = loadImage(SPRITES.pal);\n}'),
+    Q(2, 'What do the last two numbers do here?', ['Say where it goes', 'Set its color', 'Say how big it is'], 2, 'After the picture come x and y, then width and height. The last two are its size.', 'image(palImg, 50, 80, 64, 64);'),
+    Q(4, 'A game shows a loading bar before it starts. What is it doing?', ['Getting pictures and sounds ready', 'Checking your score', 'Nothing'], 0, 'It loads what the game needs first, the same job `preload()` does.'),
+  ],
   t3: [
     // After the first classes' feedback (about half missed every question here), the questions about
     // a line of code sit on that line's card (`first`), wording is plainer, and each explanation names the mix-up.

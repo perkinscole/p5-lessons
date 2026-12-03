@@ -24,6 +24,29 @@ const TODAY = {
       { term: 'layering', means: 'A shape drawn later sits on top of the shapes drawn before it.' },
     ],
   },
+  x1: {
+    build: 'A night scene with bold outlines, a pointed roof and an arched door.',
+    ideas: [
+      { term: 'stroke', means: 'The outline around a shape. You can set its color and how thick it is.' },
+      { term: 'triangle', means: 'A shape made from three corners, each with an x and a y.' },
+      { term: 'arc', means: 'Part of an oval, such as the top half or the bottom half.' },
+    ],
+  },
+  x2: {
+    build: 'A bouncing ball that plays a different sound on every wall.',
+    ideas: [
+      { term: 'playSound', means: 'Plays one sound, chosen by its name.' },
+      { term: 'event', means: 'A moment when something happens, like a ball hitting a wall.' },
+    ],
+  },
+  x3: {
+    build: 'A creature you draw yourself that follows your mouse.',
+    ideas: [
+      { term: 'sprite', means: 'A small picture your code can draw, made in the Sprite Studio.' },
+      { term: 'preload', means: 'A function p5 runs first, to load pictures before drawing starts.' },
+      { term: 'image', means: 'The command that draws a loaded picture on the canvas.' },
+    ],
+  },
   t3: {
     build: 'A night sky where a flying saucer moves by itself.',
     ideas: [

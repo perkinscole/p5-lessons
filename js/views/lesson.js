@@ -8,7 +8,7 @@ import { ratingBox, confusingButton, helpBox } from './feedback.js';
 import { openCheatSheet, lessonsSoFar } from './cheats.js';
 import { openCodeCards } from './cards.js';
 import { chime, sparkle, pop, countUp, markCelebrated, correct, incorrect, splash, popBadge, popRank, flyXP, gainXP } from '../celebrate.js';
-import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond } from '../curriculum/graph.js';
+import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond, SIDE_TRAILS } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
 import { todayFor } from '../curriculum/today.js';
 import { demoFor } from '../curriculum/materials.js';
@@ -186,7 +186,7 @@ export async function viewLesson(main, id, previewPath) {
     if (team) {
       // The teacher put this student in a group for this lesson, so it is open to them.
     } else if (isSideTrail(id)) {
-      if (!sideTrailOpen(id, me.done)) { toast('This side trail opens after the lesson before it.'); go('/map'); return null; }
+      if (!sideTrailOpen(id, me.done)) { toast('This detour opens after the lesson before it.'); go('/map'); return null; }
     } else {
       if (!roadOrder.includes(id)) { go(me.done.has('t6') && !path ? '/road' : '/'); return null; }
       const current = currentLesson(path, me.done);
@@ -805,7 +805,7 @@ export async function viewLesson(main, id, previewPath) {
   // Actions ---------------------------------------------------------------------------------------
   const openPicker = () => openSpritePicker({
     project: assets,
-    suggestedName: lesson.steps.some((s) => s.action === 'sprites') ? 'hero' : '',
+    suggestedName: lesson.steps.some((s) => s.action === 'sprites') ? (lesson.spriteName || 'hero') : '',
     onChange: (next) => { assets = next; drawFileBar(); markDirty(); run(); },
   });
 
@@ -960,6 +960,8 @@ export async function viewLesson(main, id, previewPath) {
     const nextId = currentLesson(path, me.done);
     const gain = after.xp - before.xp;
     const gained = h('h2', `+${gain} XP`);
+    // A detour that this lesson opens is offered here, between lessons, as the teacher asked.
+    const detour = SIDE_TRAILS.map((t) => (t.after === id && !me.done.has(t.id) ? getLesson(t.id) : null)).find(Boolean);
     markCelebrated(me.student.id, after);
     // The whole screen celebrates first: the lesson, then a new rank, then each new badge.
     // The XP flies into the purse as the first one leaves.
@@ -973,6 +975,12 @@ export async function viewLesson(main, id, previewPath) {
       gained,
       rankedUp && h('p.rankup', `You are now a ${after.rank.name}!`),
       newBadges.length > 0 && h('div.stack', h('h3', 'New badge!'), h('div.badges', newBadges.map((b) => badgeChip(b)))),
+      detour && h('div.detour-offer',
+        h('p.eyebrow', '🧭 Detour unlocked'),
+        h('h3', { translate: 'no' }, detour.title),
+        h('p', detour.hook),
+        h('p.small.muted', `Optional · about ${detour.mins} minutes · extra XP and a badge`),
+        h('a.btn.detour-go', { href: `#/lesson/${detour.id}`, onclick: close }, '🧭 Take the detour')),
       ratingBox(id),
       app.session?.class?.world_mode === 'earned' && firstSubmit && h('p.quest-earned', `🗺️ +${app.session.class.world_mins || 5} minutes in Trail Quest`),
       h('div.row.end',

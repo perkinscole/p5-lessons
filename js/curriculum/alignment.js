@@ -13,6 +13,10 @@ const CAS = (s) => `6-8.CAS.${s}`;
 export const ALIGNMENT = {
   t1: { anchor: [CT('d.6')], support: [], evidence: 'Builds a character by guessing, running, and adjusting; breaks a line on purpose and reads the error.' },
   t2: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Moves a line to see that order changes the result, then explains how the computer reads code. Foundational.' },
+  // Detours: optional, so they only ever support a standard.
+  x1: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Adds drawing commands one at a time and changes their arguments to see the effect. Optional detour.' },
+  x2: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Places a sound inside a conditional and tests why it cannot sit in the loop. Optional detour.' },
+  x3: { anchor: [], support: [CT('d.5'), CT('d.6')], evidence: 'Loads a picture the student drew and replaces a shape with it. Optional detour.' },
   t3: { anchor: [], support: [CT('b.2'), CT('d.4')], evidence: 'Reflection names making, using and changing a variable, and finds one in a real game. Foundational.' },
   t4: { anchor: [], support: [CT('b.2'), CT('d.4')], evidence: 'Output changes with mouse input; first if statement and expressions. Foundational.' },
   t5: { anchor: [CT('b.5')], support: [CT('d.6'), CT('b.1'), CT('b.2')], evidence: 'Writes all four wall checks, then fixes the check so the edge of the ball, not its center, is the boundary.' },

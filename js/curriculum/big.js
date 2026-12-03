@@ -5,6 +5,9 @@ const REUSE = 'Why do programmers name a chunk of code and reuse it, instead of 
 export const BIG_QUESTIONS = {
   t1: 'Why does a computer need such exact instructions, when a person could guess what you mean?',
   t2: 'Why does the order of instructions change the result?',
+  x1: 'How do a few more commands change what you can draw?',
+  x2: 'How does a game know the right moment to make a sound?',
+  x3: 'How does your own art get into a program?',
   t3: 'How does a program remember something that keeps changing?',
   t4: 'How can a program respond to the person using it?',
   t5: 'How do programs make decisions?',

@@ -7,7 +7,7 @@
 <script type="module">
 // Open this page while the app is being served. It runs every lesson's answer key in the real
 // sandbox, presses keys and clicks, and reports crashes and blank canvases.
-import { PATH_IDS, sequence, previousGameLesson } from '../js/curriculum/graph.js';
+import { PATH_IDS, SIDE_TRAILS, sequence, previousGameLesson } from '../js/curriculum/graph.js';
 import { buildSolution, getLesson, filesThrough } from '../js/curriculum/engine.js';
 import { createPlayer } from '../js/sandbox.js';
 
@@ -49,7 +49,8 @@ if (typeof trainBrain === 'function') setTimeout(function () {
 }, 7000);
 `;
 
-const jobs = [{ key: 't2', id: 't2', path: 'platformer' }];
+// Every detour runs too.
+const jobs = SIDE_TRAILS.map((t) => ({ key: t.id, id: t.id, path: 'platformer' }));
 const seen = new Set();
 for (const path of PATH_IDS) {
   for (const id of sequence(path)) {

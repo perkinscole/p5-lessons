@@ -15,7 +15,7 @@ const roadsOf = (l) => (l.path ? [l.path] : PATH_IDS);
 const every = (fn) => { for (const l of allLessons()) for (const p of roadsOf(l)) fn(l, p, materialsFor(l.id, p)); };
 
 test('every lesson produces slides, a worksheet, an answer key and a checklist', () => {
-  assert.equal(allLessons().length, 52);
+  assert.equal(allLessons().length, 55);
   every((l, p, m) => {
     const kinds = m.slides.map((s) => s.kind);
     for (const k of ['title', 'build', 'idea', 'predict', 'map', 'closing', 'reflect']) assert.ok(kinds.includes(k), `${l.id}: no ${k} slide`);

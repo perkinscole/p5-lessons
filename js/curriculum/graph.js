@@ -8,6 +8,7 @@ import './crossings.js';
 import './mind.js';
 import './lowpoly.js';
 import './sound.js';
+import './detours.js';
 import './briefs.js';
 import { getLesson, setPreviousResolver } from './engine.js';
 
@@ -36,8 +37,12 @@ export const STAGES = [
   { id: 'lowpoly', mapName: 'Low Poly 3D', name: 'Beyond: Low Poly Worlds', beyond: true, kind: 'shared', theme: 'A 3D world you can walk through', lessons: ['d1', 'd2', 'd3', 'd4', 'd5'] },
 ];
 
-/** Optional detours: open once `after` is done, and never hold anyone back. */
-export const SIDE_TRAILS = [{ id: 't2', after: 't1' }];
+/**
+ * Optional detours: each opens once `after` is done, and never holds anyone back. They hang off
+ * shared lessons only, where the map has room beside the trail. Monster Maker stays the first one, after
+ * lesson 1; the teacher asked for more, short ones on drawing commands, sound and pixel art.
+ */
+export const SIDE_TRAILS = [{ id: 't2', after: 't1' }, { id: 'x1', after: 't3' }, { id: 'x2', after: 't5' }, { id: 'x3', after: 't6' }];
 export const isSideTrail = (id) => SIDE_TRAILS.some((t) => t.id === id);
 export const sideTrailOpen = (id, doneIds) => SIDE_TRAILS.some((t) => t.id === id && doneIds.has(t.after));
 
@@ -97,7 +102,7 @@ export function currentLesson(path, doneIds) {
 
 /** Which stage a lesson sits in. */
 export function stageOf(id) {
-  return STAGES.find((st) => stageHas(st, id)) || { id: 'side', name: 'Side Trail', kind: 'side', theme: 'An optional detour' };
+  return STAGES.find((st) => stageHas(st, id)) || { id: 'side', name: 'Detour', kind: 'side', theme: 'An optional detour' };
 }
 
 /** Map layout: each lesson gets a column (left to right) and a lane. Shared lessons sit in the middle. */

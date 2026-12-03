@@ -45,12 +45,14 @@ const HATS = {
   pirate: { name: 'Pirate hat', unlock: { xp: 900 }, colors: { A: '#23232f', a: '#f6f1e3' }, grid: { 1: '......AAAA......', 2: '....AAAaaAAA....', 3: '...AAAAaaAAAA...', 4: '..AAAAAAAAAAAA..' } },
   bunny: { name: 'Bunny ears', unlock: { xp: 350 }, colors: { A: '#ffffff', a: '#f7a8c8' }, grid: { 0: '.....A....A.....', 1: '.....a....a.....', 2: '.....a....a.....', 3: '.....A....A.....' } },
   propeller: { name: 'Propeller cap', unlock: { xp: 200 }, colors: { A: '#3567c9', a: '#f4cf49', b: '#d9483b' }, grid: { 1: '....bbbaabbb....', 2: '.......aa.......', 3: '.....AAaaAA.....', 4: '....AAaAAaAA....' } },
+  explorer: { name: 'Explorer hat', unlock: { badge: 'explorer' }, colors: { A: '#c9a66b', a: '#7a5a2e' }, grid: { 2: '.....AAAAAA.....', 3: '....AAAAAAAA....', 4: '..aaaaaaaaaaaa..' } },
   halo: { name: 'Halo', unlock: { badge: 'helper' }, colors: { A: '#ffe14d' }, grid: { 1: '.....AAAAAA.....', 2: '....A......A....' } },
   flag: { name: 'Summit banner', unlock: { badge: 'summit' }, colors: { A: '#f6f1e3', a: '#d9483b' }, grid: { 0: '.......Aaaa.....', 1: '.......Aaaa.....', 2: '.......A........', 3: '.....AAAAAA.....', 4: '....AAAAAAAA....' } },
 };
 
 const HELD = {
   none: { name: 'Empty hands', grid: {} },
+  compass: { name: 'Compass', unlock: { badge: 'off-trail' }, colors: { A: '#d4dbe6', a: '#d9483b' }, grid: { 7: '.............AAA', 8: '.............AaA', 9: '.............AAA' } },
   wrench: { name: 'Wrench', unlock: { badge: 'function' }, colors: { A: '#9aa5b5' }, grid: { 6: '.............A.A', 7: '.............AAA', 8: '..............A.', 9: '..............A.', 10: '..............A.' } },
   brush: { name: 'Paintbrush', unlock: { badge: 'artist' }, colors: { A: '#a8743f', a: '#e4619f' }, grid: { 5: '..............a.', 6: '..............a.', 7: '..............A.', 8: '..............A.', 9: '..............A.', 10: '..............A.' } },
   sword: { name: 'Pixel sword', unlock: { xp: 300 }, colors: { A: '#d4dbe6', a: '#a8743f' }, grid: { 3: '..............A.', 4: '..............A.', 5: '..............A.', 6: '..............A.', 7: '..............A.', 8: '.............aaa', 9: '..............a.' } },
