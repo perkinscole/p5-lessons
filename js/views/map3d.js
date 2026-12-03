@@ -9,7 +9,7 @@
 // to whatever is already drawn. No 3D library, and it only redraws when the map is scrolled.
 import { h } from '../ui.js';
 import { getLesson } from '../curriculum/engine.js';
-import { PATHS, STAGES, mapLayout, currentLesson, sequence } from '../curriculum/graph.js';
+import { PATHS, STAGES, mapLayout, currentLesson, sequence, sideTrail } from '../curriculum/graph.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { COL_W, MARGIN, place } from '../game/world.js';
 import { paintGround, spritePixels, FLAT, SHAPED, landFor } from '../game/overworld.js';
@@ -779,7 +779,8 @@ export function buildMap3d({ board, meId = null, myPath = null, myDone = new Set
     const land = landOf(at(n).x);
     const turn = `${land}:${n.lane}`;
     counts.set(turn, (counts.get(turn) || 0) + 1);
-    const building = stopKind({ lane: n.lane, side: n.side, land, k: counts.get(turn) - 1, summit: n.id === lastCore });
+    const detour = n.side ? sideTrail(n.id) : null;
+    const building = stopKind({ lane: n.lane, side: n.side, land, k: counts.get(turn) - 1, summit: n.id === lastCore, stop: detour ? detour.stop : '' });
     const onMyRoad = myOrder.includes(n.id);
     const state = myDone.has(n.id) ? 'done' : n.id === myCurrent ? 'current' : 'todo';
     const clickable = !!(onNode && onNode.can(n.id, onMyRoad, state));
@@ -807,7 +808,7 @@ export function buildMap3d({ board, meId = null, myPath = null, myDone = new Set
       },
         h('img', { src: stopArt(building), alt: '', width: STOP_SIZE * 3, height: STOP_SIZE * 3 }),
         // A small disc in the road's colour says where you stand with it: done, next, or not yet.
-        h('span.pin-badge', { style: n.path ? `border-color:${PATHS[n.path].color}` : null }, state === 'done' ? '✓' : n.id === myCurrent ? '▶' : '')),
+        h('span.pin-badge', { style: n.path ? `border-color:${PATHS[n.path].color}` : null }, state === 'done' ? '✓' : n.id === myCurrent ? '▶' : detour && detour.icon ? detour.icon : '')),
       // Characters stand on the road in front of their stop, each with a shadow at their feet.
       crowd.length > 0 && h('div.pin-people', { translate: 'no', class: crowd.length > 3 ? 'crowd' : '' },
         crowd.map(({ s, x, y, row }) => h('span.pin-person', { class: `${s.id === meId ? 'me' : ''}${row < rows - 1 ? ' behind' : ''}`, title: s.display_name, style: `left:${x}px;top:${y}px;z-index:${row + (s.id === meId ? 1 : 0)}` },

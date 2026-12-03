@@ -19,6 +19,13 @@ const ART = {
   shroom: (p) => { p(8, 11, 6, 8, '#f3ead8'); p(3, 6, 16, 5, '#d77fd0'); p(5, 4, 12, 2, '#d77fd0'); p(8, 3, 6, 1, '#d77fd0'); p(5, 6, 3, 2, '#ffffff'); p(13, 5, 2, 2, '#ffffff'); p(15, 8, 2, 2, '#ffffff'); p(3, 10, 16, 1, '#b05fb0'); p(10, 14, 2, 5, '#7a5a3a'); p(9, 12, 1, 2, '#ffe9a8'); p(12, 12, 1, 2, '#ffe9a8'); },
   darktower: (p) => { p(8, 5, 6, 14, '#5d4a80'); p(7, 3, 2, 3, '#5d4a80'); p(13, 3, 2, 3, '#5d4a80'); p(12, 5, 2, 14, '#463866'); tri(p, 11, 0, 3, '#8a4ac0', 1); p(10, 15, 2, 4, '#231c33'); p(9, 8, 2, 3, '#7df0e6'); p(6, 18, 10, 1, '#463866'); },
   pyramid: (p) => { for (let r = 0; r < 14; r++) { p(11 - r * 0.75 | 0, 5 + r, (r * 0.75 | 0) + 1, 1, '#f0c871'); p(12, 5 + r, r * 0.75 | 0, 1, '#d49f4c'); } p(10, 14, 3, 5, '#6b4a2b'); p(10, 13, 3, 1, '#b8894a'); },
+  // Detours each have a building of their own, so the hill above Base Camp is not a row of the
+  // same tower: a monster's den, a painter's easel, a pet's house, a speaker and a bandstand.
+  den: (p) => { tri(p, 11, 5, 14, '#7a56b0', 0.75); p(2, 14, 18, 5, '#7a56b0'); p(6, 3, 2, 4, '#f4cf49'); p(14, 3, 2, 4, '#f4cf49'); p(7, 8, 3, 3, '#ffffff'); p(12, 8, 3, 3, '#ffffff'); p(8, 9, 1, 1, '#231c33'); p(13, 9, 1, 1, '#231c33'); p(6, 12, 10, 7, '#231c33'); for (const x of [7, 9, 11, 13]) p(x, 12, 1, 2, '#ffffff'); p(9, 17, 4, 2, '#e4619f'); },
+  easel: (p) => { p(4, 2, 14, 13, '#7a5a3a'); p(5, 3, 12, 11, '#fff6e6'); p(7, 5, 3, 3, '#e2574a'); p(12, 5, 3, 4, '#3f7fd9'); tri(p, 10, 10, 3, '#f4cf49', 1); p(6, 15, 1, 4, '#7a5a3a'); p(15, 15, 1, 4, '#7a5a3a'); p(10, 15, 2, 4, '#5c4a3a'); },
+  kennel: (p) => { p(5, 10, 12, 9, '#e8a35a'); tri(p, 11, 3, 7, '#3f7fd9', 1.1); p(3, 10, 16, 1, '#2f5fa8'); p(8, 12, 6, 7, '#3a2a1c'); p(9, 11, 4, 1, '#3a2a1c'); p(9, 14, 1, 1, '#ffffff'); p(12, 14, 1, 1, '#ffffff'); p(10, 16, 2, 1, '#e4619f'); p(5, 18, 12, 1, '#b97a3c'); },
+  speaker: (p) => { p(5, 3, 12, 16, '#3a3f55'); p(6, 4, 10, 14, '#4a5070'); p(8, 5, 6, 5, '#231c33'); p(9, 6, 4, 3, '#9aa5b5'); p(10, 7, 2, 1, '#ffffff'); p(7, 11, 8, 7, '#231c33'); p(8, 12, 6, 5, '#9aa5b5'); p(10, 14, 2, 1, '#ffffff'); p(19, 7, 1, 3, '#f4cf49'); p(21, 6, 1, 5, '#f4cf49'); p(2, 7, 1, 3, '#f4cf49'); p(0, 6, 1, 5, '#f4cf49'); },
+  bandstand: (p) => { tri(p, 11, 3, 6, (r) => (r % 2 ? '#8350c9' : '#f4cf49'), 1.6); p(2, 9, 18, 1, '#5a3a90'); p(3, 10, 1, 8, '#f6f1e3'); p(18, 10, 1, 8, '#f6f1e3'); p(2, 17, 18, 2, '#a8743f'); p(9, 11, 1, 5, '#231c33'); p(9, 11, 4, 1, '#231c33'); p(12, 11, 1, 4, '#231c33'); p(7, 15, 3, 2, '#231c33'); p(10, 14, 3, 2, '#231c33'); p(11, 0, 1, 3, '#7a5a3a'); p(12, 0, 3, 2, '#e2574a'); },
   shrine: (p) => { p(5, 12, 12, 7, '#f1e2c4'); p(3, 10, 16, 2, '#c8554a'); p(5, 8, 12, 2, '#c8554a'); p(7, 6, 8, 2, '#c8554a'); p(9, 14, 4, 5, '#7a5a3a'); p(4, 18, 14, 1, '#9a9aa4'); p(11, 0, 1, 6, '#ffffff'); p(12, 0, 5, 3, '#ffd23f'); },
 };
 
@@ -59,6 +66,7 @@ export function stopArt(kind) {
   return urls.get(kind);
 }
 
+const DETOUR_STOPS = ['den', 'easel', 'kennel', 'speaker', 'bandstand'];
 // The landmark each land puts on the shared trail. More than one means they take turns.
 const LANDMARK = {
   camp: ['tent', 'cottage', 'tent'], forest: ['cabin'], lake: ['lighthouse', 'cottage'], autumn: ['barn', 'cottage'], highland: ['tower', 'cabin'],
@@ -68,9 +76,10 @@ const LANDMARK = {
  * Which building a stop is. `lane` is the road (below 0 is high, above 0 is low), `k` counts stops
  * along that road within the stage, and `summit` marks the last lesson of the core.
  */
-export function stopKind({ lane, side, land, k = 0, summit = false }) {
+export function stopKind({ lane, side, land, k = 0, summit = false, stop = '' }) {
   if (summit) return 'shrine';
-  if (side) return 'tower';
+  // A detour names its own building. One that does not takes turns through the detour buildings.
+  if (side) return ART[stop] ? stop : DETOUR_STOPS[k % DETOUR_STOPS.length];
   if (lane >= 1) return 'cave';
   if (lane > 0) return k % 2 ? 'cabin' : 'cave';
   if (lane <= -1) return k % 2 ? 'tower' : 'castle';

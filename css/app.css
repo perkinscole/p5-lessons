@@ -1508,3 +1508,5 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .pin.detour.open .pin-stop img { filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 5px var(--sun)); }
 .node.detour .node-box { stroke: #b8862b; stroke-dasharray: 5 3; }
 .node.detour.open .node-box { fill: var(--sun); }
+.pin.detour .pin-badge:not(:empty) { font-size: 12px; }
+.node.detour .node-mark { font-size: 15px; }

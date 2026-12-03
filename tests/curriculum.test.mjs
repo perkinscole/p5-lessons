@@ -766,6 +766,12 @@ test('every lesson stop on the 3D map gets a building that suits its road and la
   assert.notEqual(stopKind({ lane: -1.5, land: 'forest', k: 0 }), stopKind({ lane: -1.5, land: 'forest', k: 1 }), 'neighbours differ');
   assert.equal(stopKind({ lane: 0, land: 'camp', k: 0 }), 'tent');
   assert.equal(stopKind({ lane: 0, land: 'snow', k: 1, summit: true }), 'shrine', 'the Summit is special');
+  // Every detour has a building of its own, and no two detours share one.
+  const detourStops = SIDE_TRAILS.map((t) => stopKind({ lane: -1.5, side: true, land: 'camp', stop: t.stop }));
+  for (const kind of detourStops) assert.ok(drawn.has(kind), `${kind} has no drawing`);
+  assert.equal(new Set(detourStops).size, SIDE_TRAILS.length, 'two detours look the same');
+  assert.ok(SIDE_TRAILS.every((t) => t.icon), 'every detour has a mark');
+  assert.ok(drawn.has(stopKind({ lane: -1.5, side: true, land: 'camp', k: 3 })), 'a detour with no building named still gets one');
 });
 
 test('every Classroom assignment describes its stop on the trail and quotes its standards exactly', async () => {

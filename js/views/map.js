@@ -4,7 +4,7 @@ import { getSettings, setSetting } from '../settings.js';
 import { buildMap3d, worldBuilt, prepareWorld } from './map3d.js';
 import { app, go } from '../main.js';
 import { getLesson } from '../curriculum/engine.js';
-import { PATHS, STAGES, mapLayout, currentLesson, sequence, isSideTrail, sideTrailOpen } from '../curriculum/graph.js';
+import { PATHS, STAGES, mapLayout, currentLesson, sequence, isSideTrail, sideTrailOpen, sideTrail } from '../curriculum/graph.js';
 import { statsFor } from '../game/rules.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { BOX, COL_W, MARGIN, place } from '../game/world.js';
@@ -141,8 +141,10 @@ export function buildMap({ board, meId = null, myPath = null, myDone = new Set()
     // A stop is a rounded tile edged in its road's colour.
     g.append(svg('rect', { x: -BOX, y: -BOX, width: BOX * 2, height: BOX * 2, rx: 8, class: 'node-box', style: n.path ? `stroke:${PATHS[n.path].color}` : null }));
     const mark = svg('text', { class: 'node-mark', 'text-anchor': 'middle', y: 6 });
-    mark.textContent = state === 'done' ? '✓' : n.id === myCurrent ? '▶' : '';
-    if (state === 'todo') g.append(svg('circle', { r: 5, class: 'node-dot', style: n.path ? `fill:${PATHS[n.path].color}` : null }));
+    // A detour shows its own mark until it is done.
+    const icon = n.side && sideTrail(n.id) ? sideTrail(n.id).icon : '';
+    mark.textContent = state === 'done' ? '✓' : n.id === myCurrent ? '▶' : icon || '';
+    if (state === 'todo' && !icon) g.append(svg('circle', { r: 5, class: 'node-dot', style: n.path ? `fill:${PATHS[n.path].color}` : null }));
     g.append(mark);
     const cut = l.title.length > 15 ? `${l.title.slice(0, 14)}…` : l.title;
     // A detour is marked with a compass.
