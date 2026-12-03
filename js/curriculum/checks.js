@@ -15,13 +15,13 @@ export const CHECKS = {
     Q(2, 'Which mark is missing from this line?', ['A comma', 'A )', 'A ;'], 1, 'The line opens a `(` after `rect` and never closes it. Every `(` needs a `)` before the `;`.', 'rect(0, 320, 400, 80;'),
     first(4, 'Where does this square appear?', ['Bottom right', 'Top left', 'Center'], 1, 'The first two numbers are x and y, and both are 0. Zero across and zero down is the top-left corner of the canvas.', 'rect(0, 0, 50, 50);'),
     Q(0, 'Which way does a bigger `y` move a shape?', ['Up', 'Down', 'Right'], 1, 'On the canvas, y counts down from the top, so a bigger y is lower. This is the opposite of a graph in math class. Turn on Grid to check.'),
-    first(3, 'The four numbers are x, y, width, height. Which one is the width here?', ['340', '60', '70'], 2, 'The numbers always come in the same order: x, y, width, height. The first two say where it goes. The third, 70, is how wide it is.', 'ellipse(340, 60, 70, 30);'),
-    Q(5, 'The `x` and `y` of a `rect` name which spot on it?', ['Its center', 'Its bottom edge', 'Its top-left corner'], 2, 'A `rect` is placed by its top-left corner and grows right and down from there. An `ellipse` is different: it is placed by its center.'),
+    first(3, 'The four numbers are x, y, width, height, in that order. Which one is the width here?', ['340', '60', '70'], 2, 'Count along: 340 is x, 60 is y, and the third number, 70, is the width. The first two say where it goes, the last two say how big it is.', 'ellipse(340, 60, 70, 30);'),
+    Q(6, 'A `rect` is placed by one of its corners. Which one?', ['Its bottom-right corner', 'Its bottom-left corner', 'Its top-left corner'], 2, 'A `rect` is placed by its top-left corner and grows right and down from there. An `ellipse` is different: it is placed by its center.'),
     // Added later. Saved answers are stored by position in this list, so new questions go at the end.
     Q(1, 'Which line closes `draw()`?', ['Line 1', 'Line 2', 'Line 3'], 2, 'Line 1 opens the function with `{`. Line 3 is the `}` that closes it. Line 2 is the code inside.', 'function draw() {\n  background(0);\n}'),
     Q(1, 'Where does new drawing code for `draw()` go?', ['Above `function draw() {`', 'Between its `{` and `}`', 'After its closing `}`'], 1, 'Only the lines between `{` and `}` belong to `draw()`. Code above or below them is outside the function and will not run with it.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(7, "A map app puts a pin at (x, y). What do the two numbers say?", ["How big the pin is", "How far across and how far down", "What color the pin is"], 1, "Coordinates name a spot: across, then down."),
+    Q(11, "A map app puts a pin at (x, y). What do the two numbers say?", ["How big the pin is", "How far across and how far down", "What color the pin is"], 1, "Coordinates name a spot: across, then down."),
   ],
   t2: [
     first(0, 'What color is this square?', ['Green', 'Blue', 'Red'], 2, 'The first number in fill is red.', 'fill(255, 0, 0);\nrect(10, 10, 20, 20);'),
@@ -31,25 +31,27 @@ export const CHECKS = {
     Q(4, "You paint a wall blue, then red on top. Which color shows?", ["Blue", "Red", "Purple"], 1, "The last layer covers the ones before it, as in your code."),
   ],
   t3: [
-    Q(0, 'How often does `draw()` run?', ['Once', 'Only when you click', 'About 60 times a second'], 2, 'setup() runs once. draw() keeps repeating.'),
-    Q(1, 'In this line, what is the variable\'s name?', ['let', 'score', '0'], 1, '`let` makes the box, `score` names it, and 0 goes in it.', 'let score = 0;'),
-    first(5, 'After this runs, what is `x`?', ['7', '5', '2'], 0, '= means "becomes." x becomes 5 + 2.', 'let x = 5;\nx = x + 2;'),
+    // After the first classes' feedback (about half missed every question here), the questions about
+    // a line of code sit on that line's card (`first`), wording is plainer, and each explanation names the mix-up.
+    Q(0, 'How often does `draw()` run?', ['Once', 'Only when you click', 'About 60 times a second'], 2, '`setup()` is the one that runs once. `draw()` runs again and again, about 60 times a second, and paints the picture each time.'),
+    first(1, 'In this line, what is the variable\'s name?', ['let', 'score', '0'], 1, 'The name comes right after `let`. `let` is the word that makes a variable, and 0 is the number put in it.', 'let score = 0;'),
+    first(5, 'After this runs, what is `x`?', ['7', '5', '2'], 0, 'x starts as 5. The second line means "x becomes x + 2", so the computer works out 5 + 2 and puts 7 back in x.', 'let x = 5;\nx = x + 2;'),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
-    Q(3, 'Where does this circle appear?', ['x = 300', 'x = 100', 'x = 20'], 0, 'The computer uses the value the name holds, which is 300.', 'let spot = 300;\nellipse(spot, 100, 20, 20);'),
-    Q(3, 'A variable is used in five places. How many lines set its starting value?', ['Five', 'One', 'None'], 1, 'Only its `let` line. Every place that uses the name follows it.'),
-    Q(9, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The word `function`', 'The `;` at the end of a line'], 0, 'A score is a value the game must remember and change.'),
+    Q(3, 'Where does this circle appear?', ['x = 300', 'x = 100', 'x = 20'], 0, 'Wherever the name `spot` is written, the computer uses the number it holds. That number is 300, so the circle is at x = 300.', 'let spot = 300;\nellipse(spot, 100, 20, 20);'),
+    Q(3, 'Five shapes use the name `saucerX`. How many numbers do you change to move them all?', ['Five', 'One', 'None'], 1, 'Only the number in the `let` line. Every shape that uses the name follows it, which is why a variable saves work.'),
+    Q(9, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The Run button', 'The shape of the screen'], 0, 'A variable holds a value the game must remember and change. A score goes up as you play, so it needs one.'),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
-    Q(8, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back."),
+    Q(8, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back, every frame. `meteorY = 3;` would only set it to 3 again and again."),
   ],
   t4: [
-    first(1, 'The mouse is at x = 100. Where is this circle?', ['x = 100', 'x = 120', 'x = 80'], 1, 'The computer works out 100 + 20.', 'ellipse(mouseX + 20, 200, 30, 30);'),
-    first(2, 'When does this code run?', ['All the time', 'Only while the mouse is pressed', 'Only once'], 1, 'if runs its code only when the condition is true.', 'if (mouseIsPressed) {\n  fill(0);\n}'),
-    Q(2, 'What is wrong with this code?', ['Nothing', 'The { is never closed', 'It needs a comma'], 1, 'Every { needs a matching }.', 'if (mouseX > 200) {\n  fill(255, 0, 0);'),
+    first(1, 'The mouse is at x = 100. Where is this circle?', ['x = 100', 'x = 120', 'x = 80'], 1, '`mouseX` holds 100, so the computer works out 100 + 20. The circle sits 20 dots right of the mouse.', 'ellipse(mouseX + 20, 200, 30, 30);'),
+    first(2, 'When does this code run?', ['All the time', 'Only while the mouse is pressed', 'Only once'], 1, 'An `if` runs its code only while the answer to its question is yes. Here it asks: is the mouse pressed?', 'if (mouseIsPressed) {\n  fill(0);\n}'),
+    Q(2, 'What is wrong with this code?', ['Nothing', 'The { is never closed', 'It needs a comma'], 1, 'The `if` opens a `{` and nothing closes it. Every `{` needs a matching `}`.', 'if (mouseX > 200) {\n  fill(255, 0, 0);'),
     // Added with the rewrite of the variables lessons.
-    Q(0, 'Who changes the value of `mouseX`?', ['You, with `=`', 'p5, every frame', 'Nobody'], 1, 'p5 keeps it up to date. Your code only uses it.'),
-    Q(3, 'Which variable did the programmer make?', ['mouseX', 'mouseY', 'hatSize'], 2, 'It has its own `let` line. p5 makes the mouse ones.', 'let hatSize = 30;\nellipse(mouseX, mouseY, hatSize, hatSize);'),
+    first(0, 'Who changes the value of `mouseX`?', ['You, with `=`', 'p5, every frame', 'Nobody'], 1, 'p5 makes `mouseX` and keeps changing it to match the mouse. Your code never sets it. It only uses it.', 'ellipse(mouseX, mouseY, 100, 100);'),
+    first(3, 'Which variable did the programmer make?', ['mouseX', 'mouseY', 'hatSize'], 2, 'Look for the `let` line: only `hatSize` has one. p5 makes the mouse ones.', 'let hatSize = 30;\nellipse(mouseX, mouseY, hatSize, hatSize);'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "Which of these is input to a phone?", ["A tap on the screen", "The picture it shows", "The sound it plays"], 0, "Input is information coming in from the person using it."),
+    Q(5, "Which of these is input to a phone?", ["A tap on the screen", "The picture it shows", "The sound it plays"], 0, "Input is information coming in from the person using it."),
   ],
   t5: [
     first(4, 'If `speedX` is 3, what is it after this line?', ['3', '0', '-3'], 2, 'Multiplying by -1 flips the direction.', 'speedX = speedX * -1;'),

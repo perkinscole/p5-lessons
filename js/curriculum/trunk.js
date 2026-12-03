@@ -53,41 +53,78 @@ createCanvas  the name
       say: '`rect(x, y, width, height)` draws a rectangle from its **top-left corner**. Add a strip of ground along the bottom of the canvas.',
       code: '  rect(0, 320, 400, 80);',
       at: { after: 'ellipse(340, 60, 70, 70);' },
+      show: `  rect(0, 320, 400, 80);
+
+  0  x: its left edge
+320  y: its top edge
+400  width
+ 80  height`,
       check: /rect\s*\(/,
     },
+    // After the first classes' feedback, "Add color" (two lines at once: "I don't know what to write")
+    // became one line a step, and the open "Draw a character" (the most help requests in the lesson)
+    // became a body, a head and an arm with the line shown, then one arm the student writes.
     {
-      title: 'Add color', mins: 5,
-      say: '`fill` sets the color for every shape drawn after it, like dipping a brush in paint. You tell it the color by name, with the name inside quote marks: `fill(\'yellow\')`. The quote marks tell the computer the word is a color name and not a command. Make the sun yellow and the ground green, then try other names from the list.',
+      title: 'Color the sun', mins: 3,
+      say: '`fill` sets the color for every shape drawn after it, like dipping a brush in paint. You give it a color name inside quote marks: `fill(\'yellow\')`. The quote marks tell the computer the word is a color name and not a command. Add this line above the sun:',
       // Named colors come first. Colors as three numbers wait until a number is needed (t4).
       palette: ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'brown', 'black', 'white', 'gray', 'skyblue'],
-      edits: [
-        { code: "  fill('yellow');", at: { before: 'ellipse(340, 60, 70, 70);' } },
-        { code: "  fill('green');", at: { before: 'rect(0, 320, 400, 80);' } },
-      ],
-      show: `fill('yellow');
-ellipse(340, 60, 70, 70);
-fill('green');
-rect(0, 320, 400, 80);`,
+      code: "  fill('yellow');",
+      at: { before: 'ellipse(340, 60, 70, 70);' },
       check: /fill\s*\(/,
     },
     {
-      title: 'Draw a character', mins: 8,
-      say: 'Now build a character out of shapes: at least **three more** shapes, standing on the ground. Try a `rect` for a body, an `ellipse` for a head, and `line(x1, y1, x2, y2)` for arms.\n\nGuess the numbers, press Run, and adjust. That loop of guess, run, and fix is how programmers actually work.',
-      reveal: true,
-      code: `  rect(180, 240, 40, 80);
-  ellipse(200, 215, 50, 50);
-  line(180, 260, 150, 290);
-  line(220, 260, 250, 290);`,
+      title: 'Color the ground', mins: 2,
+      say: 'The ground is yellow too, because `fill` stays on until you change it. Add a second `fill` above the ground to make it green. Then try other names from the list.',
+      palette: ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'brown', 'black', 'white', 'gray', 'skyblue'],
+      code: "  fill('green');",
+      at: { before: 'rect(0, 320, 400, 80);' },
+      check: /fill\s*\([\s\S]*fill\s*\(/,
+      hint: 'You need two fill lines: one above the sun and one above the ground.',
+    },
+    {
+      title: 'Give it a body', mins: 2,
+      say: 'Now build a character out of shapes, one at a time. The body is a `rect` in its own color. It stands on the ground: its top is at 240 and it is 80 tall, so its feet are at 320. Add these lines below the ground:',
+      code: `  fill('purple');
+  rect(180, 240, 40, 80);`,
       at: { after: 'rect(0, 320, 400, 80);' },
-      check: /(?:(?:rect|ellipse|line|triangle)\s*\([^)]*\)[\s\S]*){5,}/,
-      hint: 'You need 5 or more shapes in total, counting the sun and the ground.',
+      check: /rect\s*\([\s\S]*rect\s*\(/,
+      hint: 'There should be two rect lines now: the ground and the body.',
+    },
+    {
+      title: 'Give it a head', mins: 2,
+      say: 'The head is an `ellipse`. An ellipse is placed by its **middle**, so its `x` of 200 puts it over the middle of the body. Add this line below the body:',
+      code: '  ellipse(200, 215, 50, 50);',
+      at: { after: 'rect(180, 240, 40, 80);' },
+      check: /ellipse\s*\([\s\S]*ellipse\s*\(/,
+      hint: 'There should be two ellipse lines now: the sun and the head.',
+    },
+    {
+      title: 'Add an arm', mins: 2,
+      say: '`line(x1, y1, x2, y2)` draws a straight line between two spots. The first two numbers are where it starts and the last two are where it ends. Add this arm below the head:',
+      code: '  line(180, 260, 150, 290);',
+      at: { after: 'ellipse(200, 215, 50, 50);' },
+      show: `  line(180, 260, 150, 290);
+
+180, 260  where it starts
+150, 290  where it ends`,
+      check: /line\s*\(/,
+    },
+    {
+      title: 'The other arm', mins: 2,
+      say: 'Write the second arm yourself. It is one more `line`, on the right side of the body: it starts at x 220, y 260 and ends at x 250, y 290. Guess, press Run, and fix. That loop is how programmers actually work.',
+      reveal: true,
+      code: '  line(220, 260, 250, 290);',
+      at: { after: 'line(180, 260, 150, 290);' },
+      check: /line\s*\([\s\S]*line\s*\(/,
+      hint: 'Copy the shape of your first arm: line( then four numbers with commas, then ); Start it at 220, 260.',
     },
     {
       title: 'Read the error', mins: 3,
       say: 'Your code works, so there is no error yet. Make one on purpose: delete the `)` from one of your lines and press Run. Read the message under your game: it names the line and what is missing. Put the `)` back.\n\nErrors do not mean you failed. They are the computer asking you a question, and you will see them every day from now on.',
     },
   ],
-  stretch: ['Add a cloud made of three overlapping ellipses.', 'Use `triangle(x1, y1, x2, y2, x3, y3)` to draw a mountain behind your character.', 'Add a house or a tree to the scene.'],
+  stretch: ['Change the numbers and colors to make the character your own.', 'Add a cloud made of three overlapping ellipses.', 'Use `triangle(x1, y1, x2, y2, x3, y3)` to draw a mountain behind your character.', 'Add a house or a tree to the scene.'],
   reflect: 'Where is (0, 0) on your canvas? To move a shape lower down, which number do you change, and does it get bigger or smaller? Then name one place outside this lesson where coordinates would be useful.',
 });
 
@@ -321,14 +358,23 @@ ellipse(mouseX + 20, mouseY - 10, 30, 30);`,
       at: { endOf: 'function draw' },
       check: /text\s*\(/,
     },
+    // The open last step ("the last part writing code that's required is a bit confusing") became a
+    // line that is shown, then one change the student makes.
     {
-      title: 'Your creature, your rules', mins: 6,
-      say: 'Make something else respond to the mouse. Maybe the creature\'s size changes with `mouseY`. Or the background color changes with `mouseX`: a color can also be written as three numbers, for how much **red, green, and blue** light to mix, each from 0 to 255. A name like `\'beige\'` can never change, but a number can. Use `mouseX` or `mouseY` in a **new** place.',
-      reveal: true,
+      title: 'A color from numbers', mins: 3,
+      say: 'A color can also be written as three numbers, for how much **red, green, and blue** light to mix, each from 0 to 255. A name like `\'beige\'` can never change, but a number can. Replace the background line so the red part follows the mouse:',
       code: 'background(mouseX / 2, 235, 200);',
       at: { replace: "background('beige');" },
-      check: /background\s*\([^)]*mouse|ellipse\s*\([^,]+,[^,]+,[^,]*mouse/,
-      hint: 'Try putting mouseX inside background(), or use it for the width of the body.',
+      check: /background\s*\([^)]*mouse/,
+    },
+    {
+      title: 'Your creature, your rules', mins: 3,
+      say: 'Make the creature\'s size follow the mouse too. Find the body, the first `ellipse`. Change its width and height from `100` to `mouseY / 2`, then move the mouse up and down.',
+      reveal: true,
+      code: 'ellipse(mouseX, mouseY, mouseY / 2, mouseY / 2);',
+      at: { replace: 'ellipse(mouseX, mouseY, 100, 100);' },
+      check: /ellipse\s*\([^,]+,[^,]+,[^,]*mouse/,
+      hint: 'The body line is ellipse(mouseX, mouseY, 100, 100); Change both 100s.',
     },
   ],
   stretch: ['Make the pupils look toward the mouse.', 'Add a hat that only appears when the mouse is on the right half of the canvas.', 'Use `pmouseX` to draw a trail.'],
