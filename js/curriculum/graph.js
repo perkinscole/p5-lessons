@@ -43,12 +43,15 @@ export const STAGES = [
  * lesson 1; the teacher asked for more, short ones on drawing commands, sound and pixel art.
  */
 // `icon` and `stop` give each detour its own look on the map: a mark, and a building of its own.
+// On the 3D map each also stands on a hill of its own height (`rise`, where 1 is the usual one)
+// set a little nearer or further back (`back`, in map dots; less than 0 is further away), so the
+// detours are not a row of matching peaks.
 export const SIDE_TRAILS = [
-  { id: 't2', after: 't1', icon: '👾', stop: 'den' },
-  { id: 'x1', after: 't3', icon: '📐', stop: 'easel' },
-  { id: 'x3', after: 't4', icon: '🐾', stop: 'kennel' },
-  { id: 'x2', after: 't5', icon: '🔊', stop: 'speaker' },
-  { id: 'x4', after: 't6', icon: '🎶', stop: 'bandstand' },
+  { id: 't2', after: 't1', icon: '👾', stop: 'den', rise: 0.85, back: 10 },
+  { id: 'x1', after: 't3', icon: '📐', stop: 'easel', rise: 1.25, back: -26 },
+  { id: 'x3', after: 't4', icon: '🐾', stop: 'kennel', rise: 0.6, back: 30 },
+  { id: 'x2', after: 't5', icon: '🔊', stop: 'speaker', rise: 1.1, back: -10 },
+  { id: 'x4', after: 't6', icon: '🎶', stop: 'bandstand', rise: 0.75, back: 20 },
 ];
 export const sideTrail = (id) => SIDE_TRAILS.find((t) => t.id === id) || null;
 export const isSideTrail = (id) => SIDE_TRAILS.some((t) => t.id === id);
@@ -149,7 +152,7 @@ export function mapLayout() {
   }
   for (const t of SIDE_TRAILS) {
     const from = nodes.find((n) => n.id === t.after);
-    nodes.push({ id: t.id, col: from.col, lane: -1.5, stage: 'side', side: true });
+    nodes.push({ id: t.id, col: from.col, lane: -1.5, stage: 'side', side: true, rise: t.rise || 1, back: t.back || 0 });
     edges.push({ from: t.after, to: t.id, path: null, side: true });
   }
   return { nodes, edges, cols: col };

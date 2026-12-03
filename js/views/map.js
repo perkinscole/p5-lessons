@@ -147,9 +147,9 @@ export function buildMap({ board, meId = null, myPath = null, myDone = new Set()
     if (state === 'todo' && !icon) g.append(svg('circle', { r: 5, class: 'node-dot', style: n.path ? `fill:${PATHS[n.path].color}` : null }));
     g.append(mark);
     const cut = l.title.length > 15 ? `${l.title.slice(0, 14)}…` : l.title;
-    // A detour is marked with a compass.
-    const shortName = n.side ? `🧭 ${cut}` : cut;
-    g.append(plate(0, BOX + 15, shortName.length * 6.3 + 12 + (n.side ? 8 : 0), 19, 'node-plate'));
+    // A detour's own mark is on its tile, so its name stays plain here and fits beside its neighbours.
+    const shortName = cut;
+    g.append(plate(0, BOX + 15, shortName.length * 6.3 + 12, 19, 'node-plate'));
     const name = svg('text', { class: 'node-name', 'text-anchor': 'middle', y: BOX + 19 });
     name.textContent = shortName;
     g.append(name);

@@ -189,7 +189,8 @@ function* buildWorld(myPath) {
   const { nodes, edges, cols } = mapLayout();
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const width = EDGE * 2 + MARGIN * 2 + (cols - 1) * COL_W;
-  const at = (n) => { const p = place(n); return { x: p.x + EDGE, y: p.y + OFF }; };
+  // A detour sits a little nearer or further back than the row it belongs to.
+  const at = (n) => { const p = place(n); return { x: p.x + EDGE, y: p.y + OFF + (n.side ? n.back || 0 : 0) }; };
   const w = Math.ceil(width / ART);
   const rows = Math.ceil(LAND_H / ART);
   const zRow = Float32Array.from({ length: rows }, (_, y) => depthOf(y * ART));
@@ -215,7 +216,7 @@ function* buildWorld(myPath) {
     return { x0: (Math.min(...xs) - 22) / ART, x1: (Math.max(...xs) + 22) / ART, y0: (y + up) / ART, y1: (y + down) / ART, height: LIFT[String(list[0].lane)] || 0, ramp: 26, lane: list[0].lane, stops: list };
   });
   // A side trail climbs straight up to its own lookout.
-  for (const n of nodes) if (n.side && n.lane) { const p = at(n); terraces.push({ x0: (p.x - 44) / ART, x1: (p.x + 44) / ART, y0: (p.y - 72) / ART, y1: (p.y + 46) / ART, height: LIFT[String(n.lane)] || 100, ramp: 14, soft: true }); }
+  for (const n of nodes) if (n.side && n.lane) { const p = at(n); terraces.push({ x0: (p.x - 44) / ART, x1: (p.x + 44) / ART, y0: (p.y - 72) / ART, y1: (p.y + 46) / ART, height: Math.round((LIFT[String(n.lane)] || 100) * (n.rise || 1)), ramp: 14, soft: true }); }
   const inTerrace = (x, y) => terraces.some((t) => x >= t.x0 - t.ramp - 2 && x <= t.x1 + t.ramp + 2 && y >= t.y0 - 8 && y <= t.y1 + 8);
 
   const stops = nodes.map(at);
