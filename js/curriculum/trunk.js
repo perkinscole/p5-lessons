@@ -143,57 +143,90 @@ function draw() {
 }
 `,
   steps: [
+    // Reworked like the lessons around it: one new thing a step, an experiment after each idea,
+    // and a guided last step before the open one.
     {
-      title: 'Mix a color', mins: 6,
+      title: 'Mix a color', mins: 4,
       say: 'Screens mix **red, green, and blue** light, each from 0 to 255. `fill(r, g, b)` sets the color for every shape drawn after it, like dipping a brush in paint. Add it above the body:',
       code: '  fill(120, 220, 90);',
       at: { before: 'ellipse(200, 220, 220, 240);' },
       check: /fill\s*\(/,
     },
     {
-      title: 'Add eyes', mins: 7,
-      say: 'Add two white eyes with dark pupils. Notice the pupils come **after** the whites. The computer runs your code **top to bottom**, one line at a time. This is called **sequence**, and later shapes paint over earlier ones.',
+      title: 'Change the mix', mins: 2,
+      say: 'Change the three numbers in your `fill` to `180, 80, 220` and press Run. More red and blue with less green makes purple. Then try three numbers of your own.',
+    },
+    {
+      title: 'White eyes', mins: 4,
+      say: 'One number in `fill` makes a gray: 0 is black and 255 is white. Add two white eyes below the body:',
       code: `
   // eyes
   fill(255);
   ellipse(160, 180, 60, 60);
-  ellipse(240, 180, 60, 60);
-  fill(20);
+  ellipse(240, 180, 60, 60);`,
+      at: { after: 'ellipse(200, 220, 220, 240);' },
+      check: [/fill\s*\(\s*255\s*\)/, /(?:ellipse\s*\([^)]*\)[\s\S]*){3,}/],
+      hint: 'fill() with one number is a gray: 0 is black and 255 is white.',
+    },
+    {
+      title: 'Pupils on top', mins: 4,
+      say: 'The computer runs your code **top to bottom**, one line at a time. This is called **sequence**. A shape drawn later paints over the ones before it, so the dark pupils come **after** the white eyes:',
+      code: `  fill(20);
   ellipse(160, 185, 24, 24);
   ellipse(240, 185, 24, 24);`,
-      at: { after: 'ellipse(200, 220, 220, 240);' },
-      check: [/fill\s*\(\s*255\s*\)/, /(?:ellipse\s*\([^)]*\)[\s\S]*){5,}/],
-      hint: 'fill() with one number is a gray: 0 is black and 255 is white.',
+      at: { after: 'ellipse(240, 180, 60, 60);' },
+      check: /(?:ellipse\s*\([^)]*\)[\s\S]*){5,}/,
     },
     {
       title: 'Break the order on purpose', mins: 4,
       say: 'Cut your body `ellipse` line and paste it **below** the eyes. Run it. The eyes vanish, because the body painted over them. Now put it back so the eyes show again.',
     },
     {
-      title: 'Add a mouth and outlines', mins: 8,
-      say: '`stroke(r, g, b)` colors outlines, `strokeWeight(n)` sets their thickness, and `noStroke()` removes them. Give your monster a mouth using `arc(x, y, w, h, start, stop)`. Angles use `PI`, where a half circle is `PI`.',
+      title: 'A mouth', mins: 5,
+      say: '`arc(x, y, w, h, start, stop)` draws part of an oval. Angles use `PI`, where a half circle is `PI`, so `0` to `PI` is the bottom half: a smile. Add this at the end of `draw()`:',
       code: `
   // mouth
-  stroke(20);
+  fill(200, 40, 60);
+  arc(200, 270, 110, 80, 0, PI);`,
+      at: { endOf: 'function draw' },
+      check: /arc\s*\(/,
+    },
+    {
+      title: 'A bold outline', mins: 4,
+      say: '`stroke` colors a shape\'s outline and `strokeWeight` sets how thick it is. `noStroke()` turns outlines off again. Put the first two lines above the mouth\'s `fill`, and `noStroke();` below the `arc`.',
+      edits: [
+        { code: '  stroke(20);\n  strokeWeight(6);', at: { before: 'fill(200, 40, 60);' } },
+        { code: '  noStroke();', at: { after: 'arc(200, 270, 110, 80, 0, PI);' } },
+      ],
+      show: `  stroke(20);
   strokeWeight(6);
   fill(200, 40, 60);
   arc(200, 270, 110, 80, 0, PI);
   noStroke();`,
-      at: { endOf: 'function draw' },
-      check: [/(?:arc|triangle|rect|ellipse)\s*\(/, /stroke\s*\(|noStroke\s*\(/],
+      check: [/stroke\s*\(/, /noStroke\s*\(/],
     },
     {
-      title: 'Make it yours', mins: 10,
-      say: 'Change the colors and shapes so this monster looks like **nobody else\'s**. Add at least **two new features**: horns, teeth, spots, a third eye, whatever you like.',
-      reveal: true,
+      title: 'Give it horns', mins: 4,
+      say: '`triangle` draws a shape from three corners: an `x` and a `y` for each. Add two horns at the end of `draw()`:',
       code: `
   // horns
   fill(240, 200, 80);
   triangle(120, 130, 150, 120, 110, 60);
   triangle(280, 130, 250, 120, 290, 60);`,
       at: { endOf: 'function draw' },
-      check: /(?:(?:ellipse|rect|triangle|arc|line|quad)\s*\([^)]*\)[\s\S]*){8,}/,
-      hint: 'You need 8 or more shapes in total.',
+      check: /triangle\s*\([\s\S]*triangle\s*\(/,
+    },
+    {
+      title: 'Make it yours', mins: 4,
+      say: 'Add one more feature of your own, so this monster looks like **nobody else\'s**: teeth, spots, a third eye, whatever you like. Then change its colors.',
+      reveal: true,
+      code: `
+  // a third eye
+  fill(255);
+  ellipse(200, 130, 36, 36);`,
+      at: { endOf: 'function draw' },
+      check: /(?:(?:ellipse|rect|triangle|arc|line|quad)\s*\([^)]*\)[\s\S]*){9,}/,
+      hint: 'You need 9 or more shapes in total. Add one more shape at the end of draw().',
     },
   ],
   stretch: ['Use `fill(r, g, b, alpha)` with a fourth number to make see-through spots.', 'Give your monster a background scene.', 'Use `rectMode(CENTER)` and see what changes.'],

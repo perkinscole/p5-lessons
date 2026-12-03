@@ -24,11 +24,11 @@ export const CHECKS = {
     Q(11, "A map app puts a pin at (x, y). What do the two numbers say?", ["How big the pin is", "How far across and how far down", "What color the pin is"], 1, "Coordinates name a spot: across, then down."),
   ],
   t2: [
-    first(0, 'What color is this square?', ['Green', 'Blue', 'Red'], 2, 'The first number in fill is red.', 'fill(255, 0, 0);\nrect(10, 10, 20, 20);'),
-    Q(1, 'Which shape ends up on top?', ['The one drawn last', 'The one drawn first', 'The biggest one'], 0, 'Later shapes paint over earlier ones.'),
-    Q(3, 'What color is `fill(0)`?', ['White', 'Black', 'Red'], 1, 'One number is a gray. 0 is black.'),
+    first(0, 'What color is this square?', ['Green', 'Blue', 'Red'], 2, 'The three numbers are red, green, blue, in that order. Red is at full and the other two are 0.', 'fill(255, 0, 0);\nrect(10, 10, 20, 20);'),
+    Q(3, 'Which shape ends up on top?', ['The one drawn last', 'The one drawn first', 'The biggest one'], 0, 'Code runs top to bottom, and each new shape paints over what is already there. Size does not matter.'),
+    Q(2, 'What color is `fill(0)`?', ['White', 'Black', 'Red'], 1, 'One number is a gray. 0 is no light at all, which is black, and 255 is white.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(4, "You paint a wall blue, then red on top. Which color shows?", ["Blue", "Red", "Purple"], 1, "The last layer covers the ones before it, as in your code."),
+    Q(8, "You paint a wall blue, then red on top. Which color shows?", ["Blue", "Red", "Purple"], 1, "The last layer covers the ones before it, as in your code."),
   ],
   // Detours: short and optional, so two or three questions each.
   x1: [
@@ -458,18 +458,21 @@ export const CHECKS = {
     Q(7, "A game begins with `gameState` set to \"play\". What is skipped?", ["The title screen", "The game", "The ending"], 0, "draw() shows whichever screen the state names, so it goes straight to the game."),
   ],
   c5: [
-    first(1, 'What is `b` at the end?', ['2', '7', '9'], 1, 'temp held on to the 7.', 'let a = 7;\nlet b = 2;\nlet temp = a;\na = b;\nb = temp;'),
-    Q(1, 'What does `temp` do in a swap?', ['Sorts the list', 'Holds one value so it is not lost', 'Counts the bars'], 1, 'Without it, one value gets overwritten.'),
-    Q(2, 'After one sorting step, what is true?', ['The whole list is sorted', 'Nothing changed', 'The biggest score is at the front'], 2, 'Then it repeats on the rest.'),
+    // Positions follow the reworked steps; each explanation says why, and names the mix-up.
+    first(3, 'What is `b` at the end?', ['2', '7', '9'], 1, '`temp` kept the 7 safe while `a` was overwritten, so `b` gets 7. Without `temp`, both would end up as 2.', 'let a = 7;\nlet b = 2;\nlet temp = a;\na = b;\nb = temp;'),
+    Q(3, 'What does `temp` do in a swap?', ['Sorts the list', 'Holds one value so it is not lost', 'Counts the bars'], 1, 'The first assignment overwrites one of the two values. `temp` holds a copy of it so it can be put back.'),
+    Q(5, 'After one sorting step, what is true?', ['The whole list is sorted', 'Nothing changed', 'The biggest score is at the front'], 2, 'One step finishes one bar: the biggest goes to the front. The rest is sorted by repeating the step.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(7, "You go through a messy pile of cards one by one to find the ace. What is that?", ["Linear search", "Selection sort", "A swap"], 0, "Looking at every item in turn is a linear search."),
+    Q(12, "You go through a messy pile of cards one by one to find the ace. What is that?", ["Linear search", "Selection sort", "A swap"], 0, "Looking at every item in turn is a linear search. Sorting would mean putting the whole pile in order."),
+    // Added with the rework. Saved answers go by position, so this sits at the end.
+    Q(2, 'What does `findBest(0)` give back here?', ['90', '1', '2'], 1, 'It gives back the position of the biggest score, not the score. 90 is at position 1, because lists count from 0.', 'let scores = [40, 90, 60];'),
   ],
   c6: [
-    first(2, 'Does `burst` run?', ['Yes', 'Only once', 'No, the score did not rise'], 2, '10 is not greater than 10.', 'let lastScore = 10;\nlet score = 10;\nif (score > lastScore) {\n  burst(60, 24);\n}'),
-    Q(1, 'What is a particle here?', ['A small object that moves, fades, and is removed', 'A type of loop', 'A sprite file'], 0, 'Your helper file keeps a list of them.'),
-    Q(4, 'Why watch someone play without helping?', ['To see their score', 'To find what confuses a new player', 'To finish faster'], 1, 'You already know how your game works. They do not.'),
+    first(3, 'Does `burst` run?', ['Yes', 'Only once', 'No, the score did not rise'], 2, '10 is not greater than 10, so the `if` is false. `burst` only runs on a frame where the score has gone up.', 'let lastScore = 10;\nlet score = 10;\nif (score > lastScore) {\n  burst(60, 24);\n}'),
+    Q(1, 'What is a particle here?', ['A small object that moves, fades, and is removed', 'A type of loop', 'A sprite file'], 0, 'Each spark is a tiny object with a place and a life. Your helper file keeps a list of them and removes the faded ones.'),
+    Q(6, 'Why watch someone play without helping?', ['To see their score', 'To find what confuses a new player', 'To finish faster'], 1, 'You already know how your game works. A new player does not, so they show you what is unclear.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(6, "A chef asks a friend to taste a new dish before serving it. What is that like?", ["A playtest", "A particle", "A sprite"], 0, "Someone else finds what you cannot see yourself."),
+    Q(8, "A chef asks a friend to taste a new dish before serving it. What is that like?", ["A playtest", "A particle", "A sprite"], 0, "Someone else finds what you cannot see yourself."),
   ],
 };
 

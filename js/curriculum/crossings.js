@@ -522,7 +522,13 @@ function draw() {
   }
 }
 `,
+  // Reworked like the earlier lessons: a first look at the list, a look at what each new function
+  // gives back before it is built on, and one new thing a step where a step added two.
   steps: [
+    {
+      title: 'Read the list', mins: 2,
+      say: 'Press Run. Each bar is one score in the list `scores`, and its height is the score. Type `text(scores[0], 10, 20);` at the end of `draw()` to see the first score as a number. Change the `0` to `1` for the second. Then delete that line.',
+    },
     {
       title: 'Search for the best', mins: 5,
       reveal: true,
@@ -552,7 +558,11 @@ function draw() {
       ],
     },
     {
-      title: 'Swap two items', mins: 5,
+      title: 'Check it', mins: 2,
+      say: '`findBest` gives back a position, not a score. Type `text(findBest(0), 10, 20);` at the end of `draw()` and press Run. Count the bars from 0 to check that the bar at that position is the tallest. Then delete that line.',
+    },
+    {
+      title: 'Swap two items', mins: 4,
       say: 'To swap two values you need a temporary spot, just as you would need a spare cup to swap the drinks in two glasses. Add this helper.',
       code: `function swap(a, b) {
   let temp = scores[a];
@@ -563,7 +573,11 @@ function draw() {
       check: /let\s+\w+\s*=\s*\w+\[\s*\w+\s*\]/,
     },
     {
-      title: 'One sorting step', mins: 6,
+      title: 'Try a swap', mins: 2,
+      say: 'Type `swap(0, 1);` as the last line inside `setup()` and press Run a few times. The first two bars have traded places each time. Then delete that line.',
+    },
+    {
+      title: 'One sorting step', mins: 5,
       reveal: true,
       say: 'Here is **selection sort**: find the best of what is left, swap it to the front, then repeat from the next position. `sortedUpTo` marks how much of the list is finished. Press **Add the starter code**, then write the three lines that do one step.',
       edits: [
@@ -601,50 +615,49 @@ function sortStep() {
       ],
     },
     {
-      title: 'Watch it run', mins: 4,
-      say: 'Run a step every half second, so you can see each swap. Finished bars turn gold. `frameCount % 30 === 0` is true once every 30 frames.',
-      edits: [
-        { code: `
+      title: 'Run it slowly', mins: 2,
+      say: 'Run one step every half second, so you can see each swap. `frameCount % 30 === 0` is true once every 30 frames. Add this after the `background` line in `draw()`:',
+      code: `
   if (frameCount % 30 === 0) {
     sortStep();
-  }`, at: { after: 'background(25, 25, 45);' } },
-        { code: `if (i < sortedUpTo) {
-      fill(255, 210, 80);
-    } else {
-      fill(120, 170, 255);
-    }`, at: { replace: 'fill(120, 170, 255);' } },
-      ],
-      show: `// at the top of draw():
-if (frameCount % 30 === 0) {
-  sortStep();
-}
-
-// inside the loop, replacing the fill:
-if (i < sortedUpTo) {
-  fill(255, 210, 80);
-} else {
-  fill(120, 170, 255);
-}`,
+  }`,
+      at: { after: 'background(25, 25, 45);' },
       check: /frameCount\s*%/,
     },
     {
-      title: 'Count the work', mins: 4,
-      say: 'How much work does sorting take? Add a counter inside the `findBest` loop, and display it. Try 16 bars, then 32, and see how it grows. That growth is called an algorithm\'s **complexity**.',
+      title: 'Gold bars', mins: 2,
+      say: 'Every bar before `sortedUpTo` is finished. Turn those gold so you can watch the sorted part grow. Replace the `fill` line inside the loop with this:',
+      code: `if (i < sortedUpTo) {
+      fill(255, 210, 80);
+    } else {
+      fill(120, 170, 255);
+    }`,
+      at: { replace: 'fill(120, 170, 255);' },
+      check: /i\s*<\s*sortedUpTo/,
+    },
+    {
+      title: 'Count the work', mins: 2,
+      say: 'How much work does sorting take? Count every time two scores are compared. Add the counter at the top, and the line that adds 1 inside the `findBest` loop.',
       edits: [
         { code: 'let comparisons = 0;', at: { after: 'let sortedUpTo = 0;' } },
         { code: '    comparisons = comparisons + 1;', at: { after: 'for (let i = start + 1; i < scores.length; i = i + 1) {' } },
-        { code: `
-  fill(255);
-  textSize(16);
-  text("Comparisons: " + comparisons, 10, 24);`, at: { endOf: 'function draw' } },
       ],
       show: `let comparisons = 0;                // at the top
-comparisons = comparisons + 1;      // inside findBest's loop
-text("Comparisons: " + comparisons, 10, 24);   // in draw()`,
+comparisons = comparisons + 1;      // inside findBest's loop`,
+      check: /comparisons\s*=\s*comparisons\s*\+\s*1/,
+    },
+    {
+      title: 'Show the count', mins: 2,
+      say: 'You cannot see a counter until you print it. Add these lines at the end of `draw()` and watch the number climb. That growth is called an algorithm\'s **complexity**.',
+      code: `
+  fill(255);
+  textSize(16);
+  text("Comparisons: " + comparisons, 10, 24);`,
+      at: { endOf: 'function draw' },
       check: /text\s*\([^)]*\+/,
     },
     {
-      title: 'Bug hunt', mins: 4,
+      title: 'Bug hunt', mins: 3,
       reveal: true,
       say: 'Press **Add the starter code**. The total should be a number, but it says `NaN`, which means "not a number". Use `console.log` inside the loop to see the last value. Then fix the loop.',
       edits: [
@@ -674,11 +687,11 @@ text("Comparisons: " + comparisons, 10, 24);   // in draw()`,
       ],
     },
     {
-      title: 'Predict, then test', mins: 4,
+      title: 'Predict, then test', mins: 2,
       say: 'If 16 bars takes about 120 comparisons, how many do you predict for 32? Write down your guess. Change the `16` to `32`, and adjust the bar width if needed. Were you right?',
     },
     {
-      title: 'Use it somewhere new', mins: 3,
+      title: 'Use it somewhere new', mins: 2,
       say: 'Your sort puts the biggest score first. Change it so the **smallest** score ends up first. Decide which line has to change before you touch anything, then test it.',
     },
   ],
@@ -697,7 +710,7 @@ lesson({
       at: { replace: 'text("MY GAME", 200, 160);' },
     },
     {
-      title: 'Add the sparks file', mins: 3,
+      title: 'Add the sparks file', mins: 2,
       say: '**Particles** are tiny objects that burst out, fade, and vanish. The hard part is already written for you, in a file of its own. Press **Add the finished file**. Look at the tabs above your code to find it.',
       provides: { name: 'sparks.js', code: `// A finished helper file. You can use it without changing it.
 // Beyond the Summit, you can learn to write code like this yourself.
@@ -747,32 +760,37 @@ function updateSparks() {
       check: /this\.life/,
       hint: 'You only need two things from this file: burst(x, y) and updateSparks().',
     },
+    // One new thing a step: remember the old score, burst when it rises, then move the burst.
     {
-      title: 'Burst on a score', mins: 3,
-      say: 'Your game is different from everyone else\'s, but all of them have a `score`. So we watch it: when it goes up, burst! Add the variable at the top, and the code at the end of `playGame`.',
-      edits: [
-        { code: 'let lastScore = 0;\n', at: { top: true } },
-        { code: `
+      title: 'Remember the last score', mins: 1,
+      say: 'Every game in the class has a `score`. To tell when it goes up, the game must remember what it was a moment ago. Add this variable at the very top:',
+      code: 'let lastScore = 0;\n',
+      at: { top: true },
+      check: /let\s+lastScore/,
+    },
+    {
+      title: 'Burst on a score', mins: 2,
+      say: 'When `score` is bigger than `lastScore`, the player has just scored, so burst! Then `lastScore` catches up. Add this at the end of `playGame`:',
+      code: `
   // sparks when the score goes up
   if (score > lastScore) {
     burst(60, 24);
   }
   lastScore = score;
-  updateSparks();`, at: { endOf: 'function playGame' } },
-      ],
-      show: `let lastScore = 0;        // at the top
-
-// at the end of playGame():
-if (score > lastScore) {
-  burst(60, 24);
-}
-lastScore = score;
-updateSparks();`,
+  updateSparks();`,
+      at: { endOf: 'function playGame' },
       check: /\bburst\s*\([^)]*\)\s*;/,
-      hint: 'Try moving the burst to where the action happens, like an enemy or a coin. Use its position in place of 60, 24.',
+      hint: 'It goes inside playGame, just above its closing }.',
     },
     {
-      title: 'Make a plan card', mins: 7,
+      title: 'Move the burst', mins: 2,
+      say: 'The two numbers in `burst` are where the sparks appear. Right now that is the top corner, by the score. Change them so the sparks burst from your player.',
+      code: '    burst(playerX, playerY);',
+      at: { replace: 'burst(60, 24);' },
+      check: /\bburst\s*\(\s*player/,
+    },
+    {
+      title: 'Make a plan card', mins: 6,
       reveal: true,
       say: 'Your game needs **one new feature** that no lesson showed you. Press **Add the starter code**, then fill in your plan: what it is, what the player does, and which code you will change.',
       code: `let myPlan = {
