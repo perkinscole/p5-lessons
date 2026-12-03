@@ -653,6 +653,42 @@ function* buildWorld(myPath) {
     if (kind !== 'rock' && (H[y * w + x] >= Math.min(far.rock, far.snow || 999) || grain(k, 4, 43) > far.woods + 0.35)) continue;
     standing.push({ x: x * ART, z: depthOf(y * ART), lift: H[y * w + x], grow: Math.min(1.5, (GROW[kind] || 1) * 1.15), art: spritePixels(kind, k % 3) });
   }
+  // Each detour's hill gets a little life of its own: a few trees on its slopes and around its
+  // foot, and two or three small things that suit it. The teacher asked for this after the hills
+  // looked bare. Places are picked by number, so the hill looks the same on every visit.
+  const NEAR_DETOUR = { den: ['bigshroom', 'mushroom', 'rock'], easel: ['oak', 'sign', 'pumpkin'], kennel: ['oak', 'haystack', 'well'], speaker: ['pine', 'boulder', 'rock'], bandstand: ['maple', 'flag', 'pumpkin'] };
+  // A detour hill is all steps, so the usual rule (level ground for several cells round) leaves it
+  // bare. Here a thing may stand on any ledge three cells wide that is clear of the path.
+  const mayPerch = (x, y) => {
+    if (!inside(x - 1, y) || !inside(x + 1, y)) return false;
+    const i = y * w + x;
+    if (wet[i] || shut[i] || yard[i] || made[i] || deck[i]) return false;
+    if (H[i - 1] !== H[i] || H[i + 1] !== H[i]) return false;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) if (inside(x + dx, y + dy) && road[(y + dy) * w + x + dx]) return false;
+    return true;
+  };
+  nodes.filter((n) => n.side).forEach((n, which) => {
+    const c = at(n);
+    const cx = Math.round(c.x / ART); const cy = Math.round(c.y / ART);
+    const own = NEAR_DETOUR[(sideTrail(n.id) || {}).stop] || ['oak', 'rock', 'sign'];
+    let trees = 0; let extras = 0;
+    const taken = [];
+    for (let k = 0; k < 160 && trees + extras < 11; k++) {
+      const x = cx + Math.round((grain(k, which, 71) - 0.5) * 34);
+      const y = cy + Math.round((grain(k, which, 72) - 0.55) * 46);
+      // Not on the stop itself, where the building and the characters stand.
+      if (Math.abs(x - cx) < 5 && y > cy - 9 && y < cy + 4) continue;
+      const wantTree = grain(k, which, 73) < 0.6;
+      if (wantTree ? trees >= 7 : extras >= 4) continue;
+      const kind = wantTree ? (k % 3 ? WOODS[lands[Math.max(0, Math.min(w - 1, x))]] : own[0]) : own[1 + (k % 2)];
+      if (!mayPerch(x, y)) continue;
+      // Not two things on top of each other.
+      if (taken.some((t) => Math.abs(t.x - x) < 4 && Math.abs(t.y - y) < 3)) continue;
+      taken.push({ x, y });
+      standing.push({ x: x * ART, z: depthOf(y * ART), lift: H[y * w + x], grow: Math.min(1.5, (GROW[kind] || 1) * (wantTree ? 1.1 : 1)), art: spritePixels(kind, k % 3) });
+      if (wantTree) trees++; else extras++;
+    }
+  });
   // A flag flies from each keep.
   for (const b of built) if (b.kind === 'castle') { const cx = b.x + (CASTLE * BLOCK) / 2; const cy = b.y + (CASTLE * BLOCK) / 2; standing.push({ x: cx * ART, z: depthOf(cy * ART), lift: H[cy * w + cx], grow: 1.6, art: spritePixels('flag', 0) }); }
   standing.sort((a, b) => a.z - b.z);
