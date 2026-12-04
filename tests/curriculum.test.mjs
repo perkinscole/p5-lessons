@@ -1058,6 +1058,10 @@ test('the growth quiz is short, fair and tied to real standards, and its report 
   assert.equal(r.average.postPaired, 75);
   assert.equal(r.average.pre, 38, 'the plain average counts everyone who took it');
   assert.equal(r.improved, 1);
+  // The goal, as in the teacher's other apps: 80% after, or 30 points of growth. Ari went 4 to 12 of 16 (+50 points).
+  assert.deepEqual(r.goal, { bar: 13, gain: 5 });
+  assert.equal(r.met, 1);
+  assert.deepEqual(r.people.map((p) => p.met), [true, null, null]);
   assert.equal(r.standards.length, perStandard.size);
   assert.ok(r.standards.every((s) => s.text === standardByCode(s.code).text), 'standards are quoted as written');
   assert.ok(r.hasPost && r.reteach.length > 0 && r.stuck.length > 0);
@@ -1068,8 +1072,8 @@ test('the growth quiz is short, fair and tied to real standards, and its report 
   // The report to hand in has no names; the score sheet for the teacher does.
   const report = growthMarkdown(r, 'Period 3', '2026-12-04');
   assert.ok(!report.includes('Ari') && !report.includes('Bea'));
-  assert.ok(report.includes('Improved: 1 of 1') && report.includes('6-8.CT.d.5'));
-  assert.ok(growthCSV(r, { c: 'Period 3' }).includes('"Period 3","Ari M","4","12"'));
+  assert.ok(report.includes('Improved: 1 of 1') && report.includes('Met the goal (80% or more after, or 30 or more points of growth): 1 of 1') && report.includes('6-8.CT.d.5'));
+  assert.ok(growthCSV(r, { c: 'Period 3' }).includes('"Period 3","Ari M","4","12","16","25","75","8","yes"'));
   assert.deepEqual(growthReport([], []).counts, { students: 0, pre: 0, post: 0, both: 0 });
 });
 
