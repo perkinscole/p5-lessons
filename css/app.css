@@ -1510,3 +1510,34 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .node.detour.open .node-box { fill: var(--sun); }
 .pin.detour .pin-badge:not(:empty) { font-size: 12px; }
 .node.detour .node-mark { font-size: 15px; }
+/* The growth quiz: the student's quiz and the teacher's report. */
+.diag-page { max-width: 720px; margin: 24px auto; }
+.diag-card { padding: 22px 24px; }
+.diag-rules { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 1.05rem; }
+.diag-progress { display: grid; gap: 6px; font-weight: 700; font-size: .9rem; }
+.diag-bar { height: 10px; border: 2px solid var(--line); border-radius: 6px; background: var(--paper-2); overflow: hidden; }
+.diag-bar i { display: block; height: 100%; background: var(--accent); }
+.diag-q { font: 700 1.3rem/1.35 var(--font-body); margin: 4px 0 0; }
+.diag-code { margin: 0; padding: 12px 14px; background: #1f1b3a; color: #f4f1ff; border-radius: 6px; font: 1rem/1.5 var(--font-mono, monospace); overflow-x: auto; white-space: pre; }
+.diag-code.small { font-size: .78rem; padding: 6px 8px; margin-top: 4px; }
+.diag-options { display: grid; gap: 8px; }
+.diag-option { text-align: left; padding: 12px 14px; border: 3px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: 1.05rem/1.35 var(--font-body); cursor: pointer; }
+.diag-option:hover, .diag-option:focus-visible { background: var(--paper-2); }
+.diag-option[aria-checked='true'] { background: var(--sun); color: #2b2350; font-weight: 700; }
+.diag-option.unsure { border-style: dashed; }
+.diag-result { font: 700 1.25rem/1.4 var(--font-body); }
+.growth-facts { display: flex; flex-wrap: wrap; gap: 10px; }
+.growth-facts > div { border: 3px solid var(--line); border-radius: 8px; padding: 8px 14px; display: grid; background: var(--paper-2); }
+.growth-facts strong { font: 400 1.5rem var(--font-display); }
+.growth-facts span { font-size: .85rem; }
+.growth-table td { white-space: nowrap; }
+.growth-table th { text-align: left; font-weight: 400; }
+.growth-bar { display: inline-block; vertical-align: middle; width: 70px; height: 9px; margin-left: 8px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--card); }
+.growth-bar i { display: block; height: 100%; }
+.growth-bar i.pre { background: #9aa5b5; }
+.growth-bar i.post { background: #1d8f58; }
+.growth-list { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+/* Long standard text wraps, so the numbers beside it stay on screen. */
+.growth-table { width: 100%; table-layout: auto; }
+.growth-table th[scope='row'] { white-space: normal; min-width: 14em; max-width: 34em; }
+.growth-table th[scope='row'] div { white-space: normal; }

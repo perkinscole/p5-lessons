@@ -230,6 +230,44 @@ test('work waiting in every class comes as one light list, only for the teacher 
   assert.deepEqual(other('waitingWork'), []);
 });
 
+test('the growth quiz: owed at sign-in, handed in once, and only the class\'s own teacher sees it', () => {
+  const { teacher, other, ari, bea, zed, cls } = setup();
+  // Every student owes the pre quiz until they hand it in.
+  assert.equal(ari('session').diag, 'pre');
+  denied(() => ari('diagnosticResults', cls.id));
+  denied(() => ari('setDiagnostic', cls.id, 'off'));
+  const sent = ari('submitDiagnostic', 'pre', { q1: 2, q2: -1, q3: 99, evil: 1, q4: '=BAD()' });
+  assert.equal(sent.saved, true);
+  assert.equal(sent.pre, null);
+  assert.equal(ari('session').diag, '');
+  assert.equal(bea('session').diag, 'pre');
+  // A second press changes nothing, and junk never reaches the Sheet.
+  ari('submitDiagnostic', 'pre', { q1: 0 });
+  let got = teacher('diagnosticResults', cls.id);
+  assert.equal(got.rows.length, 1);
+  assert.deepEqual(got.rows[0].answers, { q1: 2, q2: -1 });
+  assert.throws(() => ari('submitDiagnostic', 'final', {}));
+  // The teacher opens the post quiz: now that is what is owed, and the student gets their first answers back to compare.
+  denied(() => other('setDiagnostic', cls.id, 'post'));
+  denied(() => other('diagnosticResults', cls.id));
+  assert.equal(teacher('setDiagnostic', cls.id, 'post').diag, 'post');
+  assert.equal(ari('session').diag, 'post');
+  assert.deepEqual(ari('submitDiagnostic', 'post', { q1: 2, q2: 1 }).pre, { q1: 2, q2: -1 });
+  assert.equal(ari('session').diag, '');
+  got = teacher('diagnosticResults');
+  assert.deepEqual(got.rows.map((r) => r.kind).sort(), ['post', 'pre']);
+  assert.ok(got.classes.every((c) => c.id === cls.id || c.id !== undefined));
+  assert.ok(!JSON.stringify(got).includes('@'), 'no emails in the results');
+  // Another teacher's results hold none of this class, and their own student is asked too.
+  assert.equal(other('diagnosticResults').rows.length, 0);
+  assert.equal(zed('session').diag, 'pre');
+  // Off means nobody is asked. Anything else typed in is the pre quiz.
+  teacher('setDiagnostic', cls.id, 'off');
+  assert.equal(bea('session').diag, '');
+  assert.equal(teacher('setDiagnostic', cls.id, '=EVIL()').diag, '');
+  assert.equal(bea('session').diag, 'pre');
+});
+
 test('the class board gives dates for achievements, and still no private details', () => {
   const { ari, cls } = setup();
   const b = ari('classBoard', cls.id).find((s) => s.display_name === 'Bea T');

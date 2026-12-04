@@ -22,7 +22,12 @@ const SCHEMA = {
   Teachers: ['email', 'display_name', 'created_at'],
   // music_open: the teacher lets students use the Music Maker. Blank means closed.
   // world_mode: Trail Quest is '' (closed), 'earned' (minutes from lessons), or 'free' (open to all).
-  Classes: ['id', 'teacher_email', 'name', 'created_at', 'music_open', 'world_mode', 'world_mins'],
+  // diag: which growth quiz students owe at sign-in. Blank is the pre quiz, 'post' the post quiz, 'off' neither.
+  // It is last, where older rows have nothing.
+  Classes: ['id', 'teacher_email', 'name', 'created_at', 'music_open', 'world_mode', 'world_mins', 'diag'],
+  // The growth quiz: one row each time a student hands it in. answers is { q1: 2, q2: -1, ... }, where
+  // -1 is "I don't know yet". Nothing here is a grade, and it is never read for points or badges.
+  Diagnostics: ['student_id', 'class_id', 'kind', 'answers', 'at'],
   // What a student thought of a lesson. The teacher sees these added up, without names.
   Ratings: ['student_id', 'class_id', 'lesson_id', 'stars', 'confusing', 'step', 'comment', 'updated_at', 'hardest', 'better'],
   // A student marking one step or check question as confusing, and each time they asked for help.
@@ -60,7 +65,7 @@ const SCHEMA = {
 };
 const NUMBERS = new Set(['best_floor', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
 const BOOLEANS = new Set(['run_free', 'auto_ok', 'shared', 'published', 'started', 'music_open']);
-const OBJECTS = new Set(['extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent']);
+const OBJECTS = new Set(['answers', 'extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent']);
 const PATHS = ['platformer', 'adventure', 'arcade', 'mind'];
 const ML5_PARTS = 0; // Set by the build: how many ML5_n files it made.
 
@@ -120,7 +125,7 @@ function route_(me, routes, method, args) {
   }
 }
 
-const TEACHER_READS = new Set(['listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'getWorkFull', 'getClassPlan', 'classroomWork',
+const TEACHER_READS = new Set(['listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
   'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
 const BOARD_WRITES = new Set(['updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
@@ -213,9 +218,77 @@ function sessionFor_(me) {
     return { role: 'teacher', teacher: { id: me.email, display_name: me.teacher.display_name, owner } };
   }
   if (me.role === 'student') {
-    return { role: 'student', student: publicStudent_(me.student), class: rows_('Classes').find((c) => c.id === me.student.class_id) };
+    const cls = rows_('Classes').find((c) => c.id === me.student.class_id);
+    return { role: 'student', student: publicStudent_(me.student), class: cls, diag: diagDue_(me.student, cls) };
   }
   return { role: null, email: me.email };
+}
+
+// The growth quiz -----------------------------------------------------------------------------------
+// A short quiz before the unit and again after it, for the teacher's student learning goal. The
+// questions and their answers live in the browser's code (js/curriculum/diagnostic.js); the server
+// only keeps what each student chose, so the report is worked out on the teacher's screen.
+
+const diagKey_ = (studentId) => `diag:${sheetId_}:${studentId}`;
+/** Which of the two quizzes a student has handed in, as 'pre', 'post', 'pre,post' or ''. */
+function diagDone_(studentId) {
+  let cache = null;
+  try { cache = CacheService.getScriptCache(); const got = cache.get(diagKey_(studentId)); if (got !== null && got !== undefined) return got === '-' ? '' : got; } catch (_) { cache = null; }
+  // One student's rows only, found by Sheets' own search.
+  const kinds = [...new Set(findRows_('Diagnostics', 'student_id', studentId).map((n) => readRow_('Diagnostics', n).kind))].filter((k) => k === 'pre' || k === 'post').sort().join(',');
+  try { if (cache) cache.put(diagKey_(studentId), kinds || '-', 21600); } catch (_) { /* Then it is looked up again next time. */ }
+  return kinds;
+}
+/** The quiz a student must take before anything else: 'pre', 'post' or ''. */
+function diagDue_(student, cls) {
+  // The pretend student of a teacher's Student view is never asked.
+  if (!cls || String(cls.teacher_email || '').indexOf('preview:') === 0) return '';
+  const mode = cls.diag || '';
+  if (mode === 'off') return '';
+  const done = diagDone_(student.id).split(',');
+  if (mode === 'post') return done.includes('post') ? '' : 'post';
+  return done.includes('pre') ? '' : 'pre';
+}
+function cleanDiag_(answers) {
+  const out = {};
+  for (const key of Object.keys(answers && typeof answers === 'object' ? answers : {}).slice(0, 60)) {
+    const v = Number(answers[key]);
+    if (/^q\d{1,2}$/.test(key) && Number.isInteger(v) && v >= -1 && v <= 5) out[key] = v;
+  }
+  return out;
+}
+function submitDiagnostic_(me, kind, answers) {
+  if (kind !== 'pre' && kind !== 'post') throw new Error('Unknown quiz.');
+  const clean = cleanDiag_(answers);
+  return withLock_(() => {
+    const mine = findRows_('Diagnostics', 'student_id', me.student.id).map((n) => readRow_('Diagnostics', n));
+    // Handed in once. A second press, or a second tab, changes nothing.
+    if (!mine.some((r) => r.kind === kind)) insert_('Diagnostics', { student_id: me.student.id, class_id: me.student.class_id, kind, answers: clean, at: now_() });
+    try { CacheService.getScriptCache().remove(diagKey_(me.student.id)); } catch (_) { /* It lapses by itself. */ }
+    const pre = mine.find((r) => r.kind === 'pre');
+    // After the post quiz the student sees their own two scores side by side.
+    return { saved: true, pre: kind === 'post' && pre ? pre.answers : null };
+  });
+}
+/** Every class this teacher owns, or one of them: who is in it and what each student chose. */
+function diagnosticResults_(me, classId) {
+  const classes = classId ? [ownedClass_(me, classId)] : rows_('Classes').filter((c) => c.teacher_email === me.email);
+  const ids = new Set(classes.map((c) => c.id));
+  const students = rows_('Students').filter((s) => ids.has(s.class_id));
+  const mine = new Set(students.map((s) => s.id));
+  return {
+    classes: classes.map((c) => ({ id: c.id, name: c.name, diag: c.diag || '' })),
+    students: students.map((s) => ({ id: s.id, class_id: s.class_id, display_name: s.display_name })),
+    rows: rows_('Diagnostics').filter((r) => mine.has(r.student_id)).map((r) => ({ student_id: r.student_id, kind: r.kind, answers: r.answers, at: r.at })),
+  };
+}
+function setDiagnostic_(me, classId, mode) {
+  return withLock_(() => {
+    const cls = ownedClass_(me, classId);
+    const diag = mode === 'post' || mode === 'off' ? mode : '';
+    update_('Classes', { ...cls, diag });
+    return { diag };
+  });
 }
 
 // Storage -----------------------------------------------------------------------------------------
@@ -1650,6 +1723,8 @@ const TEACHER_ROUTES = {
   markHelped: markHelped_,
   setStudentExtras: setStudentExtras_,
   giveXP: giveXP_,
+  diagnosticResults: diagnosticResults_,
+  setDiagnostic: setDiagnostic_,
   setWorld: (me, id, opts) => withLock_(() => {
     const cls = ownedClass_(me, id);
     const mode = opts && (opts.mode === 'earned' || opts.mode === 'free') ? opts.mode : '';
@@ -2532,6 +2607,7 @@ function previewReset_(me) {
 }
 
 const STUDENT_ROUTES = {
+  submitDiagnostic: submitDiagnostic_,
   translate: translate_,
   reportBug: reportBug_,
   rateLesson: rateLesson_,

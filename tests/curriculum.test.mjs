@@ -1023,6 +1023,56 @@ test('a student is told about work sent back and feedback they have not seen, an
   assert.deepEqual(noticesFrom(undefined, null), { returned: [], fresh: [], stamp: {} });
 });
 
+test('the growth quiz is short, fair and tied to real standards, and its report adds up', async () => {
+  const { QUESTIONS, scoreOf, cleanAnswers, shuffledOptions, growthReport, growthCSV, growthMarkdown } = await import('../js/curriculum/diagnostic.js');
+  const { standardByCode } = await import('../js/curriculum/alignment.js');
+  assert.ok(QUESTIONS.length >= 12 && QUESTIONS.length <= 20, 'about ten minutes');
+  assert.equal(new Set(QUESTIONS.map((q) => q.id)).size, QUESTIONS.length);
+  const perStandard = new Map();
+  for (const q of QUESTIONS) {
+    assert.ok(standardByCode(q.standard), `${q.id}: ${q.standard} is not a real standard`);
+    assert.ok(q.q.split(/\s+/).length <= 22, `${q.id}: question too long`);
+    assert.ok(q.options.length === 3 && q.answer >= 0 && q.answer < 3, `${q.id}: three choices and one answer`);
+    assert.ok(q.code.split('\n').length <= 6, `${q.id}: too much code to read`);
+    perStandard.set(q.standard, (perStandard.get(q.standard) || 0) + 1);
+  }
+  for (const [code, n] of perStandard) assert.equal(n, 2, `${code} has ${n} questions`);
+  // The right answer is not always in the same place, and the mixing is the same each time for one student.
+  for (const i of [0, 1, 2]) assert.ok(QUESTIONS.filter((q) => q.answer === i).length >= 2);
+  assert.deepEqual(shuffledOptions(QUESTIONS[0], 'ari'), shuffledOptions(QUESTIONS[0], 'ari'));
+  assert.deepEqual([...shuffledOptions(QUESTIONS[0], 'ari')].sort(), [0, 1, 2]);
+  assert.ok(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((s) => shuffledOptions(QUESTIONS[0], s).join(''))).size > 1);
+  // Scoring: "I don't know yet" and a skipped question are both not right, and junk is dropped.
+  const all = Object.fromEntries(QUESTIONS.map((q) => [q.id, q.answer]));
+  assert.deepEqual(scoreOf(all), { right: QUESTIONS.length, total: QUESTIONS.length, answered: QUESTIONS.length });
+  assert.equal(scoreOf({ q1: -1 }).right, 0);
+  assert.deepEqual(cleanAnswers({ q1: 2, q2: 9, nope: 1, q3: 'x' }), { q1: 2 });
+  // A class of three: one grows, one took only the pre quiz, one took neither.
+  const some = (n) => Object.fromEntries(QUESTIONS.map((q, i) => [q.id, i < n ? q.answer : -1]));
+  const students = [{ id: 'a', class_id: 'c', display_name: 'Ari M' }, { id: 'b', class_id: 'c', display_name: 'Bea T' }, { id: 'z', class_id: 'c', display_name: 'Zed' }];
+  const rows = [{ student_id: 'a', kind: 'pre', answers: some(4), at: '1' }, { student_id: 'a', kind: 'post', answers: some(12), at: '2' }, { student_id: 'b', kind: 'pre', answers: some(8), at: '1' }, { student_id: 'x', kind: 'pre', answers: some(16), at: '1' }];
+  const r = growthReport(students, rows);
+  assert.deepEqual(r.counts, { students: 3, pre: 2, post: 1, both: 1 });
+  assert.equal(r.average.gain, 8);
+  assert.equal(r.average.prePaired, 25);
+  assert.equal(r.average.postPaired, 75);
+  assert.equal(r.average.pre, 38, 'the plain average counts everyone who took it');
+  assert.equal(r.improved, 1);
+  assert.equal(r.standards.length, perStandard.size);
+  assert.ok(r.standards.every((s) => s.text === standardByCode(s.code).text), 'standards are quoted as written');
+  assert.ok(r.hasPost && r.reteach.length > 0 && r.stuck.length > 0);
+  assert.ok(r.people.every((p) => p.preAnswers === undefined), 'the report does not carry raw answers');
+  // Before any post quiz, it says where the class starts lowest.
+  const early = growthReport(students, rows.filter((x) => x.kind === 'pre'));
+  assert.ok(!early.hasPost && early.reteach.length === 3 && early.stuck.length === 0);
+  // The report to hand in has no names; the score sheet for the teacher does.
+  const report = growthMarkdown(r, 'Period 3', '2026-12-04');
+  assert.ok(!report.includes('Ari') && !report.includes('Bea'));
+  assert.ok(report.includes('Improved: 1 of 1') && report.includes('6-8.CT.d.5'));
+  assert.ok(growthCSV(r, { c: 'Period 3' }).includes('"Period 3","Ari M","4","12"'));
+  assert.deepEqual(growthReport([], []).counts, { students: 0, pre: 0, post: 0, both: 0 });
+});
+
 test('the cheat sheet explains every built-in command the lessons use, once, under the lesson that taught it', async () => {
   const { CODE, NOT_LISTED, cheatSheet, tokensIn, namesMadeIn, codeIn } = await import('../js/curriculum/cheats.js');
   // Names the lessons make themselves are not commands to explain.

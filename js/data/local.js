@@ -96,7 +96,12 @@ export function createLocalStore() {
     if (s.role === 'teacher') return { role: 'teacher', teacher: clone(db.teachers.find((t) => t.id === s.id)) };
     const st = db.students.find((x) => x.id === s.id);
     if (!st) return null;
-    return { role: 'student', student: publicStudent(st), class: clone(db.classes.find((c) => c.id === st.class_id)) };
+    const cls = db.classes.find((c) => c.id === st.class_id);
+    // The growth quiz a student still owes, as on the server.
+    const done = (db.diagnostics || []).filter((r) => r.student_id === st.id).map((r) => r.kind);
+    const mode = (cls && cls.diag) || '';
+    const diag = mode === 'off' ? '' : mode === 'post' ? (done.includes('post') ? '' : 'post') : (done.includes('pre') ? '' : 'pre');
+    return { role: 'student', student: publicStudent(st), class: clone(cls), diag };
   };
   const mine = () => db.students.find((x) => x.id === readSession()?.id);
   const withGrade = (w) => ({ ...clone(w), grade: clone(db.grades.find((g) => g.work_id === w.id) || null) });
@@ -322,6 +327,31 @@ export function createLocalStore() {
       return clone(db.students.filter((s) => s.class_id === st.class_id && world[s.id]?.ghost && world[s.id].ghost_seed === Number(seed))
         .sort((a, b) => world[b.id].best - world[a.id].best).slice(0, 5)
         .map((s) => ({ id: s.id, display_name: s.display_name, avatar: s.avatar, best: world[s.id].best, path: world[s.id].ghost })));
+    },
+    async submitDiagnostic(kind, answers) {
+      const sid = readSession().id;
+      const st = db.students.find((x) => x.id === sid);
+      db.diagnostics = db.diagnostics || [];
+      const mine = db.diagnostics.filter((r) => r.student_id === sid);
+      if (!mine.some((r) => r.kind === kind)) db.diagnostics.push({ student_id: sid, class_id: st.class_id, kind, answers: clone(answers), at: now() });
+      save();
+      const pre = mine.find((r) => r.kind === 'pre');
+      return { saved: true, pre: kind === 'post' && pre ? clone(pre.answers) : null };
+    },
+    async diagnosticResults(classId) {
+      const classes = db.classes.filter((c) => c.teacher_id === readSession()?.id && (!classId || c.id === classId));
+      const ids = new Set(classes.map((c) => c.id));
+      const students = db.students.filter((s) => ids.has(s.class_id));
+      const mine = new Set(students.map((s) => s.id));
+      return { classes: classes.map((c) => ({ id: c.id, name: c.name, diag: c.diag || '' })), students: students.map((s) => ({ id: s.id, class_id: s.class_id, display_name: s.display_name })),
+        rows: clone((db.diagnostics || []).filter((r) => mine.has(r.student_id))) };
+    },
+    async setDiagnostic(id, mode) {
+      const c = db.classes.find((x) => x.id === id && x.teacher_id === readSession()?.id);
+      if (!c) throw new Error('That class was not found.');
+      c.diag = mode === 'post' || mode === 'off' ? mode : '';
+      save();
+      return { diag: c.diag };
     },
     async setMusicOpen(id, open) {
       const c = db.classes.find((x) => x.id === id && x.teacher_id === readSession()?.id);

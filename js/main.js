@@ -1,4 +1,5 @@
 // App shell and router.
+import { viewDiagnostic, viewGrowth } from './views/diagnostic.js';
 import { getLesson } from './curriculum/engine.js';
 import { h, clear, attempt, toast, loading, modal } from './ui.js';
 import { createLocalStore } from './data/local.js';
@@ -43,7 +44,7 @@ const STUDENT_ROUTES = [
 ];
 const TEACHER_ROUTES = [
   [/^\/project\/([\w-]+)$/, viewProject],
-  [/^\/$/, viewTeacherHome], [/^\/feedback$/, viewAllFeedback], [/^\/class\/([\w-]+)(?:\/(\w+))?$/, viewClass], [/^\/review\/([\w-]+)$/, viewReview],
+  [/^\/$/, viewTeacherHome], [/^\/feedback$/, viewAllFeedback], [/^\/growth$/, viewGrowth], [/^\/class\/([\w-]+)(?:\/(\w+))?$/, viewClass], [/^\/review\/([\w-]+)$/, viewReview],
   [/^\/curriculum$/, viewCurriculum], [/^\/materials\/(\w+)(?:\/(\w+))?(?:\/(\w+))?$/, viewMaterials], [/^\/standards$/, viewStandards], [/^\/lesson\/(\w+)(?:\/(\w+))?$/, viewLesson], [/^\/sprites$/, viewSprites], [/^\/sounds$/, viewSounds],
   [/^\/arcade\/([\w-]+)$/, viewArcade], [/^\/map\/([\w-]+)$/, viewMap],
 ];
@@ -258,6 +259,14 @@ export async function render() {
 
   if (!app.session) {
     clear(root).append(store.mode === 'local' ? viewLogin() : viewNoAccess());
+    return;
+  }
+
+  // A student who owes the growth quiz takes it before anything else, whatever page they asked for.
+  // The teacher asked for this so that every student is measured, at the start and at the end.
+  if (app.session.role === 'student' && app.session.diag && !app.session.preview) {
+    clearInterval(noticeTimer);
+    clear(root).append(store.mode === 'local' ? demoBanner() : '', h('main.page', viewDiagnostic(app.session.diag, () => { app.session.diag = ''; render(); })));
     return;
   }
 
