@@ -234,6 +234,8 @@ export async function viewLesson(main, id, previewPath) {
   }
 
   const approved = isStudent && work?.status === 'approved';
+  // main.js reads this: a lesson locked as approved is opened again if the teacher sends it back.
+  app.openLesson = { id, locked: approved };
   // Group projects: each file has its own keyboard, so group members can work at the same time in
   // different files. holders says who is editing each file right now.
   let holders = (team && team.holders) || {};
@@ -695,7 +697,13 @@ export async function viewLesson(main, id, previewPath) {
       const typed = squash(mainDoc.getLine(line));
       const want = squash(target);
       if (typed === want) continue;
-      if (!want.startsWith(typed)) { ghost(line, `   ✗ should be: ${target.trim()}`, true); return; }
+      // A finished line with the same command but the student's own color or numbers is right too.
+      // Marking it red told students their working code was wrong.
+      if (want.includes('(') && /\)\s*;?$/.test(typed) && typed.split('(')[0] === want.split('(')[0]) continue;
+      if (!want.startsWith(typed)) {
+        if (typing.step.check && stepPasses(typing.step, allCode())) { stopTyping(); return; }
+        ghost(line, `   ✗ should be: ${target.trim()}`, true); return;
+      }
       let pos = 0;
       for (let seen = 0; pos < target.length && seen < typed.length; pos++) if (!/\s/.test(target[pos])) seen++;
       ghost(line, typed ? target.slice(pos) : target.trim());
@@ -712,7 +720,7 @@ export async function viewLesson(main, id, previewPath) {
     let at = place.how === 'after' ? place.line : place.how === 'end' ? count : place.line - 1;
     if (at >= count) { mainDoc.replaceRange(`\n${indent}`, { line: count - 1, ch: mainDoc.getLine(count - 1).length }); at = mainDoc.lineCount() - 1; } else mainDoc.replaceRange(`${indent}\n`, { line: at, ch: 0 });
     // The editor normally adds a closing bracket for you. Here every character shown gets typed, so it is off for now.
-    typing = { handle: mainDoc.getLineHandle(at), end: at + 1 < mainDoc.lineCount() ? mainDoc.getLineHandle(at + 1) : null, targets, closers: cm.getOption('autoCloseBrackets') };
+    typing = { step, handle: mainDoc.getLineHandle(at), end: at + 1 < mainDoc.lineCount() ? mainDoc.getLineHandle(at + 1) : null, targets, closers: cm.getOption('autoCloseBrackets') };
     cm.setOption('autoCloseBrackets', false);
     cm.setCursor({ line: at, ch: mainDoc.getLine(at).length });
     cm.scrollIntoView({ line: at, ch: 0 }, 80);

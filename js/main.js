@@ -224,6 +224,13 @@ function tellStudent(works, path, main) {
   const bars = [];
   // A lesson page shows its own feedback, so the lesson that is open is not announced over itself.
   const open = (path.match(/^\/lesson\/(\w+)/) || [])[1];
+  // The open lesson was approved, so its editor is locked, and has now been sent back: load it
+  // again so it can be edited. A student reported being unable to change returned work.
+  if (open && app.openLesson && app.openLesson.id === open && app.openLesson.locked && returned.some((w) => w.lesson_id === open)) {
+    app.openLesson = null;
+    render();
+    return 'left';
+  }
   const back = returned.filter((w) => w.lesson_id !== open);
   if (back.length) {
     const w = back[0];

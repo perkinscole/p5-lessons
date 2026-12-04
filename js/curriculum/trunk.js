@@ -524,9 +524,10 @@ function draw() {
 bounces = bounces + 1;   // inside your if
 
 text("Bounces: " + bounces, 10, 26);   // in draw()`,
-      // The two readouts from earlier steps already use text with a +, so this needs a third.
-      check: /(?:text\s*\([^)]*\+[\s\S]*){3,}/,
-      hint: 'Use "Bounces: " + yourVariable as the text.',
+      // A variable that goes up by 1 and is shown with text, in either order. It once counted three
+      // text lines with a +, which failed a correct text(bounces, ...) and anyone who had deleted a readout.
+      check: /(\w+)\s*(?:=\s*\1\s*\+\s*1\b|\+=\s*1\b|\+\+)[\s\S]*text\s*\([^;]*\b\1\b|text\s*\([^;]*?\b([a-zA-Z_]\w*)\b[^;]*;[\s\S]*\b\2\s*(?:=\s*\2\s*\+\s*1\b|\+=\s*1\b|\+\+)/,
+      hint: 'Three lines: make the variable at the top, add 1 to it inside the if, and show it with text.',
     },
     {
       title: 'Bug hunt', mins: 3,
