@@ -108,7 +108,7 @@ export async function viewHome() {
     app.session.student.extras && app.session.student.extras.wizard && !app.session.preview && wizardCard(),
     cls.world_mode && h('a.card.quest-card', { href: '#/quest' }, h('strong', '🗺️ Trail Quest'), h('span', cls.world_mode === 'free' ? 'Open now. Play as your character!' : 'Spend the play time your lessons earned.'), h('span.btn.small', 'Play')),
     sideTrails.length > 0 && h('section.card.stack.detours', h('h2', sideTrails.length === 1 ? '🧭 A detour is open' : '🧭 Detours are open'), h('p.muted.small', 'Optional. Each one is short, and earns extra XP and a badge.'),
-      sideTrails.map((t) => h('a.detour-card', { href: `#/lesson/${t.id}` }, h('strong', { translate: 'no' }, getLesson(t.id).title), h('span.small.muted', ` · about ${getLesson(t.id).mins} minutes`), h('span.detour-hook', getLesson(t.id).hook)))),
+      sideTrails.map((t) => h('a.detour-card', { href: `#/lesson/${t.id}` }, h('span.detour-card-icon', { 'aria-hidden': 'true' }, t.icon || '🧭'), h('strong', { translate: 'no' }, getLesson(t.id).title), h('span.small.muted', ` · about ${getLesson(t.id).mins} minutes`), h('span.detour-hook', getLesson(t.id).hook), h('span.detour-card-go', 'Take the detour ➜')))),
     returned.length > 0 && h('section.card.stack.alert', h('h2', 'Your teacher asked for changes'), returned.map((w) => h('a.row.linkrow', { href: `#/lesson/${w.lesson_id}` }, h('strong', getLesson(w.lesson_id).title), h('span', w.grade?.feedback || 'Open it to see what to fix.')))),
     h('section.card.stack',
       h('h2', 'Badges'),

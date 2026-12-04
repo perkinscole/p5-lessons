@@ -1,7 +1,7 @@
 // The workspace: lesson steps on the left, code in the middle, the running game on the right.
 import { h, clear, md, toast, attempt, modal, debounce, confirmBox } from '../ui.js';
 import { app, go, noticeWorks } from '../main.js';
-import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, shownCode } from '../curriculum/engine.js';
+import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode } from '../curriculum/engine.js';
 import { checksFor } from '../curriculum/checks.js';
 import { explainError, warnings } from '../game/debug.js';
 import { ratingBox, confusingButton, helpBox } from './feedback.js';
@@ -9,7 +9,7 @@ import { openCheatSheet, lessonsSoFar } from './cheats.js';
 import { openCodeCards } from './cards.js';
 import { chime, sparkle, pop, countUp, markCelebrated, correct, incorrect, splash, popBadge, popRank, flyXP, gainXP } from '../celebrate.js';
 import { downloadFaceTemplate } from '../game/facetemplate.js';
-import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond, SIDE_TRAILS } from '../curriculum/graph.js';
+import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond, SIDE_TRAILS, sideTrail } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
 import { todayFor } from '../curriculum/today.js';
 import { demoFor } from '../curriculum/materials.js';
@@ -57,24 +57,30 @@ function pronounce(el, ideas = [], onIdea = null) {
 }
 
 /** Code for reading, colored the way the editor colors it. */
-export function snippet(text, numbered = false) {
+export function snippet(text, numbered = false, rows = null) {
   const code = h('code');
   const pre = h(`pre.snippet.cm-s-default${numbered ? '.numbered' : ''}`, code);
   // Line numbers, for a question that asks about "line 3". They are not part of the code.
-  const number = (i) => (numbered ? [h('span.snippet-n', { 'aria-hidden': 'true' }, String(i + 1))] : []);
+  // `rows` (from placedView) marks each line as the student's own, new, or replaced, with its real line number.
+  const mark = { old: '', new: '+', gone: '−' };
+  const number = (i) => (rows ? [h('span.snippet-n', { 'aria-hidden': 'true' }, rows[i].kind === 'old' ? String(rows[i].n) : mark[rows[i].kind])]
+    : numbered ? [h('span.snippet-n', { 'aria-hidden': 'true' }, String(i + 1))] : []);
+  if (rows) pre.classList.add('placed');
   const CM = window.CodeMirror;
   if (!CM || !CM.StringStream) { text.split('\n').forEach((line, i) => code.append(...(i ? ['\n'] : []), ...number(i), line)); return pre; }
   const mode = CM.getMode({ indentUnit: 2 }, 'javascript');
   const state = CM.startState(mode);
   text.split('\n').forEach((line, i) => {
-    if (i) code.append('\n');
-    code.append(...number(i));
+    if (i && !rows) code.append('\n');
+    const into = rows ? h(`span.placed-line.${rows[i].kind}`) : code;
+    if (rows) code.append(into);
+    into.append(...number(i));
     const stream = new CM.StringStream(line);
     while (!stream.eol()) {
       const style = mode.token(stream, state);
       const piece = stream.current();
       stream.start = stream.pos;
-      code.append(style ? h('span', { class: style.split(' ').map((c) => `cm-${c}`).join(' ') }, piece) : piece);
+      into.append(style ? h('span', { class: style.split(' ').map((c) => `cm-${c}`).join(' ') }, piece) : piece);
     }
   });
   return pre;
@@ -518,7 +524,10 @@ export async function viewLesson(main, id, previewPath) {
       }
       const passing = item.step.check && results[item.n];
       const kind = kindOf(item.step);
-      dots.append(h('li', h('button', { class: `${kind} ${passing ? 'ok' : ''} ${on}`, disabled: shut, 'aria-label': `Step ${item.n + 1}: ${item.step.title}${passing ? ', done' : ''}${shut ? `, locked. ${LOCKED}` : ''}`, 'aria-current': on ? 'step' : null, title: shut ? LOCKED : item.step.title, onclick: go }, passing ? '✓' : item.n + 1)));
+      // A step with nothing to check (one to read, or to try) fills in blue once the student has
+      // moved past it. Left white, students could not tell they had finished it.
+      const seen = !item.step.check && item.n < furthest;
+      dots.append(h('li', h('button', { class: `${kind} ${passing ? 'ok' : ''} ${seen ? 'seen' : ''} ${on}`, disabled: shut, 'aria-label': `Step ${item.n + 1}: ${item.step.title}${passing ? ', done' : seen ? ', read' : ''}${shut ? `, locked. ${LOCKED}` : ''}`, 'aria-current': on ? 'step' : null, title: shut ? LOCKED : item.step.title, onclick: go }, passing || seen ? '✓' : item.n + 1)));
     });
     const shut = open < flow.length;
     if (hasStretch) dots.append(h('li', h('button', { class: `${stepIndex === flow.length ? 'on' : ''} stretch`, disabled: shut, 'aria-label': shut ? `Stretch goals, locked. ${LOCKED}` : 'Stretch goals', title: shut ? LOCKED : 'Stretch goals', 'aria-current': stepIndex === flow.length ? 'step' : null, onclick: () => { stepIndex = flow.length; drawStep(); } }, '＋')));
@@ -727,6 +736,8 @@ export async function viewLesson(main, id, previewPath) {
     if (stepNumberAt(stepIndex) > furthest) { furthest = stepNumberAt(stepIndex); markDirty(); }
     drawDots();
     clear(stepBox);
+    // In the type-along lessons the code on a card is for typing: it cannot be selected and copied.
+    stepBox.classList.toggle('no-copy', TYPE_ALONG.has(id) && isStudent);
     stopSpeaking();
     if (stepIndex >= flow.length) { stepBox.append(hasStretch && stepIndex === flow.length ? stretchPane() : finishPane()); return; }
     if (flow[stepIndex].quiz) { stepBox.append(quizPane(flow[stepIndex].quiz)); return; }
@@ -737,9 +748,13 @@ export async function viewLesson(main, id, previewPath) {
     if (getSettings().autoRead) speak(wait ? brief.split(/\n\s*\n/).slice(0, -1).join(' ') || brief : brief);
     const passing = s.check && stepPasses(s, allCode());
     const display = shownCode(s);
+    // Where a step has one place, the card shows the new line among the student's own lines.
+    const rows = !passing && !wait && canEdit(MAIN) ? placedView(mainCode(), s) : null;
+    const changing = rows && rows.some((r) => r.kind === 'gone');
+    const many = rows && rows.filter((r) => r.kind === 'new').length > 1;
     const codeBlock = display !== undefined && h('div.snippet-wrap',
-      h('p.snippet-label', s.code || s.edits ? 'Add this code' : 'Look at this'),
-      snippet(display.replace(/^\n+/, '').replace(/\n+$/, '')));
+      h('p.snippet-label', rows ? (changing ? 'Change the crossed-out line' : many ? 'Type the bright lines here' : 'Type the bright line here') : s.code || s.edits ? 'Add this code' : 'Look at this'),
+      rows ? snippet(rows.map((r) => r.text).join('\n'), false, rows) : snippet(display.replace(/^\n+/, '').replace(/\n+$/, '')));
     let revealArea = codeBlock;
     if (codeBlock && s.reveal) {
       revealArea = h('div', h('button.btn', { onclick: (e) => e.target.replaceWith(codeBlock) }, 'Stuck? Show me an example'));
@@ -978,11 +993,13 @@ export async function viewLesson(main, id, previewPath) {
       rankedUp && h('p.rankup', `You are now a ${after.rank.name}!`),
       newBadges.length > 0 && h('div.stack', h('h3', 'New badge!'), h('div.badges', newBadges.map((b) => badgeChip(b)))),
       detour && h('div.detour-offer',
+        h('span.detour-icon', { 'aria-hidden': 'true' }, (sideTrail(detour.id) || {}).icon || '🧭'),
         h('p.eyebrow', '🧭 Detour unlocked'),
         h('h3', { translate: 'no' }, detour.title),
         h('p', detour.hook),
-        h('p.small.muted', `Optional · about ${detour.mins} minutes · extra XP and a badge`),
-        h('a.btn.detour-go', { href: `#/lesson/${detour.id}`, onclick: close }, '🧭 Take the detour')),
+        h('p.detour-prizes', h('span', '⭐ Extra XP'), h('span', '🏅 A new badge'), h('span', `⏱ About ${detour.mins} minutes`)),
+        h('a.btn.detour-go', { href: `#/lesson/${detour.id}`, onclick: close }, h('span', 'Take the detour'), h('span.detour-arrow', { 'aria-hidden': 'true' }, '➜')),
+        h('p.small.muted', 'Optional. Your trail waits for you.')),
       ratingBox(id),
       app.session?.class?.world_mode === 'earned' && firstSubmit && h('p.quest-earned', `🗺️ +${app.session.class.world_mins || 5} minutes in Trail Quest`),
       h('div.row.end',

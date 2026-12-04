@@ -152,6 +152,41 @@ export function placeFor(src, at) {
   return null;
 }
 
+/**
+ * A step's code shown where it goes: a few of the student's own lines with the new ones among them.
+ * The teacher found students pasted a block without knowing where it went, so the card shows the
+ * place as a picture. Each row is { text, kind, n }: kind is 'old' (their line, with its line
+ * number n), 'new' (to type) or 'gone' (the line a change replaces). Null when there is no one place.
+ */
+export function placedView(src, step) {
+  if (!step || step.reveal || step.skeleton || typeof step.code !== 'string' || !step.at) return null;
+  const place = placeFor(src, step.at);
+  if (!place) return null;
+  const lines = src.split('\n');
+  const fresh = step.code.replace(/^\n+/, '').replace(/\n+$/, '').split('\n');
+  const old = (from, to) => {
+    const rows = [];
+    for (let i = Math.max(0, from); i < Math.min(lines.length, to); i++) rows.push({ text: lines[i], kind: 'old', n: i + 1 });
+    return rows;
+  };
+  const tidy = (rows, fromEnd) => { // no blank lines at the outer edge
+    while (rows.length && !rows[fromEnd ? rows.length - 1 : 0].text.trim()) fromEnd ? rows.pop() : rows.shift();
+    return rows;
+  };
+  const at = place.line - 1; // index of the line the place names
+  let before; let after; let news = fresh.map((text) => ({ text, kind: 'new' }));
+  if (place.how === 'replace') {
+    // The new text takes the old line's indent, since a replace swaps only part of a line.
+    const indent = lines[at].match(/^\s*/)[0];
+    news = fresh.map((text) => ({ text: /^\s/.test(text) ? text : indent + text, kind: 'new' }));
+    before = [...old(at - 1, at), { text: lines[at], kind: 'gone', n: at + 1 }];
+    after = old(at + 1, at + 2);
+  } else if (place.how === 'top') { before = []; after = old(0, 2); }
+  else if (place.how === 'after' || place.how === 'end') { before = old(at - 1, at + 1); after = old(at + 1, at + 2); }
+  else { before = old(at - 2, at); after = old(at, at + 1); }
+  return [...tidy(before, false), ...news, ...tidy(after, true)];
+}
+
 /** The code a lesson starts from when the student has no saved prior work. */
 export function fallbackStarter(l, prevId, path) {
   if (l.starter !== undefined) return l.starter;

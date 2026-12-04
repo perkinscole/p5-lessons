@@ -63,13 +63,13 @@ export const CHECKS = {
     // a line of code sit on that line's card (`first`), wording is plainer, and each explanation names the mix-up.
     Q(0, 'How often does `draw()` run?', ['Once', 'Only when you click', 'About 60 times a second'], 2, '`setup()` is the one that runs once. `draw()` runs again and again, about 60 times a second, and paints the picture each time.'),
     first(1, 'In this line, what is the variable\'s name?', ['let', 'score', '0'], 1, 'The name comes right after `let`. `let` is the word that makes a variable, and 0 is the number put in it.', 'let score = 0;'),
-    first(5, 'After this runs, what is `x`?', ['7', '5', '2'], 0, 'x starts as 5. The second line means "x becomes x + 2", so the computer works out 5 + 2 and puts 7 back in x.', 'let x = 5;\nx = x + 2;'),
+    first(6, 'After this runs, what is `x`?', ['7', '5', '2'], 0, 'x starts as 5. The second line means "x becomes x + 2", so the computer works out 5 + 2 and puts 7 back in x.', 'let x = 5;\nx = x + 2;'),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
-    Q(3, 'Where does this circle appear?', ['x = 300', 'x = 100', 'x = 20'], 0, 'Wherever the name `spot` is written, the computer uses the number it holds. That number is 300, so the circle is at x = 300.', 'let spot = 300;\nellipse(spot, 100, 20, 20);'),
-    Q(3, 'Five shapes use the name `saucerX`. How many numbers do you change to move them all?', ['Five', 'One', 'None'], 1, 'Only the number in the `let` line. Every shape that uses the name follows it, which is why a variable saves work.'),
-    Q(9, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The Run button', 'The shape of the screen'], 0, 'A variable holds a value the game must remember and change. A score goes up as you play, so it needs one.'),
+    Q(4, 'Where does this circle appear?', ['x = 300', 'x = 100', 'x = 20'], 0, 'Wherever the name `spot` is written, the computer uses the number it holds. That number is 300, so the circle is at x = 300.', 'let spot = 300;\nellipse(spot, 100, 20, 20);'),
+    Q(4, 'Two shapes use `saucerX`. To move both, how many numbers do you change?', ['Two', 'One', 'None'], 1, 'Only the number in the `let` line. Every shape that uses the name follows it, which is why a variable saves work.'),
+    Q(10, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The Run button', 'The shape of the screen'], 0, 'A variable holds a value the game must remember and change. A score goes up as you play, so it needs one.'),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
-    Q(8, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back, every frame. `meteorY = 3;` would only set it to 3 again and again."),
+    Q(9, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back, every frame. `meteorY = 3;` would only set it to 3 again and again."),
   ],
   t4: [
     first(1, 'The mouse is at x = 100. Where is this circle?', ['x = 100', 'x = 120', 'x = 80'], 1, '`mouseX` holds 100, so the computer works out 100 + 20. The circle sits 20 dots right of the mouse.', 'ellipse(mouseX + 20, 200, 30, 30);'),

@@ -263,16 +263,18 @@ function draw() {
       check: /\blet\s+\w+\s*=/,
     },
     {
-      title: 'Use the name', mins: 4,
-      say: 'Wherever you write `saucerX`, the computer looks in the box and uses the value it finds. Right now that is 50, so the saucer looks the same. The difference is that the two shapes now share **one** number.',
-      edits: [
-        { code: 'ellipse(saucerX, 120, 90, 30);', at: { replace: 'ellipse(50, 120, 90, 30);' } },
-        { code: 'ellipse(saucerX, 108, 40, 30);', at: { replace: 'ellipse(50, 108, 40, 30);' } },
-      ],
-      show: `ellipse(saucerX, 120, 90, 30);
-...
-ellipse(saucerX, 108, 40, 30);`,
+      title: 'Use the name', mins: 2,
+      say: 'Wherever you write `saucerX`, the computer looks in the box and uses the value it finds. Right now that is 50, so the saucer looks the same.',
+      code: 'ellipse(saucerX, 120, 90, 30);',
+      at: { replace: 'ellipse(50, 120, 90, 30);' },
       check: /ellipse\s*\(\s*[a-zA-Z_]\w*\s*,/,
+    },
+    {
+      title: 'Use it again', mins: 2,
+      say: 'The saucer is two shapes. When both use `saucerX`, the two shapes share **one** number.',
+      code: 'ellipse(saucerX, 108, 40, 30);',
+      at: { replace: 'ellipse(50, 108, 40, 30);' },
+      check: /ellipse\s*\(\s*[a-zA-Z_]\w*\s*,[\s\S]*ellipse\s*\(\s*[a-zA-Z_]\w*\s*,/,
     },
     {
       title: 'One name, one change', mins: 3,
@@ -280,19 +282,15 @@ ellipse(saucerX, 108, 40, 30);`,
     },
     {
       title: 'See what it holds', mins: 4,
-      say: 'You cannot see inside a variable unless you ask. `text(words, x, y)` draws words on the canvas, and `+` joins words to a value. Programmers print values like this all the time to check what the computer is remembering.',
-      code: `
-  // show what saucerX holds
-  fill('white');
-  textSize(16);
-  text("saucerX is " + saucerX, 10, 24);`,
+      say: 'You cannot see inside a variable unless you ask. `text(value, x, y)` draws a value on the canvas. Programmers print values like this all the time to check what the computer is remembering.',
+      code: '  text(saucerX, 10, 24);',
       at: { endOf: 'function draw' },
       check: /text\s*\(/,
     },
     {
       title: 'Change it every frame', mins: 6,
       say: 'Now change the value while the program runs. Read `=` as **"becomes"**: saucerX *becomes* its old value plus 2. `draw()` runs 60 times a second, so the value grows 60 times a second, and the saucer flies. Watch the number on screen climb.\n\nThis is the second reason for variables: a value that changes over time needs a name, so the computer can remember it between frames.',
-      code: '\n  saucerX = saucerX + 2;',
+      code: '  saucerX = saucerX + 2;',
       at: { endOf: 'function draw' },
       check: /(\w+)\s*=\s*\1\s*[+\-*/]|\w+\s*[+\-*/]=|\w+\+\+/,
       hint: 'The form is: myVariable = myVariable + 2;',
@@ -305,15 +303,13 @@ ellipse(saucerX, 108, 40, 30);`,
       title: 'A second variable', mins: 2,
       say: 'Now add a second moving thing: a meteor that falls. It needs its own variable. Make it at the top, below your first one.',
       code: 'let meteorY = 0;',
-      at: { after: 'let saucerX = 50;' },
+      at: { after: 'let saucerX' },
       check: /\blet[\s\S]+\blet\s+\w+/,
     },
     {
       title: 'Use it in a shape', mins: 3,
       say: 'Use `meteorY` as the `y` of a new circle. Add this at the end of `draw()`. The meteor sits at the top, because `meteorY` is 0 and never changes.',
-      code: `
-  // falling meteor
-  fill('orange');
+      code: `  fill('orange');
   ellipse(300, meteorY, 24, 24);`,
       at: { endOf: 'function draw' },
       check: /ellipse\s*\(\s*\d+\s*,\s*[a-zA-Z_]\w*\s*,/,

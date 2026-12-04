@@ -1193,3 +1193,34 @@ test('the cheat sheet explains every built-in command the lessons use, once, und
     assert.deepEqual([...lands].sort(), [...LANDS].sort(), 'some lands never come up');
   });
 }
+
+test('a step card shows its code among the student\'s own lines', async () => {
+  const { placedView, getLesson, buildThrough } = await import('../js/curriculum/engine.js');
+  const l = getLesson('t3');
+  const at = (title) => l.steps.findIndex((s) => s.title === title);
+  const kinds = (rows) => rows.map((r) => r.kind).join(' ');
+  // A new first line sits above the student's own.
+  let rows = placedView(l.starter, l.steps[at('A name for a number')]);
+  assert.equal(rows[0].kind, 'new');
+  assert.equal(rows[1].n, 1);
+  // A change shows the old line crossed out with the new one under it, indented the same.
+  const src = buildThrough('t3', 'platformer', at('Use the name'));
+  rows = placedView(src, l.steps[at('Use the name')]);
+  assert.equal(kinds(rows), 'old gone new old');
+  assert.equal(rows[2].text, '  ellipse(saucerX, 120, 90, 30);');
+  // A line at the end of draw() sits just above its closing brace.
+  rows = placedView(buildThrough('t3', 'platformer', at('See what it holds')), l.steps[at('See what it holds')]);
+  assert.equal(rows[rows.length - 1].text, '}');
+  assert.equal(rows[rows.length - 2].kind, 'new');
+  // Hidden answers and missing anchors show nothing.
+  assert.equal(placedView(src, l.steps[at('Make it fall')]), null);
+  assert.equal(placedView('', l.steps[at('Use the name')]), null);
+});
+
+test('It Moves! asks for one or two lines of code at a time', async () => {
+  const { getLesson, shownCode } = await import('../js/curriculum/engine.js');
+  for (const s of getLesson('t3').steps) {
+    const code = shownCode(s);
+    if (code !== undefined) assert.ok(code.trim().split('\n').length <= 2, s.title);
+  }
+});
