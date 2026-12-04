@@ -270,6 +270,8 @@ export async function render() {
     return;
   }
 
+  if (app.session.role === 'student') quizCheck();
+
   const routes = app.session.role === 'student' ? STUDENT_ROUTES : TEACHER_ROUTES;
   let match = null;
   let view = null;
@@ -322,9 +324,32 @@ function demoBanner() {
   return h('aside.demo-banner', { 'aria-label': 'Demo notice' }, 'Demo mode: data stays in this browser. See the README to put this on Apps Script for real classes.');
 }
 
+// Many students never sign in again: the tab stays open for days. So whether the growth quiz is owed
+// is asked again while the app is in use, at most once every few minutes, when a student moves to
+// another page or comes back to the tab. It is never asked on a timer, and a student is not
+// stopped in the middle of typing: the quiz appears at their next move.
+const QUIZ_CHECK_MS = 60000;
+let quizCheckedAt = Date.now();
+async function quizCheck() {
+  const s = app.session;
+  if (!s || s.role !== 'student' || s.preview || s.diag || document.hidden) return;
+  if (Date.now() - quizCheckedAt < QUIZ_CHECK_MS) return;
+  quizCheckedAt = Date.now();
+  const fresh = await store.session().catch(() => null);
+  if (!fresh || fresh.role !== 'student' || !fresh.diag || app.session !== s || s.diag) return;
+  s.diag = fresh.diag;
+  if (fresh.class) s.class = fresh.class;
+  render();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) quizCheck(); });
+
 /** Refresh the signed-in user's cached details after a profile change. */
 export async function refreshSession() {
+  const owed = !!(app.session && app.session.diag);
   app.session = await store.session();
+  // Student pages call this as they load. If the answer says the growth quiz is now owed (the
+  // teacher has just opened the post quiz, say), show it at once and not at the next page change.
+  if (!owed && app.session && app.session.role === 'student' && app.session.diag && !app.session.preview) render();
 }
 
 window.addEventListener('hashchange', render);
