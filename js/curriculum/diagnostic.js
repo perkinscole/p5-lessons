@@ -79,6 +79,12 @@ const pct = (n, d) => (d ? Math.round((n / d) * 100) : null);
  * Growth is only ever worked out from students who took both, so a class average is not moved by
  * who happened to be absent.
  */
+/** The growth goal, the same in all of the teacher's apps: 80% or more on the post quiz, or a gain of
+ * 30 percentage points or more. Counted in whole questions, so 8 of 10 is exactly 80%. */
+export const GOAL = { postPct: 80, gainPts: 30 };
+export const goalBar = (total) => Math.ceil((total * GOAL.postPct) / 100);
+export const goalGain = (total) => Math.ceil((total * GOAL.gainPts) / 100);
+
 export function growthReport(students, rows) {
   const latest = new Map();
   for (const r of rows || []) {
@@ -91,7 +97,7 @@ export function growthReport(students, rows) {
     const post = latest.get(`${s.id}|post`);
     const a = pre ? scoreOf(pre.answers) : null;
     const b = post ? scoreOf(post.answers) : null;
-    return { id: s.id, class_id: s.class_id, name: s.display_name, pre: a, post: b, gain: a && b ? b.right - a.right : null, preAnswers: pre ? cleanAnswers(pre.answers) : null, postAnswers: post ? cleanAnswers(post.answers) : null };
+    return { id: s.id, class_id: s.class_id, name: s.display_name, pre: a, post: b, gain: a && b ? b.right - a.right : null, met: a && b ? b.right >= goalBar(QUESTIONS.length) || b.right - a.right >= goalGain(QUESTIONS.length) : null, preAnswers: pre ? cleanAnswers(pre.answers) : null, postAnswers: post ? cleanAnswers(post.answers) : null };
   });
   const took = (kind) => people.filter((p) => p[kind]);
   const both = people.filter((p) => p.pre && p.post);
@@ -141,6 +147,8 @@ export function growthReport(students, rows) {
       prePaired: asPct(mean(both, (p) => p.pre.right)), postPaired: asPct(mean(both, (p) => p.post.right)),
       gain: both.length ? Math.round(mean(both, (p) => p.gain) * 10) / 10 : null,
     },
+    goal: { bar: goalBar(total), gain: goalGain(total) },
+    met: both.filter((p) => p.met).length,
     improved: both.filter((p) => p.gain > 0).length,
     same: both.filter((p) => p.gain === 0).length,
     lower: both.filter((p) => p.gain < 0).length,
@@ -154,10 +162,10 @@ const signed = (v, unit = '') => (v === null || v === undefined ? '-' : `${v > 0
 /** A spreadsheet of every student's two scores, for the teacher's own records. */
 export function growthCSV(report, classNames = {}) {
   const cell = (v) => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
-  const lines = [['Class', 'Student', 'Pre score', 'Post score', 'Out of', 'Pre %', 'Post %', 'Change'].map(cell).join(',')];
+  const lines = [['Class', 'Student', 'Pre score', 'Post score', 'Out of', 'Pre %', 'Post %', 'Change', 'Met the goal'].map(cell).join(',')];
   for (const p of report.people) {
     lines.push([classNames[p.class_id] || '', p.name, p.pre ? p.pre.right : '', p.post ? p.post.right : '', report.total,
-      p.pre ? pct(p.pre.right, report.total) : '', p.post ? pct(p.post.right, report.total) : '', p.gain === null ? '' : p.gain].map(cell).join(','));
+      p.pre ? pct(p.pre.right, report.total) : '', p.post ? pct(p.post.right, report.total) : '', p.gain === null ? '' : p.gain, p.met === null ? '' : p.met ? 'yes' : 'no'].map(cell).join(','));
   }
   return lines.join('\n');
 }
@@ -172,6 +180,7 @@ export function growthMarkdown(report, title, day) {
   if (r.counts.both) {
     out.push(`- Average before: ${show(r.average.prePaired)} · after: ${show(r.average.postPaired)} (students who took both)`,
       `- Average change: ${signed(r.average.gain)} questions out of ${r.total}`,
+      `- Met the goal (80% or more after, or 30 or more points of growth): ${r.met} of ${r.counts.both} (${pct(r.met, r.counts.both)}%)`,
       `- Improved: ${r.improved} of ${r.counts.both} (${pct(r.improved, r.counts.both)}%) · same: ${r.same} · lower: ${r.lower}`, '');
   } else {
     out.push(`- Average on the pre quiz: ${show(r.average.pre)}`, '- The post quiz has not been taken yet, so there is no growth to report.', '');
