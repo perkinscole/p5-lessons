@@ -258,11 +258,18 @@ function tellStudent(works, path, main) {
 
 let renderToken = 0;
 
+const LAST_PAGE = 'pixeltrail.at';
+/** The page this tab was last on, or null in a tab that has not shown one yet. */
+function lastPage() {
+  try { const at = sessionStorage.getItem(LAST_PAGE); return at === null || /^\/[\w/.:@-]*$/.test(at) ? at : null; } catch (e) { return null; }
+}
+
 export async function render() {
   const token = ++renderToken;
   if (app.cleanup) { await attempt(app.cleanup); app.cleanup = null; }
   const root = document.getElementById('app');
   const path = location.hash.slice(1) || '/';
+  try { if (app.session) sessionStorage.setItem(LAST_PAGE, path); } catch (e) { /* a reload starts at Home */ }
 
   if (!app.session) {
     clear(root).append(store.mode === 'local' ? viewLogin() : viewNoAccess());
@@ -409,7 +416,13 @@ applySettings();
   const mine = app.session && app.session.role === 'student' && !app.session.preview ? app.session.student.extras : null;
   if (mine && takeTeacherDisplay(mine.display, mine.display_at)) { location.reload(); return; }
   // A link from a Classroom assignment opens that stop: the lesson on this student's own road.
-  if (app.session && !location.hash.slice(1)) {
+  // A reload loses the page's address on Apps Script, and a tab opened from a Classroom link would
+  // then open that assignment's lesson again, however far on the student had gone. So the last page
+  // of this tab is remembered and a reload returns to it; the link is followed only the first time.
+  const was = lastPage();
+  if (app.session && !location.hash.slice(1) && was !== null) {
+    if (was && was !== '/') location.hash = `#${was}`;
+  } else if (app.session && !location.hash.slice(1)) {
     const stop = await stopFromLink();
     if (stop) {
       const student = app.session.role === 'student';

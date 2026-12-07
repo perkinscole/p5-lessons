@@ -955,6 +955,12 @@ export async function viewLesson(main, id, previewPath) {
     if (stepIndex >= flow.length) drawStep();
     const before = statsFor({ ...me.row, path, works: me.row.works });
     let saved = null;
+    // On a busy day a submit can wait its turn for a while. Say so, or a student reloads and thinks it failed.
+    const slow = setTimeout(() => {
+      if (!submitting) return;
+      submitNote = 'Still sending. The app is busy right now. Your work is safe. Please wait, and do not reload the page.';
+      if (stepIndex >= flow.length) drawStep();
+    }, 8000);
     try {
       saved = await app.store.submitWork(id, { ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: lesson.steps.length, ...quizPatch() });
     } catch (e) {
@@ -962,7 +968,9 @@ export async function viewLesson(main, id, previewPath) {
       submitNote = `Not submitted yet: ${e.message || 'something went wrong.'} Your code is still here. Press Submit again.`;
       toast('Not submitted yet. Press Submit again.', 'error');
     }
+    clearTimeout(slow);
     submitting = false;
+    if (saved) submitNote = '';
     if (!saved) { if (stepIndex >= flow.length) drawStep(); return; }
     work = saved;
     dirty = false;
