@@ -606,11 +606,15 @@ export async function viewLesson(main, id, previewPath) {
       type: 'checkbox', checked: i < stretchDone, disabled: approved,
       onchange: (e) => { stretchDone += e.target.checked ? 1 : -1; stretchDone = Math.max(0, Math.min(3, stretchDone)); markDirty(); },
     }), md(g)));
+    // A hint and some code to start from, closed until asked for, so a goal is still tried first.
+    const helps = lesson.stretchHelp || [];
+    const goals = boxes.map((box, i) => h('div.stretch-goal', box, helps[i] && h('details.hint', h('summary', 'Hint and starter code'),
+      h('div.stack.tight', helps[i].hint && md(helps[i].hint), helps[i].code && snippet(helps[i].code)))));
     return h('div.stack',
       h('p.eyebrow', 'Extra, if you have time'),
       h('h2', '＋ Stretch goals'),
       h('p', `Try one. Tick each one you finish for +${XP.stretch} XP. You can skip this step.`),
-      h('div.stretches', boxes),
+      h('div.stretches', goals),
       h('div.row.step-nav',
         h('button.btn', { onclick: () => { stepIndex--; drawStep(); } }, 'Back'),
         h('button.btn.primary.step-next', { onclick: () => { stepIndex++; drawStep(); } }, 'Next: reflect and submit')));

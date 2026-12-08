@@ -1224,3 +1224,13 @@ test('It Moves! asks for one or two lines of code at a time', async () => {
     if (code !== undefined) assert.ok(code.trim().split('\n').length <= 2, s.title);
   }
 });
+
+test('stretch help lines up with the stretch goals and is valid code', async () => {
+  const { allLessons, getLesson } = await import('../js/curriculum/engine.js');
+  for (const l of allLessons()) {
+    if (!l.stretchHelp) continue;
+    assert.equal(l.stretchHelp.length, l.stretch.length, l.id);
+    for (const s of l.stretchHelp) { assert.ok(s.hint && s.hint.split(/\s+/).length <= 35, l.id); if (s.code) new Function(s.code); }
+  }
+  assert.ok(getLesson('t3').stretchHelp);
+});

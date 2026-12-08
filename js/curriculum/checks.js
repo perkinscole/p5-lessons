@@ -67,9 +67,11 @@ export const CHECKS = {
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
     Q(4, 'Where does this circle appear?', ['x = 300', 'x = 100', 'x = 20'], 0, 'Wherever the name `spot` is written, the computer uses the number it holds. That number is 300, so the circle is at x = 300.', 'let spot = 300;\nellipse(spot, 100, 20, 20);'),
     Q(4, 'Two shapes use `saucerX`. To move both, how many numbers do you change?', ['Two', 'One', 'None'], 1, 'Only the number in the `let` line. Every shape that uses the name follows it, which is why a variable saves work.'),
-    Q(10, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The Run button', 'The shape of the screen'], 0, 'A variable holds a value the game must remember and change. A score goes up as you play, so it needs one.'),
+    Q(11, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The Run button', 'The shape of the screen'], 0, 'A variable holds a value the game must remember and change. A score goes up as you play, so it needs one.'),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
-    Q(9, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back, every frame. `meteorY = 3;` would only set it to 3 again and again."),
+    Q(10, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back, every frame. `meteorY = 3;` would only set it to 3 again and again."),
+    // Added with the scope step. Saved answers go by position, so it sits at the end.
+    Q(7, 'Where does this line go so the count keeps growing?', ['Inside `draw()`', 'At the top, outside every function', 'After the last `}`'], 1, 'At the top it runs once, so the number can build up. Inside `draw()` it would be set back to 0 every frame.', 'let count = 0;'),
   ],
   t4: [
     first(1, 'The mouse is at x = 100. Where is this circle?', ['x = 100', 'x = 120', 'x = 80'], 1, '`mouseX` holds 100, so the computer works out 100 + 20. The circle sits 20 dots right of the mouse.', 'ellipse(mouseX + 20, 200, 30, 30);'),

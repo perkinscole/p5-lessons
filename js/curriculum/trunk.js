@@ -256,7 +256,7 @@ function draw() {
       say: '`setup()` runs **once**. `draw()` runs over and over, about **60 times every second**. Each pass paints a new frame, and a game is just a very fast flipbook.\n\nThe saucer never moves because its numbers never change. We need a number that *can* change.',
     },
     {
-      title: 'A name for a number', mins: 5,
+      title: 'A name for a number', mins: 4,
       say: 'A **variable** is a name that holds a value. Think of a labeled box: the label is the name, and the value sits inside. The computer remembers it for you.\n\n`let` makes a new variable, `saucerX` is its name, and `= 50` puts 50 in it. It goes at the very top, **outside** any function, so it is made once and remembered from frame to frame.',
       code: 'let saucerX = 50;\n',
       at: { top: true },
@@ -281,19 +281,25 @@ function draw() {
       say: 'Change the `50` in your `let` line to `300` and press Run. Both shapes move together, because both use `saucerX`. You changed one number in one place, and everything that uses the name followed. Then put `50` back.\n\nThis is the first reason programmers use variables: a value that is used in many places is written once.',
     },
     {
-      title: 'See what it holds', mins: 4,
+      title: 'See what it holds', mins: 3,
       say: 'You cannot see inside a variable unless you ask. `text(value, x, y)` draws a value on the canvas. Programmers print values like this all the time to check what the computer is remembering.',
       code: '  text(saucerX, 10, 24);',
       at: { endOf: 'function draw' },
       check: /text\s*\(/,
     },
     {
-      title: 'Change it every frame', mins: 6,
+      title: 'Change it every frame', mins: 5,
       say: 'Now change the value while the program runs. Read `=` as **"becomes"**: saucerX *becomes* its old value plus 2. `draw()` runs 60 times a second, so the value grows 60 times a second, and the saucer flies. Watch the number on screen climb.\n\nThis is the second reason for variables: a value that changes over time needs a name, so the computer can remember it between frames.',
       code: '  saucerX = saucerX + 2;',
       at: { endOf: 'function draw' },
       check: /(\w+)\s*=\s*\1\s*[+\-*/]|\w+\s*[+\-*/]=|\w+\+\+/,
       hint: 'The form is: myVariable = myVariable + 2;',
+    },
+    {
+      // Where a variable is made decides how long it lasts. The teacher asked for more on this, so it
+      // gets an experiment of its own: one moved line, and the saucer visibly stops.
+      title: 'Where a variable lives', mins: 3,
+      say: 'A variable made at the top, outside every function, is made **once** when the program starts. It lasts the whole time, and `setup()` and `draw()` can both use it.\n\nA variable made inside `draw()` is made again every time `draw()` runs, 60 times a second. It starts over at 50 each frame, so adding 2 never builds up. It also cannot be used outside `draw()`.',
     },
     {
       title: 'Try removing background()', mins: 2,
@@ -326,6 +332,28 @@ function draw() {
     },
   ],
   stretch: ['Make something grow by putting a variable in the width of an ellipse.', 'Make the background slowly change color using a variable.', 'Add a third variable for the saucer\'s speed, and use it in place of the 2.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Do the same three things as the saucer: make a variable at the top, use it as a width, and add to it at the end of `draw()`.', code: `// at the top
+let size = 10;
+
+// at the end of draw()
+ellipse(200, 300, size, 40);
+size = size + 1;` },
+    { hint: 'One number inside `background` is a shade of grey: 0 is black and 255 is white. Put a variable there and make it grow.', code: `// at the top
+let shade = 0;
+
+// change your background line to this
+background(shade);
+
+// at the end of draw()
+shade = shade + 1;` },
+    { hint: 'Make the variable at the top. Then find the line that adds 2 to `saucerX` and write the new name where the 2 is.', code: `// at the top
+let speed = 2;
+
+// change your saucer line to this
+saucerX = saucerX + speed;` },
+  ],
   reflect: 'What three things did you do with `saucerX`? Name one thing in a game you play that must be a variable, and say why.',
 });
 

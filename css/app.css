@@ -1565,3 +1565,7 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .placed-line.gone { opacity: .6; text-decoration: line-through; text-decoration-color: #ff8a8a; }
 .placed-line.gone .snippet-n { color: #ff8a8a; text-decoration: none; }
 .no-copy .snippet { user-select: none; -webkit-user-select: none; }
+
+.stretch-goal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.stretches { min-width: 0; }
+.stretch-goal .hint { margin-left: 28px; }
