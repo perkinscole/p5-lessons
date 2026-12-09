@@ -13,7 +13,7 @@ import { statsFor, TEACHER_BADGES, isDone } from '../game/rules.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { mapView, legend, leaderboard } from './map.js';
 import { makeEditor } from './lesson.js';
-import { openImport, assignmentsTab, keepingUpTab } from './classroom.js';
+import { openImport, openSync, assignmentsTab, keepingUpTab } from './classroom.js';
 import { groupsTab, sendGradesTab, teamPanel } from './groups.js';
 import { feedbackTab, helpCard, stalledCard } from './feedback.js';
 import { bugsCard } from './bugs.js';
@@ -26,7 +26,7 @@ export async function viewTeacherHome() {
     app.store.dataInfo().catch(() => null), app.store.bugReports().catch(() => [])]);
   const name = h('input', { required: true, maxlength: 80, placeholder: 'Period 3: Game Design', 'aria-label': 'New class name' });
   return h('div.stack',
-    h('div.row.between', h('h1', 'Your classes'), h('div.row', classes.length > 0 && h('a.btn', { href: '#/growth' }, '📊 Growth quiz'), classes.length > 0 && h('a.btn', { href: '#/feedback' }, '💬 Feedback from all classes'), app.store.hasClassroom && h('button.btn', { onclick: () => openImport(render) }, 'Import from Google Classroom'))),
+    h('div.row.between', h('h1', 'Your classes'), h('div.row', classes.length > 0 && h('a.btn', { href: '#/growth' }, '📊 Growth quiz'), classes.length > 0 && h('a.btn', { href: '#/feedback' }, '💬 Feedback from all classes'), app.store.hasClassroom && classes.length > 0 && h('button.btn', { onclick: () => openSync(render) }, '🔄 Sync students'), app.store.hasClassroom && h('button.btn', { onclick: () => openImport(render) }, 'Import from Google Classroom'))),
     classes.length > 0 && gradingCard(classes),
     classes.length
       ? h('div.class-grid', classes.map((c) => h('a.card.class-card', { href: `#/class/${c.id}` }, h('h2', c.name), alerts[c.id] > 0 && h('p.alert-chip', `${alerts[c.id]} need${alerts[c.id] === 1 ? 's' : ''} a check-in`), c.code && h('p', 'Class code: ', h('strong.code', c.code)))))
@@ -199,6 +199,7 @@ function rosterTab(cls, students, board, reload) {
   };
 
   return h('div.stack',
+    app.store.hasClassroom && h('div.row', h('button.btn', { type: 'button', onclick: () => openSync(reload, cls) }, '🔄 Sync with Google Classroom'), h('span.muted.small', 'Adds students who joined the course. Removes nobody.')),
     copyCard,
     h('form.card.stack', {
       onsubmit: async (e) => {

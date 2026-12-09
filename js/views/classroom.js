@@ -1,5 +1,5 @@
 // Google Classroom import, assignments, and the "who needs a check-in" view. Teacher only.
-import { h, clear, toast, attempt, modal, later } from '../ui.js';
+import { h, clear, toast, attempt, modal, later, loading } from '../ui.js';
 import { app } from '../main.js';
 
 const STATE = {
@@ -46,11 +46,30 @@ export function openImport(onDone) {
   });
 }
 
+/** Sync rosters with Classroom: one class, or all of them when no class is given. */
+export function openSync(onDone, cls) {
+  modal((close) => {
+    const body = h('div.stack', loading());
+    (async () => {
+      const out = await attempt(() => app.store.syncRosters(cls ? cls.id : undefined));
+      clear(body);
+      if (!out) { body.append(h('p', 'Google Classroom could not be reached. Nothing was changed.')); return; }
+      const linked = out.filter((r) => r.linked);
+      if (!linked.length) body.append(h('p', cls ? 'This class was not imported from Google Classroom, so there is nothing to sync. Use Import from Google Classroom on the Classes page.' : 'None of your classes were imported from Google Classroom yet.'));
+      body.append(...linked.map((r) => (r.error ? h('p.warn', h('strong', { translate: 'no' }, r.name), ` could not be synced: ${r.error}`) : summaryLine(r))));
+      const added = linked.reduce((n, r) => n + (r.added || 0), 0);
+      if (linked.length) body.append(h('p.muted.small', 'Sync only adds students. It never removes anyone or their work.'));
+      if (added > 0) onDone();
+    })();
+    return h('div.stack', h('h2', cls ? 'Sync with Google Classroom' : 'Sync every class with Google Classroom'), body, h('div.row.end', h('button.btn.primary', { onclick: close }, 'Done')));
+  });
+}
+
 function summaryLine(r) {
   return h('div',
-    h('p', h('strong', r.name), ` ${r.added} added, ${r.matched} already here`),
+    h('p', h('strong', { translate: 'no' }, r.name), ` ${r.added} added, ${r.matched} already here`),
     r.skipped.length > 0 && h('details.hint', h('summary', `${r.skipped.length} not added`), h('ul.small', r.skipped.map((x) => h('li', x)))),
-    r.gone > 0 && h('p.warn.small', `${r.gone} on this roster are no longer in Classroom. Remove them on the Roster tab if needed.`));
+    r.gone > 0 && h('p.warn.small', `${r.gone} on this roster ${r.gone === 1 ? 'is' : 'are'} no longer in Classroom`, (r.gone_names || []).length > 0 && h('span', { translate: 'no' }, `: ${r.gone_names.join(', ')}`), '. Remove them on the Roster tab if needed.'));
 }
 
 export async function assignmentsTab(cls) {

@@ -1452,3 +1452,23 @@ test('the app asks for the Classroom topics permission, so units can be made', a
   const manifest = JSON.parse(readFileSync(new URL('../gas/appsscript.json', import.meta.url), 'utf8'));
   assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/classroom.topics'));
 });
+
+test('syncRosters adds new Classroom students to imported classes and removes nobody', () => {
+  const data = classroomData();
+  const server = createServer({ owner: OWNER, classroom: data });
+  const t = server.as(OWNER);
+  const [first] = t('importCourses', ['c1']);
+  const byHand = t('createClass', 'By hand');
+  data.rosters.c1 = data.rosters.c1.filter((p) => p.userId !== 'g3').concat(person('g9', 'New Kid', 'new@school.test'));
+  const out = t('syncRosters');
+  const linked = out.find((r) => r.class_id === first.class_id);
+  assert.equal(linked.added, 1);
+  assert.equal(linked.gone, 1);
+  assert.equal(linked.gone_names.length, 1);
+  assert.equal(out.find((r) => r.class_id === byHand.id).linked, false);
+  assert.equal(t('listStudents', first.class_id).length, 4);
+  assert.equal(t('syncRosters', first.class_id)[0].added, 0);
+  assert.throws(() => t('syncRosters', 'nope'), /not your class/);
+  server.sheets.get('Teachers').appendRow([OTHER, 'Other', '2026-01-01']);
+  denied(() => server.as(OTHER)('syncRosters'));
+});

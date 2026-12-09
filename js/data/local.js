@@ -377,6 +377,15 @@ export function createLocalStore() {
         return { name: 'Period 6: Game Design', class_id: 'demo-class-6', added: 3, matched: 0, skipped: ['Sam T: already in another class here'], gone: 0 };
       });
     },
+    async syncRosters(classId) {
+      return db.classes.filter((c) => !classId || c.id === classId).map((c) => {
+        const link = (db.links || {})[c.id];
+        if (!link) return { name: c.name, class_id: c.id, linked: false };
+        link.synced_at = now();
+        save();
+        return { name: c.name, class_id: c.id, linked: true, added: 0, matched: db.students.filter((s) => s.class_id === c.id).length, skipped: [], gone: 0, gone_names: [] };
+      });
+    },
     async classroomWork(classId) {
       const link = (db.links || {})[classId];
       if (!link) return { linked: false };

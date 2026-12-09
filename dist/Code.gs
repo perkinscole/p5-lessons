@@ -1242,10 +1242,35 @@ function applyRoster_(me, course, roster) {
         result.added++;
       }
     }
-    result.gone = rows_('Students').filter((s) => s.class_id === classId && s.google_id && !seenIds.has(s.google_id)).length;
+    const gone = rows_('Students').filter((s) => s.class_id === classId && s.google_id && !seenIds.has(s.google_id));
+    result.gone = gone.length;
+    result.gone_names = gone.map((s) => s.display_name);
     const current = rows_('Links').find((l) => l.class_id === classId);
     update_('Links', { ...current, synced_at: now_() });
     return result;
+  });
+}
+
+/**
+ * Bring the rosters of classes already imported up to date with Google Classroom: new students
+ * are added, nobody is removed. One class, or every linked class the teacher owns. A class whose
+ * course cannot be read is reported and the rest still sync. The Classroom call is made before
+ * the lock is taken (applyRoster_ takes it), since nothing slow may run inside it.
+ */
+function syncRosters_(me, classId) {
+  ownerOnly_(me);
+  const mine = rows_('Classes').filter((c) => c.teacher_email === me.email && (!classId || c.id === classId));
+  if (classId && !mine.length) throw new Error('That is not your class.');
+  const links = rows_('Links');
+  return mine.map((c) => {
+    const link = links.find((l) => l.class_id === c.id);
+    if (!link) return { name: c.name, class_id: c.id, linked: false };
+    try {
+      return { ...applyRoster_(me, { id: link.course_id, name: c.name }, courseRoster_(link.course_id)), linked: true };
+    } catch (e) {
+      console.error(`syncRosters ${c.id}: ${e && e.stack}`);
+      return { name: c.name, class_id: c.id, linked: true, error: text_(String((e && e.message) || e), 200) };
+    }
   });
 }
 
@@ -1675,6 +1700,7 @@ const TEACHER_ROUTES = {
       return applyRoster_(me, course, courseRoster_(id));
     });
   },
+  syncRosters: syncRosters_,
   classroomWork: classroomWork_,
   gradeSyncStatus: gradeSyncStatus_,
   pushGrades: pushGrades_,
