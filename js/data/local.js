@@ -383,7 +383,7 @@ export function createLocalStore() {
         if (!link) return { name: c.name, class_id: c.id, linked: false };
         link.synced_at = now();
         save();
-        return { name: c.name, class_id: c.id, linked: true, added: 0, matched: db.students.filter((s) => s.class_id === c.id).length, skipped: [], gone: 0, gone_names: [] };
+        return { name: c.name, class_id: c.id, linked: true, added: 0, matched: db.students.filter((s) => s.class_id === c.id).length, moved: [], skipped: [], gone: 0, gone_names: [] };
       });
     },
     async classroomWork(classId) {

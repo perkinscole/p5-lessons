@@ -329,7 +329,7 @@ test('a student in two courses is reported, not duplicated', () => {
   const { t } = classroomSetup();
   const [r] = t('importCourses', ['c2']);
   assert.equal(r.added, 1);
-  assert.ok(r.skipped.some((x) => x.includes('already in another class')));
+  assert.ok(r.skipped.some((x) => x.includes('already in ')));
 });
 
 test('only the deploying teacher can reach Google Classroom', () => {
@@ -1471,4 +1471,34 @@ test('syncRosters adds new Classroom students to imported classes and removes no
   assert.throws(() => t('syncRosters', 'nope'), /not your class/);
   server.sheets.get('Teachers').appendRow([OTHER, 'Other', '2026-01-01']);
   denied(() => server.as(OTHER)('syncRosters'));
+});
+
+test('syncRosters moves a student who left one course for another, with their work', () => {
+  const data = classroomData();
+  const server = createServer({ owner: OWNER, classroom: data });
+  const t = server.as(OWNER);
+  const [one] = t('importCourses', ['c1']);
+  const [two] = t('importCourses', ['c2']);
+  const mover = data.rosters.c1[0];
+  const email = mover.profile.emailAddress;
+  const student = server.as(email);
+  student('saveWork', 't1', { code: 'let kept = 1;', assets: {} });
+  const id = t('listStudents', one.class_id).find((s) => s.display_name === 'Ava L').id;
+  // Still in both courses: reported, not moved.
+  data.rosters.c2 = data.rosters.c2.concat(mover);
+  let out = t('syncRosters');
+  assert.equal(out.find((r) => r.class_id === two.class_id).moved.length, 0);
+  assert.ok(t('listStudents', one.class_id).some((s) => s.id === id));
+  // Left the first course: moved, same student row, work still theirs.
+  data.rosters.c1 = data.rosters.c1.filter((p) => p.userId !== mover.userId);
+  out = t('syncRosters');
+  const to = out.find((r) => r.class_id === two.class_id);
+  assert.equal(to.moved.length, 1);
+  assert.equal(out.find((r) => r.class_id === one.class_id).gone, 0);
+  assert.ok(t('listStudents', two.class_id).some((s) => s.id === id));
+  assert.ok(!t('listStudents', one.class_id).some((s) => s.id === id));
+  assert.equal(student('myWorks', ['t1']).find((w) => w.lesson_id === 't1').code, 'let kept = 1;');
+  assert.equal(server.as(email)('session').class.id, two.class_id);
+  // Syncing again changes nothing.
+  assert.equal(t('syncRosters').find((r) => r.class_id === two.class_id).moved.length, 0);
 });

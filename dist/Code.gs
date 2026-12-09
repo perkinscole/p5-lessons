@@ -1208,8 +1208,27 @@ function shortName_(fullName) {
 
 const linkFor_ = (classId) => rows_('Links').find((l) => l.class_id === classId);
 
-/** Bring one course's roster in, adding only what's new. Never removes anyone. */
-function applyRoster_(me, course, roster) {
+/**
+ * Move a student to another of the teacher's classes, inside the lock. Their work, grades, badges
+ * and quiz answers are kept by student id, so they follow. Things kept by class as well (Trail
+ * Quest, their sprites and songs) are moved too, or deleting the old class would take them.
+ */
+function moveStudent_(student, toClassId, googleId) {
+  const from = student.class_id;
+  update_('Students', { ...student, class_id: toClassId, google_id: googleId || student.google_id });
+  ['World', 'Sprites', 'Songs'].forEach((name) => {
+    const col = SCHEMA[name].indexOf('class_id') + 1;
+    findRows_(name, 'student_id', student.id).forEach((r) => sheet_(name).getRange(r, col, 1, 1).setValues([[encode_('class_id', toClassId)]]));
+  });
+  boardDirty_(from);
+  boardDirty_(toClassId);
+}
+
+/**
+ * Bring one course's roster in, adding only what's new. Never removes anyone. `moves` is the
+ * emails of students who have left their old course in Classroom, so may change class here.
+ */
+function applyRoster_(me, course, roster, moves) {
   return withLock_(() => {
     let link = rows_('Links').find((l) => l.course_id === course.id);
     let classId;
@@ -1224,7 +1243,8 @@ function applyRoster_(me, course, roster) {
     const students = rows_('Students');
     const teachers = new Set(rows_('Teachers').map((t) => t.email));
     const seenIds = new Set();
-    const result = { name: course.name, class_id: classId, added: 0, matched: 0, skipped: [], gone: 0 };
+    const result = { name: course.name, class_id: classId, added: 0, matched: 0, moved: [], skipped: [], gone: 0 };
+    const classes = rows_('Classes');
     for (const entry of roster) {
       const googleId = String(entry.userId);
       const fullName = entry.profile && entry.profile.name && entry.profile.name.fullName;
@@ -1233,7 +1253,15 @@ function applyRoster_(me, course, roster) {
       if (!email) { result.skipped.push(`${shortName_(fullName)}: Classroom did not share an email`); continue; }
       if (teachers.has(email)) { result.skipped.push(`${shortName_(fullName)}: is a teacher here`); continue; }
       const existing = students.find((s) => s.email === email);
-      if (existing && existing.class_id !== classId) { result.skipped.push(`${existing.display_name}: already in another class here`); continue; }
+      if (existing && existing.class_id !== classId) {
+        const old = classes.find((c) => c.id === existing.class_id);
+        if (moves && moves.has(email) && old && old.teacher_email === me.email) {
+          moveStudent_(existing, classId, googleId);
+          existing.class_id = classId;
+          result.moved.push(`${existing.display_name}, from ${old.name}`);
+        } else result.skipped.push(`${existing.display_name}: already in ${old && old.teacher_email === me.email ? old.name : 'another class here'}`);
+        continue;
+      }
       if (existing) {
         if (existing.google_id !== googleId) update_('Students', { ...existing, google_id: googleId });
         result.matched++;
@@ -1242,7 +1270,7 @@ function applyRoster_(me, course, roster) {
         result.added++;
       }
     }
-    const gone = rows_('Students').filter((s) => s.class_id === classId && s.google_id && !seenIds.has(s.google_id));
+    const gone = rows_('Students').filter((s) => s.class_id === classId && s.google_id && !seenIds.has(s.google_id) && !(moves && moves.has(s.email)));
     result.gone = gone.length;
     result.gone_names = gone.map((s) => s.display_name);
     const current = rows_('Links').find((l) => l.class_id === classId);
@@ -1262,11 +1290,37 @@ function syncRosters_(me, classId) {
   const mine = rows_('Classes').filter((c) => c.teacher_email === me.email && (!classId || c.id === classId));
   if (classId && !mine.length) throw new Error('That is not your class.');
   const links = rows_('Links');
+  // Each course is read once, before any lock is taken. A course that cannot be read is null.
+  const rosters = new Map();
+  const rosterOf = (courseId) => {
+    if (!rosters.has(courseId)) { try { rosters.set(courseId, courseRoster_(courseId)); } catch (e) { console.error(`roster ${courseId}: ${e && e.stack}`); rosters.set(courseId, null); } }
+    return rosters.get(courseId);
+  };
+  const emailOf = (entry) => String((entry.profile && entry.profile.emailAddress) || '').trim().toLowerCase();
+  // A student changes class here only when Classroom clearly says they left the old course: the
+  // old class is one of this teacher's, was imported, and its roster was read and lacks them.
+  const owned = new Set(rows_('Classes').filter((c) => c.teacher_email === me.email).map((c) => c.id));
+  const students = rows_('Students');
+  const moves = new Set();
+  mine.forEach((c) => {
+    const link = links.find((l) => l.class_id === c.id);
+    const roster = link && rosterOf(link.course_id);
+    (roster || []).forEach((entry) => {
+      const email = emailOf(entry);
+      const here = email && students.find((s) => s.email === email);
+      if (!here || here.class_id === c.id || !owned.has(here.class_id)) return;
+      const oldLink = links.find((l) => l.class_id === here.class_id);
+      const oldRoster = oldLink && rosterOf(oldLink.course_id);
+      if (oldRoster && !oldRoster.some((e) => emailOf(e) === email || String(e.userId) === String(entry.userId))) moves.add(email);
+    });
+  });
   return mine.map((c) => {
     const link = links.find((l) => l.class_id === c.id);
     if (!link) return { name: c.name, class_id: c.id, linked: false };
     try {
-      return { ...applyRoster_(me, { id: link.course_id, name: c.name }, courseRoster_(link.course_id)), linked: true };
+      const roster = rosterOf(link.course_id);
+      if (!roster) throw new Error('Google Classroom could not be reached for this course.');
+      return { ...applyRoster_(me, { id: link.course_id, name: c.name }, roster, moves), linked: true };
     } catch (e) {
       console.error(`syncRosters ${c.id}: ${e && e.stack}`);
       return { name: c.name, class_id: c.id, linked: true, error: text_(String((e && e.message) || e), 200) };

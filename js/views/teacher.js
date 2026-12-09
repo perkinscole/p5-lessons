@@ -199,7 +199,7 @@ function rosterTab(cls, students, board, reload) {
   };
 
   return h('div.stack',
-    app.store.hasClassroom && h('div.row', h('button.btn', { type: 'button', onclick: () => openSync(reload, cls) }, '🔄 Sync with Google Classroom'), h('span.muted.small', 'Adds students who joined the course. Removes nobody.')),
+    app.store.hasClassroom && h('div.row', h('button.btn', { type: 'button', onclick: () => openSync(reload, cls) }, '🔄 Sync with Google Classroom'), h('span.muted.small', 'Adds students who joined the course, and moves in anyone who switched from another of your courses. Removes nobody.')),
     copyCard,
     h('form.card.stack', {
       onsubmit: async (e) => {

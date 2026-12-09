@@ -57,8 +57,8 @@ export function openSync(onDone, cls) {
       const linked = out.filter((r) => r.linked);
       if (!linked.length) body.append(h('p', cls ? 'This class was not imported from Google Classroom, so there is nothing to sync. Use Import from Google Classroom on the Classes page.' : 'None of your classes were imported from Google Classroom yet.'));
       body.append(...linked.map((r) => (r.error ? h('p.warn', h('strong', { translate: 'no' }, r.name), ` could not be synced: ${r.error}`) : summaryLine(r))));
-      const added = linked.reduce((n, r) => n + (r.added || 0), 0);
-      if (linked.length) body.append(h('p.muted.small', 'Sync only adds students. It never removes anyone or their work.'));
+      const added = linked.reduce((n, r) => n + (r.added || 0) + (r.moved || []).length, 0);
+      if (linked.length) body.append(h('p.muted.small', 'Sync adds new students, and moves a student who left one of your courses for another. It never removes anyone or their work.'));
       if (added > 0) onDone();
     })();
     return h('div.stack', h('h2', cls ? 'Sync with Google Classroom' : 'Sync every class with Google Classroom'), body, h('div.row.end', h('button.btn.primary', { onclick: close }, 'Done')));
@@ -68,6 +68,7 @@ export function openSync(onDone, cls) {
 function summaryLine(r) {
   return h('div',
     h('p', h('strong', { translate: 'no' }, r.name), ` ${r.added} added, ${r.matched} already here`),
+    (r.moved || []).length > 0 && h('p.ok-note', `➜ Moved here with all their work: `, h('span', { translate: 'no' }, r.moved.join('; '))),
     r.skipped.length > 0 && h('details.hint', h('summary', `${r.skipped.length} not added`), h('ul.small', r.skipped.map((x) => h('li', x)))),
     r.gone > 0 && h('p.warn.small', `${r.gone} on this roster ${r.gone === 1 ? 'is' : 'are'} no longer in Classroom`, (r.gone_names || []).length > 0 && h('span', { translate: 'no' }, `: ${r.gone_names.join(', ')}`), '. Remove them on the Roster tab if needed.'));
 }
