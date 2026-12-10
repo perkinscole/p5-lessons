@@ -20,6 +20,7 @@ import { viewStandards } from './views/standards.js';
 import { viewMaterials } from './views/materials.js';
 import { viewProject } from './views/project.js';
 import { viewQuest } from './views/quest.js';
+import { viewHopper } from './views/hopper.js';
 import { viewCheats } from './views/cheats.js';
 import { viewCards } from './views/cards.js';
 import { applySettings, openSettings, takeTeacherDisplay } from './settings.js';
@@ -40,7 +41,7 @@ export const go = (hash) => { location.hash = hash; };
 
 const STUDENT_ROUTES = [
   [/^\/$/, viewHome], [/^\/road$/, viewChooseRoad], [/^\/map$/, viewMap], [/^\/character$/, viewCharacter], [/^\/standards$/, viewStandards],
-  [/^\/lesson\/(\w+)$/, viewLesson], [/^\/sprites$/, viewSprites], [/^\/sounds$/, viewSounds], [/^\/arcade$/, viewArcade], [/^\/quest$/, viewQuest], [/^\/cheats$/, viewCheats], [/^\/cards$/, viewCards],
+  [/^\/lesson\/(\w+)$/, viewLesson], [/^\/sprites$/, viewSprites], [/^\/sounds$/, viewSounds], [/^\/arcade$/, viewArcade], [/^\/quest$/, viewQuest], [/^\/hopper$/, viewHopper], [/^\/cheats$/, viewCheats], [/^\/cards$/, viewCards],
 ];
 const TEACHER_ROUTES = [
   [/^\/project\/([\w-]+)$/, viewProject],
@@ -85,6 +86,7 @@ function topbar() {
       menu('Arcade', [
         { href: '/arcade', label: '🕹️ Class Arcade' },
         s.class?.world_mode && { href: '/quest', label: '⚔️ Trail Quest' },
+        s.class?.world_mode && { href: '/hopper', label: '🏔️ Peak Hopper' },
       ])]
     : [link('/', 'Classes'), link('/curriculum', 'Lessons'), link('/standards', 'Standards'), link('/sprites', 'Sprites'), link('/sounds', 'Sounds'),
       store.setPreview && h('button.btn.small', { onclick: () => studentView(true), title: 'Use the app as a student would' }, '👀 Student view')];
@@ -157,7 +159,7 @@ function rememberBoot(session) {
 // Telling a student about their teacher's feedback -------------------------------------------------
 // Play pages close while a lesson is sent back. The teacher asked for this after students stayed in
 // the Arcade without ever seeing that work had come back.
-const PLAY = /^\/(arcade|quest)$/;
+const PLAY = /^\/(arcade|quest|hopper)$/;
 let noticeTimer = null;
 const rung = new Set();
 const seenKey = () => `pixeltrail.feedback.${app.session?.student?.id || ''}`;
@@ -216,7 +218,7 @@ function tellStudent(works, path, main) {
       h('p.eyebrow', 'From your teacher'),
       h('h2', `✋ Your teacher sent back ${title(w)}`),
       w.grade?.feedback && h('blockquote', { translate: 'no' }, w.grade.feedback),
-      h('p', 'Fix it and submit it again. The Arcade and Trail Quest open again after that.'),
+      h('p', 'Fix it and submit it again. The Arcade and the games open again after that.'),
       h('div.row.end', h('a.btn.primary.big', { href: `#/lesson/${w.lesson_id}`, onclick: close }, 'Open the lesson'))));
     return 'left';
   }

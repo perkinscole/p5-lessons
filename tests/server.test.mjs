@@ -1502,3 +1502,26 @@ test('syncRosters moves a student who left one course for another, with their wo
   // Syncing again changes nothing.
   assert.equal(t('syncRosters').find((r) => r.class_id === two.class_id).moved.length, 0);
 });
+
+test('Peak Hopper shares the play time and keeps its own best, apart from Trail Quest', () => {
+  const { teacher, bea, cls } = setup();
+  teacher('setWorld', cls.id, { mode: 'earned', mins: 2 });
+  bea('worldEnter');
+  // The browser can't claim a level or a score the run's time did not allow.
+  const after = bea('worldRun', { game: 'hop', seconds: 5, level: 80, score: 999999 });
+  assert.deepEqual(after.hop, { level: 2, score: 100 + 5 * 60 });
+  assert.equal(after.runs, 0, 'a platformer run is not a Trail Quest run');
+  assert.equal(after.best, 0);
+  assert.equal(after.board.length, 0);
+  assert.equal(after.hop_board.length, 1);
+  assert.equal(after.hop_board[0].level, 2);
+  assert.ok(after.seconds_left >= 113 && after.seconds_left <= 120);
+  denied(() => bea('worldRun', { game: 'hop', seconds: 1, level: 1 }), 'a run can only be reported once');
+  // A worse run never lowers the best, and a Trail Quest run leaves it alone.
+  bea('worldEnter');
+  assert.deepEqual(bea('worldRun', { game: 'hop', seconds: 1, level: 1, score: 10 }).hop, { level: 2, score: 400 });
+  bea('worldEnter');
+  const quest = bea('worldRun', { seconds: 2, coins: 30 });
+  assert.equal(quest.runs, 1);
+  assert.deepEqual(quest.hop, { level: 2, score: 400 });
+});

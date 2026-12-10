@@ -40,7 +40,9 @@ const SCHEMA = {
     // A student's best run, replayed for classmates as a ghost: the world it was in, and the path walked.
     'ghost_seed', 'ghost',
     // The deepest dungeon floor they have reached.
-    'best_floor'],
+    'best_floor',
+    // Peak Hopper, the platformer: the highest level reached and the best score. Last, where older rows have nothing.
+    'hop_level', 'hop_score'],
   // extras is what the teacher set for this one student: display settings to hand them, and whether they
   // are a class wizard. It is last, where older rows have nothing.
   Students: ['id', 'class_id', 'email', 'display_name', 'avatar', 'path', 'game_name', 'created_at', 'google_id', 'extras'],
@@ -63,7 +65,7 @@ const SCHEMA = {
   // Problems people reported. who is a student id or a teacher's email; details is what the page noticed.
   Bugs: ['id', 'at', 'role', 'who', 'name', 'class_id', 'page', 'note', 'details', 'status'],
 };
-const NUMBERS = new Set(['best_floor', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
+const NUMBERS = new Set(['best_floor', 'hop_level', 'hop_score', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
 const BOOLEANS = new Set(['run_free', 'auto_ok', 'shared', 'published', 'started', 'music_open']);
 const OBJECTS = new Set(['answers', 'extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent']);
 const PATHS = ['platformer', 'adventure', 'arcade', 'mind'];
@@ -1011,7 +1013,8 @@ function worldMeta_() {
   const rows = rows_('World', WORLD_META);
   if (!rows.length) return rows;
   const deep = sheet_('World').getRange(2, SCHEMA.World.indexOf('best_floor') + 1, rows.length, 1).getValues();
-  rows.forEach((r, i) => { r.best_floor = decode_('best_floor', deep[i][0]); });
+  const hop = sheet_('World').getRange(2, SCHEMA.World.indexOf('hop_level') + 1, rows.length, 2).getValues();
+  rows.forEach((r, i) => { r.best_floor = decode_('best_floor', deep[i][0]); r.hop_level = Number(decode_('hop_level', hop[i][0])) || 0; r.hop_score = Number(decode_('hop_score', hop[i][1])) || 0; });
   return rows;
 }
 
@@ -1042,6 +1045,10 @@ function worldState_(me) {
     board: all.filter((r) => r.runs > 0 && names.has(r.student_id)).sort((a, b) => b.best_coins - a.best_coins).slice(0, 8)
       .map((r) => ({ id: r.student_id, display_name: names.get(r.student_id).display_name, avatar: names.get(r.student_id).avatar, best: r.best_coins, floor: r.best_floor || 0, seed: r.ghost_seed || 0 })),
     chest: { level: Math.floor(total / WORLD_CHEST) + 1, have: total % WORLD_CHEST, goal: WORLD_CHEST },
+    // Peak Hopper shares the play time. Its own best level and score, and the class's best.
+    hop: { level: mine ? mine.hop_level || 0 : 0, score: mine ? mine.hop_score || 0 : 0 },
+    hop_board: all.filter((r) => r.hop_score > 0 && names.has(r.student_id)).sort((a, b) => b.hop_score - a.hop_score).slice(0, 8)
+      .map((r) => ({ id: r.student_id, display_name: names.get(r.student_id).display_name, avatar: names.get(r.student_id).avatar, level: r.hop_level, score: r.hop_score })),
   };
 }
 
@@ -1051,14 +1058,14 @@ function worldEnter_(me) {
     const student = me.student;
     const cls = rows_('Classes').find((c) => c.id === student.class_id);
     const mode = worldMode_(cls);
-    if (!mode) throw new Error('Trail Quest is closed right now.');
+    if (!mode) throw new Error('The games are closed right now.');
     const row = rows_('World').find((r) => r.student_id === student.id);
     const base = row || { student_id: student.id, class_id: student.class_id, seconds_used: 0, best_coins: 0, total_coins: 0, runs: 0 };
     const used = base.seconds_used + worldPending_(row);
     let allowed = WORLD_RUN_MAX;
     if (mode === 'earned') {
       const left = worldEarned_(student, cls) - used;
-      if (left < 5) throw new Error('Finish a lesson to earn more time in Trail Quest.');
+      if (left < 5) throw new Error('Finish a lesson to earn more play time.');
       allowed = Math.min(left, WORLD_RUN_MAX);
     }
     const next = { ...base, class_id: student.class_id, seconds_used: used, started_ms: Date.now(), run_allowed: allowed, run_free: mode === 'free', updated_at: now_() };
@@ -1075,6 +1082,15 @@ function worldRun_(me, result) {
     if (!row || !row.started_ms) throw new Error('That run already ended.');
     const elapsed = (Date.now() - row.started_ms) / 1000;
     const seconds = Math.max(0, Math.min(Math.round(Number(result && result.seconds) || 0), row.run_allowed, Math.ceil(elapsed) + 5));
+    // Peak Hopper charges the same play time, and keeps only its own best level and score, held to
+    // what the run's time allowed. Trail Quest's coins, rooms and ghost are left alone.
+    if (result && result.game === 'hop') {
+      const level = Math.max(1, Math.min(Math.round(Number(result.level) || 1), 1 + Math.floor(seconds / 3), 99));
+      const score = Math.max(0, Math.min(Math.round(Number(result.score) || 0), 100 + seconds * 60, 99999));
+      update_('World', { ...row, seconds_used: row.seconds_used + (row.run_free ? 0 : seconds), hop_level: Math.max(Number(row.hop_level) || 0, level), hop_score: Math.max(Number(row.hop_score) || 0, score),
+        started_ms: 0, run_allowed: 0, run_free: false, updated_at: now_() });
+      return;
+    }
     // Deeper floors pay more, but nobody gets down a floor in under a few seconds.
     const coins = Math.max(0, Math.min(Math.round(Number(result && result.coins) || 0), WORLD_COIN_MAX, 40 + seconds * 20));
     const floor = Math.max(1, Math.min(Math.round(Number(result && result.floor) || 1), 1 + Math.floor(seconds / 4), 99));
@@ -2480,6 +2496,7 @@ function combinePlan_(src, countersToo) {
     if (n(w[best]) > n(out[best])) ['best_coins', 'ghost_seed', 'ghost'].forEach((f) => { out[at('World', f)] = w[at('World', f)]; });
     const deep = at('World', 'best_floor');
     if (n(w[deep]) > n(out[deep])) out[deep] = w[deep];
+    ['hop_level', 'hop_score'].forEach((f) => { const k = at('World', f); if (n(w[k]) > n(out[k])) { while (out.length <= k) out.push(''); out[k] = w[k]; } });
     if (countersToo) ['seconds_used', 'total_coins', 'runs'].forEach((f) => { out[at('World', f)] = String(n(out[at('World', f)]) + n(w[at('World', f)])); });
     if (out.join('\u0001') !== twin.vals.join('\u0001')) plan.set.push({ name: 'World', row: twin.row, vals: out });
   });

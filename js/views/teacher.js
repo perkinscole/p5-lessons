@@ -383,7 +383,7 @@ function journeyTab(board, cls) {
 /** Trail Quest: closed, earned by lessons, or open to everyone. It starts closed. */
 function questButton(cls) {
   const mode = cls.world_mode || '';
-  const label = mode === 'earned' ? '🗺️ Trail Quest: Earned' : mode === 'free' ? '🗺️ Trail Quest: Open' : '🔒 Trail Quest: Closed';
+  const label = mode === 'earned' ? '🎮 Games: Earned' : mode === 'free' ? '🎮 Games: Open' : '🔒 Games: Closed';
   let btn = h('button.btn', { onclick: () => modal((close) => {
     const choice = (value, title, text) => h('label.check', h('input', { type: 'radio', name: 'quest-mode', value, checked: mode === value }), h('span', h('strong', title), ` ${text}`));
     const mins = h('input', { type: 'number', min: 1, max: 15, value: cls.world_mins || 5, style: 'width:5em', 'aria-label': 'Minutes each lesson earns' });
@@ -396,16 +396,16 @@ function questButton(cls) {
       Object.assign(cls, { world_mode: picked, world_mins: Math.max(1, Math.min(15, Math.round(Number(mins.value) || 5))) });
       close();
       swap();
-      toast('Trail Quest updated.');
+      toast('Games updated.');
       app.store.setWorld(cls.id, { mode: picked, mins: cls.world_mins }).catch((err) => {
         console.error(err);
         Object.assign(cls, before);
         swap();
-        toast(`Trail Quest did not change: ${err.message || 'try again.'}`, 'error');
+        toast(`The games did not change: ${err.message || 'try again.'}`, 'error');
       });
     } },
-    h('h2', 'Trail Quest'),
-    h('p.muted.small', 'A small adventure game students play as their character. Their gear gives them powers. It never uses grades.'),
+    h('h2', 'Games'),
+    h('p.muted.small', 'Two small games students play as their character: Trail Quest, an adventure, and Peak Hopper, a platformer. They share one allowance of play time and never use grades.'),
     choice('', 'Closed.', 'Nobody can play.'),
     choice('earned', 'Earned.', 'Each lesson a student submits earns play time.'),
     choice('free', 'Open.', 'Everyone can play, with no time used up. Good for a reward day.'),

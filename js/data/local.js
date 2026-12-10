@@ -296,12 +296,14 @@ export function createLocalStore() {
         mode, mins, run_max: 300, seconds_left: mode === 'earned' ? Math.max(0, earned - mine.used) : 0, best: mine.best, total: mine.total, runs: mine.runs, floor: mine.floor || 0,
         board: mates.filter((s) => world[s.id]?.runs > 0).sort((a, b) => world[b.id].best - world[a.id].best).slice(0, 8).map((s) => ({ id: s.id, display_name: s.display_name, avatar: s.avatar, best: world[s.id].best, floor: world[s.id].floor || 0, seed: world[s.id].ghost_seed || 0 })),
         chest: { level: Math.floor(total / 10000) + 1, have: total % 10000, goal: 10000 },
+        hop: { level: mine.hop_level || 0, score: mine.hop_score || 0 },
+        hop_board: mates.filter((s) => world[s.id]?.hop_score > 0).sort((a, b) => world[b.id].hop_score - world[a.id].hop_score).slice(0, 8).map((s) => ({ id: s.id, display_name: s.display_name, avatar: s.avatar, level: world[s.id].hop_level, score: world[s.id].hop_score })),
       });
     },
     async worldEnter() {
       const s = await this.worldState();
-      if (!s.mode) throw new Error('Trail Quest is closed right now.');
-      if (s.mode === 'earned' && s.seconds_left < 5) throw new Error('Finish a lesson to earn more time in Trail Quest.');
+      if (!s.mode) throw new Error('The games are closed right now.');
+      if (s.mode === 'earned' && s.seconds_left < 5) throw new Error('Finish a lesson to earn more play time.');
       const sid = readSession().id;
       db.world = db.world || {};
       db.world[sid] = { used: 0, best: 0, total: 0, runs: 0, ...db.world[sid], allowed: s.mode === 'earned' ? Math.min(s.seconds_left, 300) : 300, free: s.mode === 'free', started: Date.now() };
@@ -312,6 +314,13 @@ export function createLocalStore() {
       const row = (db.world || {})[readSession().id];
       if (!row || !row.started) throw new Error('That run already ended.');
       const seconds = Math.max(0, Math.min(Math.round(Number(result.seconds) || 0), row.allowed));
+      if (result.game === 'hop') {
+        const level = Math.max(1, Math.min(Math.round(Number(result.level) || 1), 1 + Math.floor(seconds / 3), 99));
+        const score = Math.max(0, Math.min(Math.round(Number(result.score) || 0), 100 + seconds * 60, 99999));
+        Object.assign(row, { used: row.used + (row.free ? 0 : seconds), hop_level: Math.max(row.hop_level || 0, level), hop_score: Math.max(row.hop_score || 0, score), started: 0 });
+        save();
+        return this.worldState();
+      }
       const coins = Math.max(0, Math.min(Math.round(Number(result.coins) || 0), 6000, 40 + seconds * 20));
       const floor = Math.max(1, Math.min(Math.round(Number(result.floor) || 1), 1 + Math.floor(seconds / 4), 99));
       const seed = Math.round(Number(result.seed));
