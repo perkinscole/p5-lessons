@@ -9,6 +9,7 @@ import { openCheatSheet, lessonsSoFar } from './cheats.js';
 import { openCodeCards } from './cards.js';
 import { chime, sparkle, pop, countUp, markCelebrated, correct, incorrect, splash, popBadge, popRank, flyXP, gainXP } from '../celebrate.js';
 import { downloadFaceTemplate } from '../game/facetemplate.js';
+import { colorMixer, openColorMixer } from './colors.js';
 import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond, SIDE_TRAILS, sideTrail } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
 import { todayFor } from '../curriculum/today.js';
@@ -802,6 +803,8 @@ export async function viewLesson(main, id, previewPath) {
       h('div.step-do', { class: wait ? 'idea-only' : '' }, h('div.read-row', pronounce(md(shown), todayIdeas, openToday), readButton(() => shown))),
       // A list of color names to try, each beside the color it makes.
       s.palette && !wait && h('ul.palette', { 'aria-label': 'Color names you can use' }, s.palette.map((name) => h('li', h('i', { style: `background:${name}`, 'aria-hidden': 'true' }), h('code', `'${name}'`)))),
+      // Sliders for red, green and blue, on the steps where a color first becomes three numbers.
+      s.mixer && !wait && colorMixer(s.mixer, { command: s.mixerFor || 'fill' }),
       wait && readFirst(item),
       item.ask && !wait && !preview && h('p.read-first-done', '✓ ', md(item.ask.why)),
       placeBox,
@@ -1085,6 +1088,7 @@ export async function viewLesson(main, id, previewPath) {
       h('summary.btn', 'More ▾'),
       h('div.more-list',
         item('🃏 Code cards', openCards),
+        item('🎨 Color mixer', () => openColorMixer(canEdit(MAIN) ? (text) => { openFile(MAIN); cm.replaceSelection(text); cm.focus(); } : null)),
         isStudent && canEdit(MAIN) && item('Reset code', cleanCopy),
         isStudent && !approved && item(work?.shared ? 'In the Arcade ✓' : 'Share to Arcade', toggleShare),
         item('🐞 Report a problem', openBugReport)));

@@ -1571,3 +1571,14 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .stretch-goal .hint { margin-left: 28px; }
 
 .ok-note { margin: 0; padding: 6px 10px; border-left: 4px solid #1d8f58; background: rgba(29, 143, 88, .12); border-radius: 3px; }
+
+/* The color mixer: a swatch, three sliders, and the numbers to type. */
+.mixer { display: grid; gap: 8px; padding: 10px; border: 2px solid var(--line); border-radius: 6px; background: var(--paper-2); }
+.mixer-top { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.mixer-swatch { min-height: 72px; border: 2px solid var(--line); border-radius: 6px; }
+.mixer-rows { display: grid; gap: 4px; }
+.mixer-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 34px; gap: 6px; align-items: center; font-weight: 700; font-size: .85rem; }
+.mixer-row input { width: 100%; min-width: 0; }
+.mixer-n { text-align: right; font-family: var(--font-code); }
+.mixer-out { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.mixer-code { font-size: 1rem; font-weight: 700; padding: 4px 8px; }
