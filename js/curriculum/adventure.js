@@ -98,6 +98,24 @@ function draw() {
     },
   ],
   stretch: ['Hold Shift to sprint by changing `speed`.', 'Add a second pond, or sand that makes you faster.', 'Wrap around: leaving the right edge brings you back on the left.'],
+  stretchHelp: [
+    { hint: 'The pond sets `speed` every frame. Right after that, check for the Shift key with `keyIsDown(SHIFT)` and make `speed` bigger.', code: `// above // movement
+if (keyIsDown(SHIFT)) {
+  speed = speed * 2;
+}` },
+    { hint: 'Copy the idea of the pond: draw a circle, then use `dist` to see if the player is inside it. This one is sand that makes you fast.', code: `// above // movement
+fill(230, 210, 140);
+ellipse(100, 320, 100, 100);
+let sandFar = dist(playerX + 15, playerY + 15,
+  100, 320);
+if (sandFar < 50) {
+  speed = 6;
+}` },
+    { hint: 'Your `constrain` line for `playerX` stops the player at the edge. Take it out and check the right edge with an `if`. Then try the left edge too.', code: `// in place of your playerX constrain line
+if (playerX > width) {
+  playerX = 0;
+}` },
+  ],
   reflect: 'What world did you choose, and what will the player be looking for there? Then name one place outside this lesson where one variable that controls many things would be useful.',
 });
 
@@ -176,6 +194,33 @@ rect(wallX, wallY, wallW, wallH);`,
     },
   ],
   stretch: ['Make a wall that slowly slides open and closed.', 'Add a pushable block.', 'Make your hero bounce back a little when bumping a wall.'],
+  stretchHelp: [
+    { hint: 'Add a little to `wallY` every frame, so the wall and its bump check move together. A second variable remembers the direction and flips at each end.', code: `// at the top
+let slide = 1;
+
+// above // bump into the wall
+wallY = wallY + slide;
+if (wallY > 180 || wallY < 60) {
+  slide = -slide;
+}` },
+    { hint: 'Use the same four checks as the wall. When the player touches the block, move the block as far as the player just moved.', code: `// at the top
+let blockX = 240;
+let blockY = 120;
+
+// above // player
+fill(200, 160, 90);
+rect(blockX, blockY, 30, 30);
+if (playerX < blockX + 30 &&
+    playerX + playerSize > blockX &&
+    playerY < blockY + 30 &&
+    playerY + playerSize > blockY) {
+  blockX = blockX + playerX - oldX;
+  blockY = blockY + playerY - oldY;
+}` },
+    { hint: '`playerX - oldX` is how far the player just moved. Going back to `oldX` undoes it. Going back further than that is a bounce.', code: `// in the wall bump, change the first
+// playerX = oldX; line to this
+playerX = oldX - (playerX - oldX) * 4;` },
+  ],
   reflect: 'Why do we check all four sides with `&&`? What happens if one is changed to `||`? Then name one place outside this lesson where checking whether two things touch would be useful.',
 });
 
@@ -305,6 +350,35 @@ let treasureY = 40;`,
     },
   ],
   stretch: ['Add a second key and a second door.', 'Make the lava pulse in size using `sin(frameCount * 0.05)`.', 'Make the key float and glint.'],
+  stretchHelp: [
+    { hint: 'Start with the second key: a new boolean and a new circle. Then copy your `// door` block, move the copy, and make it check `hasKey2`.', code: `// at the top
+let hasKey2 = false;
+
+// above // lava pit
+if (!hasKey2) {
+  fill(120, 220, 255);
+  ellipse(200, 350, 20, 20);
+  if (dist(playerX + 15, playerY + 15,
+      200, 350) < 25) {
+    hasKey2 = true;
+  }
+}` },
+    { hint: '`sin(frameCount * 0.05)` swings slowly between -1 and 1. Times 15, it makes the size grow and shrink by 15. The danger check still uses 35.', code: `// under the // lava pit comment
+let pulse = sin(frameCount * 0.05);
+let lavaSize = 60 + pulse * 15;
+
+// change your lava ellipse line to this
+ellipse(100, 200, lavaSize, lavaSize);` },
+    { hint: 'Add a small swinging number to the key\'s `y` so it bobs up and down. A tiny white circle on top is the glint.', code: `// in // key, above the fill line
+let bob = sin(frameCount * 0.1) * 4;
+
+// change the key's ellipse line to this
+ellipse(keyX, keyY + bob, 20, 20);
+
+// under that line
+fill(255);
+ellipse(keyX - 4, keyY + bob - 4, 5, 5);` },
+  ],
   reflect: 'List the conditions a player must meet to win. How did your playtester handle the puzzle? Then name one place outside this lesson where remembering what has already happened would be useful.',
 });
 
@@ -381,6 +455,25 @@ lesson({
     },
   ],
   stretch: ['Use a loop inside a loop to draw a checkerboard floor.', 'Make the flowers sway using `frameCount`.', 'Show "Press R to try again" when the game ends.'],
+  stretchHelp: [
+    { hint: 'One loop counts rows and the loop inside it counts columns. Draw a square only when `row + col` is even.', code: `// under your background line
+fill(100, 170, 85);
+for (let row = 0; row < 10; row = row + 1) {
+  for (let col = 0; col < 10; col = col + 1) {
+    if ((row + col) % 2 === 0) {
+      rect(col * 40, row * 40, 40, 40);
+    }
+  }
+}` },
+    { hint: '`sin(frameCount * 0.05)` swings between -1 and 1. Add it to each flower\'s `x`. Adding `i` inside makes each flower sway at its own time.', code: `// change your flower ellipse line to these
+let sway = sin(frameCount * 0.05 + i) * 3;
+let flowerX = (i * 97) % 400 + sway;
+ellipse(flowerX, (i * 53) % 400, 5, 5);` },
+    { hint: 'The game has ended when `won` or `lost` is true. `||` means or, so one `if` can check both.', code: `// at the end of draw()
+if (won || lost) {
+  text("Press R to try again", 110, 230);
+}` },
+  ],
   reflect: 'What does each of the three parts of a for loop do? What happens if you forget the last part? Then name one place outside this lesson where a loop would be useful.',
 });
 
@@ -465,6 +558,38 @@ lesson({
     },
   ],
   stretch: ['Give each wall a `color` property.', 'Add a `secret: true` wall the player can walk through.', 'Add a moving wall using a `speed` property.'],
+  stretchHelp: [
+    { hint: 'Write a color after each wall\'s `h` in the list. Then the loop that draws the walls can read `w.color` before each `rect`.', code: `// change your walls list to this
+let walls = [
+  { x: 150, y: 60, w: 40, h: 220,
+    color: "tan" },
+  { x: 300, y: 0, w: 40, h: 60,
+    color: "gray" },
+  { x: 300, y: 140, w: 40, h: 260,
+    color: "gray" },
+  { x: 40, y: 280, w: 200, h: 30,
+    color: "tan" },
+];
+
+// in the wall loop, above its rect line
+fill(w.color);` },
+    { hint: 'Mark one wall as secret. Then make `hitsWall()` skip any wall whose `secret` is true. You could also write `secret: true` inside a wall in your list.', code: `// inside setup(): make the last wall secret
+walls[3].secret = true;
+
+// in hitsWall(), wrap your long if in this
+if (!w.secret) {
+  // your long if and its return go here
+}` },
+    { hint: 'Give one wall a `speed`. Each frame, add the speed to that wall\'s `y`, and flip the speed when the wall has gone far enough.', code: `// inside setup()
+walls[0].speed = 1;
+
+// above // wall
+let mover = walls[0];
+mover.y = mover.y + mover.speed;
+if (mover.y > 180 || mover.y < 0) {
+  mover.speed = -mover.speed;
+}` },
+  ],
   reflect: 'How does a function with `return` make your code easier to read? Show an example from your game. Then name one place outside this lesson where a function that hands back an answer would be useful.',
 });
 
@@ -538,6 +663,27 @@ lesson({
     },
   ],
   stretch: ['Give gems a `value` property so some are worth more.', 'Make the gems pulse in size.', 'Use `push()` to drop a bonus gem when the door opens.'],
+  stretchHelp: [
+    { hint: 'Each gem is an object, so it can carry one more property. Then add `g.value` to the score in place of 5.', code: `// change your makeGems() function to this
+function makeGems() {
+  return [
+    { x: 30, y: 200, value: 5 },
+    { x: 220, y: 40, value: 5 },
+    { x: 230, y: 350, value: 10 },
+    { x: 350, y: 300, value: 20 },
+  ];
+}
+
+// in the gem loop, change the score line
+score = score + g.value;` },
+    { hint: '`sin(frameCount * 0.1)` swings between -1 and 1. Use it to make one size that grows and shrinks, and draw every gem with it.', code: `// under the // gems comment
+let gemSize = 16 + sin(frameCount * 0.1) * 4;
+
+// change your gem ellipse line to this
+ellipse(g.x, g.y, gemSize, gemSize);` },
+    { hint: 'The door opens at the moment `hasKey` becomes true. Right there, `push` one more gem onto the `gems` list.', code: `// in // key, under hasKey = true;
+gems.push({ x: 320, y: 100 });` },
+  ],
   reflect: 'Why does the backward loop avoid skipping gems? Try drawing it on paper with 3 gems. Then name one place outside this lesson where adding to and removing from a list would be useful.',
 });
 
@@ -639,6 +785,38 @@ buildMap();`,
     },
   ],
   stretch: ['Add `L` as a lava tile.', 'Add `K` to place the key from the map.', 'Make a second map and switch to it through a door: that is a room change!'],
+  stretchHelp: [
+    { hint: 'Put an `L` in `tileMap`. This code turns each `L` into a spot in a list. Then loop over `lavas` in `playGame()` to draw each one, like `// lava pit`.', code: `// at the top
+let lavas = [];
+
+// in buildMap(), under walls = [];
+lavas = [];
+
+// in buildMap(), under the "g" if
+if (tile === "L") {
+  lavas.push({ x: col * 40 + 20,
+    y: row * 40 + 20 });
+}` },
+    { hint: 'Put one `K` in `tileMap` where the key should be. `buildMap()` already knows each tile\'s `col` and `row`, so it can set `keyX` and `keyY`.', code: `// in buildMap(), under the "g" if
+if (tile === "K") {
+  keyX = col * 40 + 20;
+  keyY = row * 40 + 20;
+}` },
+    { hint: 'Make a second list of rows. When the player has the key and reaches the door\'s spot, point `tileMap` at the new list and call `buildMap()` again.', code: `// at the top: add more rows to make 10
+let secondMap = [
+  "..........",
+  "..g.#...g.",
+  "....#.....",
+];
+
+// at the end of playGame()
+if (hasKey && tileMap !== secondMap &&
+    dist(playerX, playerY,
+      doorX, doorY) < 30) {
+  tileMap = secondMap;
+  buildMap();
+}` },
+  ],
   reflect: 'Why does `tileMap[row][col]` use row first? What would you see if they were swapped? Then name one place outside this lesson where a grid of data would be useful.',
 });
 
@@ -827,5 +1005,37 @@ hunter.targetY = 380;`,
     },
   ],
   stretch: ['Make the search stop when the player is far away, so the hunter can lose you.', 'Add a second hunter with a different speed.', 'Draw the path the hunter plans to take.'],
+  stretchHelp: [
+    { hint: 'Measure how far the hunter is from the player with `dist`. Only give the hunter a new target when that number is small.', code: `// in // hunter, above the if (step) line
+let far = dist(hunter.x, hunter.y,
+  playerX, playerY);
+
+// change the if (step) line to this
+if (step && far < 200) {
+  hunter.targetX = step.col * 40 + 20;
+  hunter.targetY = step.row * 40 + 20;
+}` },
+    { hint: 'Make a second object. Then copy your whole `// hunter` block, change every `hunter` in the copy to `hunter2`, and change each 1.5 to `hunter2.pace`.', code: `// at the top
+let hunter2 = { x: 20, y: 380,
+  targetX: 20, targetY: 380, pace: 0.8 };
+
+// inside resetGame()
+hunter2.x = 20;
+hunter2.y = 380;
+hunter2.targetX = 20;
+hunter2.targetY = 380;` },
+    { hint: '`nextStep` gives one tile of the path. Ask it again from that tile, and again, until it reaches the player. Draw a dot on each tile.', code: `// in // hunter, under its ellipse line
+let goalCol = floor((playerX + 15) / 40);
+let goalRow = floor((playerY + 15) / 40);
+let spot = nextStep(floor(hunter.x / 40),
+  floor(hunter.y / 40), goalCol, goalRow);
+fill(255, 255, 255, 150);
+for (let n = 0; n < 40 && spot; n = n + 1) {
+  ellipse(spot.col * 40 + 20,
+    spot.row * 40 + 20, 8, 8);
+  spot = nextStep(spot.col, spot.row,
+    goalCol, goalRow);
+}` },
+  ],
   reflect: 'Why does BFS always find a shortest path? `.shift()` takes the first item in a list and `.pop()` takes the last. What changes if you use `.pop()`? Try it! Then name one place outside this lesson where finding the shortest way would be useful.',
 });

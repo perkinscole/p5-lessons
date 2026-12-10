@@ -98,6 +98,31 @@ function draw() {
     },
   ],
   stretch: ['Change the player\'s color while in the air.', 'Add a double jump by counting jumps instead of using a boolean.', 'Make a short tap jump lower than a long press. Look up `keyReleased()`.'],
+  stretchHelp: [
+    { hint: '`onGround` is false while the player is in the air. Use an `if` and an `else` to pick one of two `fill` colors before the player is drawn.', code: `// change your player fill line to this
+if (onGround) {
+  fill(230, 80, 80);
+} else {
+  fill(80, 120, 230);
+}` },
+    { hint: 'Count each jump in a variable. Let the player jump while the count is under 2, and set the count back to 0 when they land.', code: `// at the top
+let jumps = 0;
+
+// in draw(), under onGround = true;
+jumps = 0;
+
+// change the if in keyPressed() to this
+if (key === " " && jumps < 2) {
+  playerVY = -12;
+  jumps = jumps + 1;
+}` },
+    { hint: '`keyReleased()` runs once when a key is let go. If the player is still going up then, `playerVY` is below 0. Make it smaller to cut the jump short.', code: `// at the bottom
+function keyReleased() {
+  if (playerVY < 0) {
+    playerVY = playerVY / 2;
+  }
+}` },
+  ],
   reflect: 'Explain in your own words how gravity, velocity, and position connect. Which values did you pick, and why? Then name one place outside this lesson where a value that changes a little every moment would be useful.',
 });
 
@@ -193,6 +218,35 @@ rect(platX, platY, platW, platH);`,
     },
   ],
   stretch: ['Move the platform slowly left and right using a speed variable.', 'Add a second platform with four more variables, and notice how annoying that is. Arrays will fix it soon!', 'Add a run boost while holding Shift.'],
+  stretchHelp: [
+    { hint: 'Make a speed variable and add it to `platX` every frame. When the platform goes too far one way, flip the speed so it comes back.', code: `// at the top
+let platSpeed = 1;
+
+// above // physics
+platX = platX + platSpeed;
+if (platX < 100 || platX > 280) {
+  platSpeed = -platSpeed;
+}` },
+    { hint: 'Make four new variables and draw a second rectangle with them. Then copy your whole landing `if` and change the four names in the copy.', code: `// at the top
+let plat2X = 40;
+let plat2Y = 180;
+let plat2W = 100;
+let plat2H = 20;
+
+// under your platform rect line
+rect(plat2X, plat2Y, plat2W, plat2H);` },
+    { hint: 'Keep the running speed in a variable. Make it bigger while `keyIsDown(SHIFT)` is true, then use the variable where your two running lines say 4.', code: `// above // running
+let runSpeed = 4;
+if (keyIsDown(SHIFT)) {
+  runSpeed = 8;
+}
+
+// in the LEFT_ARROW if
+playerX = playerX - runSpeed;
+
+// in the RIGHT_ARROW if
+playerX = playerX + runSpeed;` },
+  ],
   reflect: 'Pick one line of the platform condition. What goes wrong if you remove it? Then name one place outside this lesson where keeping a number inside limits would be useful.',
 });
 
@@ -311,6 +365,33 @@ let goalX = 360;`,
     },
   ],
   stretch: ['Add a second coin and require both.', 'Add a moving spike.', 'Make the coin bob up and down using `sin(frameCount * 0.1)`.'],
+  stretchHelp: [
+    { hint: 'The second coin needs its own true-or-false variable. This draws it and makes the flag ask for both. Copy your `dist` check for the new coin\'s spot.', code: `// at the top
+let coin2Taken = false;
+
+// above // spike
+if (!coin2Taken) {
+  fill(255, 210, 50);
+  ellipse(70, 330, 20, 20);
+}
+
+// change your goal if to this
+if (coinTaken && coin2Taken &&
+    playerX + playerSize > goalX) {
+  won = true;
+}` },
+    { hint: 'The spike is drawn from `spikeX`, so change `spikeX` a little every frame. Flip the speed when it has gone far enough.', code: `// at the top
+let spikeSpeed = -1;
+
+// under // spike
+spikeX = spikeX + spikeSpeed;
+if (spikeX < 60 || spikeX > 200) {
+  spikeSpeed = -spikeSpeed;
+}` },
+    { hint: '`sin` gives a number that swings smoothly between -1 and 1. Multiply it to make the swing bigger, then add it to the coin\'s `y`.', code: `// change your coin's ellipse line to this
+let bob = sin(frameCount * 0.1) * 8;
+ellipse(coinX, coinY + bob, 20, 20);` },
+  ],
   reflect: 'What did your playtester do that surprised you? Then name one place outside this lesson where a true-or-false value would be useful.',
 });
 
@@ -383,6 +464,23 @@ lesson({
     },
   ],
   stretch: ['Use a loop inside a loop to draw a brick wall.', 'Make the clouds drift using `frameCount`.', 'Show a "Press R to try again" message when the game ends.'],
+  stretchHelp: [
+    { hint: 'The outside loop counts rows and the inside loop counts the bricks in one row. Use both counters to place each brick.', code: `// above // running
+fill(170, 90, 70);
+for (let row = 0; row < 4; row = row + 1) {
+  for (let col = 0; col < 5; col = col + 1) {
+    rect(col * 32, 280 + row * 20, 30, 18);
+  }
+}` },
+    { hint: '`frameCount` grows by 1 every frame, so adding it to a cloud\'s `x` slides the cloud along. The `%` sends a cloud back to the left when it leaves.', code: `// change your cloud ellipse line to these
+let drift = frameCount * 0.5;
+let cx = (40 + i * 80 + drift) % 480;
+ellipse(cx - 40, 50 + (i % 2) * 30, 70, 30);` },
+    { hint: 'The game has ended when `won` or `lost` is true. Check for either one and draw the words under your other messages.', code: `// at the end of draw()
+if (won || lost) {
+  text("Press R to try again", 120, 230);
+}` },
+  ],
   reflect: 'How many lines of code would your ground tiles take without a loop? What would you change to make the tiles half as wide? Then name one place outside this lesson where a loop would be useful.',
 });
 
@@ -460,6 +558,38 @@ lesson({
     },
   ],
   stretch: ['Give each platform a `color` property and use it when drawing.', 'Add a `speed` property to make some platforms move.', 'Add a platform that disappears after you land on it.'],
+  stretchHelp: [
+    { hint: 'Add `color` to every platform in your list. Then, in the loop that draws them, set the fill from the platform just before its `rect`.', code: `// change each platform in your list like this
+let platforms = [
+  { x: 220, y: 260, w: 120, h: 20,
+    color: "orange" },
+];
+
+// in the // platform loop, above rect
+fill(p.color);` },
+    { hint: 'Give every platform a `speed`, with 0 for the ones that stay still. In the drawing loop, add the speed to `p.x` and flip it at the edges.', code: `// change each platform in your list like this
+let platforms = [
+  { x: 40, y: 200, w: 100, h: 20, speed: 1 },
+];
+
+// in the // platform loop, above rect
+p.x = p.x + p.speed;
+if (p.x < 0 || p.x + p.w > width) {
+  p.speed = -p.speed;
+}` },
+    { hint: 'Give one platform a `life` number that counts down while the player stands on it. When it reaches 0, move that platform far off the screen.', code: `// change one platform in your list like this
+let platforms = [
+  { x: 40, y: 200, w: 100, h: 20, life: 30 },
+];
+
+// in the landing loop, under onGround = true;
+if (p.life > 0) {
+  p.life = p.life - 1;
+  if (p.life === 0) {
+    p.y = 999;
+  }
+}` },
+  ],
   reflect: 'What is the difference between `platforms[0]` and `platforms.length`? Then name one place outside this lesson where a list of things would be useful.',
 });
 
@@ -542,6 +672,40 @@ text("Coins left: " + coins.length, 240, 24);`,
     },
   ],
   stretch: ['Add a big rare coin worth 50 points by giving coins a `value` property.', 'Make spikes into an array too.', 'Use `coins.push()` to spawn a bonus coin when you land on a certain platform.'],
+  stretchHelp: [
+    { hint: 'Give every coin in `makeCoins()` a `value`, and make one of them 50. Then use `c.value` for the coin\'s size and for the points.', code: `// in makeCoins(), give every coin a value
+function makeCoins() {
+  return [
+    { x: 280, y: 220, value: 10 },
+    { x: 90, y: 160, value: 50 },
+  ];
+}
+
+// in the // coins loop, use the value
+let coinSize = 10 + c.value / 2;
+ellipse(c.x, c.y, coinSize, coinSize);
+score = score + c.value;` },
+    { hint: 'Make a list of spike positions. Put your spike code inside a loop that sets `spikeX` to each one in turn, so the same code draws them all.', code: `// at the top
+let spikes = [120, 300];
+
+// put this loop around your // spike code
+let count = spikes.length;
+for (let i = 0; i < count; i = i + 1) {
+  spikeX = spikes[i];
+  // your spike code goes here
+}` },
+    { hint: 'In the landing loop, `i` says which platform the player is standing on. Push one new coin the first time it is the platform you picked.', code: `// at the top
+let bonusGiven = false;
+
+// in the landing loop, under onGround = true;
+if (i === 2 && !bonusGiven) {
+  coins.push({ x: 350, y: 100 });
+  bonusGiven = true;
+}
+
+// inside resetGame()
+bonusGiven = false;` },
+  ],
   reflect: 'Why does the backward loop avoid skipping coins? Try drawing it on paper with 3 coins. Then name one place outside this lesson where adding to and removing from a list would be useful.',
 });
 
@@ -645,6 +809,35 @@ buildLevel();`,
     },
   ],
   stretch: ['Add `^` as a spike tile using an array of spikes.', 'Add `G` to place the goal flag from the map.', 'Make a second level and switch to it when the first is finished.'],
+  stretchHelp: [
+    { hint: 'Type a `^` in your `level` map. Have `buildLevel()` push a spot into a `spikes` list, then loop over the list in `playGame()` to draw and check each spike.', code: `// at the top
+let spikes = [];
+
+// in buildLevel(), under coins = [];
+spikes = [];
+
+// in buildLevel(), under the other tile ifs
+if (tile === "^") {
+  spikes.push({ x: col * 40, y: row * 40 });
+}` },
+    { hint: 'Type a `G` somewhere in your `level` map. When `buildLevel()` reads that letter, it can set `goalX` from the column it is in.', code: `// in buildLevel(), under the other tile ifs
+if (tile === "G") {
+  goalX = col * 40;
+}` },
+    { hint: 'Copy your whole `level` list and name the copy `level2`. When the first level is finished, point `level` at the copy and build the world again.', code: `// under your level list. Then copy the list,
+// name the copy level2 and change its rows
+let level1 = level;
+
+// in the goal if, in place of won = true;
+if (level === level2) {
+  won = true;
+}
+level = level2;
+buildLevel();
+
+// inside resetGame(), above buildLevel();
+level = level1;` },
+  ],
   reflect: 'What is easier about making a level this way? What is harder? Then name one place outside this lesson where a grid of data would be useful.',
 });
 
@@ -764,5 +957,24 @@ if (playerX + playerSize > goalX) {`,
     },
   ],
   stretch: ['Make gaps grow as you travel further, while keeping them possible.', 'Use `randomSeed(n)` so a "daily level" is the same for everyone.', 'Add moving platforms that the generator places sometimes.'],
+  stretchHelp: [
+    { hint: 'The loop counter `i` is bigger for platforms further along. Add a little of it to each gap, and use `min` to stop a gap growing too wide to jump.', code: `// in generateWorld(), change your
+// x = x + w line to these
+let gap = random(40, 90) + i * 2;
+x = x + w + min(gap, 130);` },
+    { hint: '`randomSeed` makes `random` give the same numbers in the same order every time. Seed it with a number made from the date to get a new level each day.', code: `// at the start of generateWorld()
+randomSeed(day() + month() * 31);` },
+    { hint: 'Give every platform a `sway` number, most of them 0. In the drawing loop, use `sin` to slide a platform left and right by its sway.', code: `// in generateWorld(), change your
+// platforms.push line to these
+let sway = 0;
+if (random() < 0.3) {
+  sway = 1;
+}
+platforms.push({ x: x, y: y, w: w, h: 20,
+  sway: sway });
+
+// in the // platform loop, above rect
+p.x = p.x + sin(frameCount * 0.05) * p.sway;` },
+  ],
   reflect: 'What would break if you removed the constraints from the random walk? Test it and explain what happened. Then name one place outside this lesson where rules that make something new each time would be useful.',
 });

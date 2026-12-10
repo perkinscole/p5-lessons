@@ -195,6 +195,29 @@ function drawBush(x) {
     },
   ],
   stretch: ['Add a `color` parameter to your tree.', 'Remove `noLoop()`, and make the trees sway using `frameCount`.', 'Use `randomSeed(42)` and `random()` to place a forest of 10 trees.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Add a third name inside the parentheses of `drawTree`. Use it in the `fill` for the leaves, then give every call a color.', code: `// add color to the top line of drawTree
+// function drawTree(x, size, color) {
+
+// change the leaf fill line to this
+fill(color);
+
+// in draw(), give each tree a color
+drawTree(100, 1, 'darkgreen');
+drawTree(220, 1.6, 'orange');` },
+    { hint: 'Delete the `noLoop();` line so `draw()` repeats. `sin` swings between -1 and 1, so it can push the leaves left and right.', code: `// in drawTree(), above the leaf ellipse
+let sway = sin(frameCount / 20) * 6;
+
+// change the leaf ellipse line to this
+ellipse(x + sway, 300 - 100 * size,
+  80 * size, 90 * size);` },
+    { hint: 'A loop can call `drawTree` ten times. `randomSeed(42)` makes `random` pick the same numbers every time, so the forest stays the same.', code: `// in draw(), in place of your drawTree lines
+randomSeed(42);
+for (let i = 0; i < 10; i = i + 1) {
+  drawTree(random(400), random(0.5, 1.5));
+}` },
+  ],
   reflect: 'Look at your game. Which chunk of code would you turn into a function first, and what would you call it? Then name one place outside this lesson where a function with parameters would be useful.',
 });
 
@@ -272,6 +295,33 @@ function drawPlayer() {
     },
   ],
   stretch: ['Only animate while moving, using `keyIsDown`.', 'Flip the sprite when moving left. Look up `scale(-1, 1)`.', 'Draw a second sprite for an enemy or a coin, and load it the same way.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Start `f` at 0, the first picture. Only let it count when an arrow key is held down.', code: `// in drawPlayer(), change your let f line
+let f = 0;
+if (keyIsDown(LEFT_ARROW) ||
+    keyIsDown(RIGHT_ARROW)) {
+  f = floor(frameCount / 8) % frames;
+}` },
+    { hint: '`scale(-1, 1)` mirrors everything drawn after it. Move the starting point to the hero with `translate` first, and draw the picture at 0, 0.', code: `// in drawPlayer(), change the image line
+push();
+translate(playerX, playerY);
+if (keyIsDown(LEFT_ARROW)) {
+  translate(playerSize, 0);
+  scale(-1, 1);
+}
+image(heroImg, 0, 0, playerSize, playerSize,
+  f * frameW, 0, frameW, frameW);
+pop();` },
+    { hint: 'Draw a new sprite in **Sprites** and name it `coin`. It needs the same three things as your hero: a variable, a `loadImage` line and an `image` line.', code: `// at the top
+let coinImg;
+
+// inside preload()
+coinImg = loadImage(SPRITES.coin);
+
+// at the end of draw()
+image(coinImg, 300, 200, 30, 30);` },
+  ],
   reflect: 'What is `preload()` for? What do you think would happen if `loadImage` ran in `draw()`? Then name one place outside this lesson where loading something before you start would be useful.',
   rubric: [
     { id: 'works', label: 'It runs', levels: ['Crashes or empty', 'Runs with errors', 'Sprite shows in the game', 'Sprite is animated, no bugs found'] },
@@ -392,6 +442,49 @@ fill(this.hue, 130, 80);`,
     },
   ],
   stretch: ['Add a `hungry()` method that changes color over time.', 'Make two different classes, like Critter and Food.', 'Make critters eat each other when they touch.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'A method is a function inside the class. This one changes `this.hue` a little each time, so call it for every critter in the loop.', code: `// add the hungry() part inside your class
+class Critter {
+  // your constructor, show and move stay
+  hungry() {
+    this.hue = this.hue - 0.5;
+    if (this.hue < 0) {
+      this.hue = 255;
+    }
+  }
+}
+
+// in draw(), inside the loop
+critters[i].hungry();` },
+    { hint: 'Write a second class with its own `constructor` and `show()`. Then push some `new Food(...)` into `foods` in `setup()` and show them with a loop in `draw()`.', code: `// at the top
+let foods = [];
+
+// at the bottom
+class Food {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+  }
+  show() {
+    fill(240, 200, 60);
+    rect(this.x, this.y, 8, 8);
+  }
+}` },
+    { hint: 'Check every pair of critters with a loop inside a loop. When two are close, one grows and `splice` takes the other out of the list.', code: `// at the end of draw()
+let c = critters;
+for (let a = c.length - 1; a > 0; a = a - 1) {
+  for (let b = a - 1; b >= 0; b = b - 1) {
+    let gap = dist(c[a].x, c[a].y,
+      c[b].x, c[b].y);
+    if (gap < 20) {
+      c[a].size = c[a].size + 5;
+      c.splice(b, 1);
+      break;
+    }
+  }
+}` },
+  ],
   reflect: 'What in your own game could be a class? What would its properties and methods be? Then name one place outside this lesson where a class would be useful.',
 });
 
@@ -498,6 +591,46 @@ lesson({
     },
   ],
   stretch: ['Add a "pause" state on the P key.', 'Add a "how to play" state between title and game.', 'Keep a best score that lasts between rounds.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'A pause is one more value for `gameState`. The P key switches to it, and `draw()` needs to know what to show while it is paused.', code: `// inside keyPressed()
+if (key === "p" && gameState === "play") {
+  gameState = "pause";
+} else if (gameState === "pause") {
+  gameState = "play";
+}
+
+// in draw(), change showEnding(); to this
+if (gameState === "pause") {
+  text("Paused. Press a key.", 120, 200);
+} else {
+  showEnding();
+}` },
+    { hint: 'Make a click on the title go to a new state, `"how"`, and not straight to the game. Then tell `draw()` what that state shows.', code: `// in mousePressed(), change the last line
+if (gameState === "title") {
+  gameState = "how";
+} else {
+  gameState = "play";
+}
+
+// in draw(), change showEnding(); to this
+if (gameState === "how") {
+  background(30, 30, 60);
+  text("Arrows move. Click to go.", 90, 200);
+} else {
+  showEnding();
+}` },
+    { hint: '`resetGame()` sets `score` back to 0, so the best score needs a variable of its own that `resetGame()` never touches.', code: `// at the top
+let bestScore = 0;
+
+// at the end of playGame()
+if (score > bestScore) {
+  bestScore = score;
+}
+
+// in showEnding(), after the Score line
+text("Best: " + bestScore, 200, 280);` },
+  ],
   reflect: 'How did this change make your code easier to understand? What other state would your game benefit from? Then name one place outside this lesson where states would be useful.',
 });
 
@@ -696,6 +829,47 @@ comparisons = comparisons + 1;      // inside findBest's loop`,
     },
   ],
   stretch: ['Sort a list of objects with names, and draw a real leaderboard.', 'Look up bubble sort, and try writing that too.', 'Write a search that finds the first score above 300.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Start with a small list where each item has a name and points. To sort it, write `findBest` and `swap` again for this list, comparing `team[i].points`.', code: `// at the top
+let team = [
+  { name: "Ana", points: 120 },
+  { name: "Bo", points: 310 },
+  { name: "Cy", points: 75 },
+];
+
+// at the end of draw()
+for (let i = 0; i < team.length; i = i + 1) {
+  let who = team[i];
+  text(who.name + " " + who.points, 150,
+    80 + i * 24);
+}` },
+    { hint: 'Bubble sort walks the list and swaps any two neighbors that are in the wrong order. Each walk moves the scores a little closer to sorted.', code: `// at the bottom
+function bubbleStep() {
+  let last = scores.length - 1;
+  for (let i = 0; i < last; i = i + 1) {
+    if (scores[i] < scores[i + 1]) {
+      swap(i, i + 1);
+    }
+  }
+}
+
+// in draw(), change sortStep(); to this
+bubbleStep();` },
+    { hint: 'Walk the list like `findBest` does, but stop at the first score that is big enough. Giving back -1 is a common way to say none was found.', code: `// at the bottom
+function firstAbove(limit) {
+  let count = scores.length;
+  for (let i = 0; i < count; i = i + 1) {
+    if (scores[i] > limit) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// at the end of draw()
+text("First: " + firstAbove(300), 10, 64);` },
+  ],
   reflect: 'What did you predict for 32 bars? What did you get? Why does doubling the list do more than double the work? Then name one place outside this lesson where sorting would be useful.',
 });
 
@@ -823,6 +997,26 @@ function updateSparks() {
     },
   ],
   stretch: ['Play 3 classmates\' games and tell each of them one thing you liked.', 'Read another road\'s code. What did they do differently?', 'Start a sequel!'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Open the Arcade and play three games all the way through. Keep a note for each one, then tell its maker what you wrote.', code: `// at the top of your code, keep notes
+// Game 1: I liked
+// Game 2: I liked
+// Game 3: I liked` },
+    { hint: 'Ask a classmate on another road to show you their code. Look for how their player moves and how the game is won.', code: `// at the top of your code, keep notes
+// Their road:
+// How their player moves:
+// How you win:
+// One idea I could borrow:` },
+    { hint: 'A sequel keeps what worked and adds one new idea. Give your game a new name, then add a stage number that goes up when something happens.', code: `// at the top
+let stage = 1;
+
+// in showTitle(), change the title line
+text("MY GAME 2", 200, 160);
+
+// at the end of playGame()
+text("Stage " + stage, 10, 44);` },
+  ],
   reflect: 'Look at your plan card. What changed while you built it, and why? What are you most proud of? Then name one place outside this lesson where testing with a real person would be useful.',
   rubric: [
     { id: 'works', label: 'It runs', levels: ['Crashes or empty', 'Runs with errors', 'Complete game', 'Polished, no bugs found'] },

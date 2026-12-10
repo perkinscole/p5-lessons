@@ -83,6 +83,19 @@ function draw() {
     },
   ],
   stretch: ['Add five more stars in different places.', 'Give the house a window with `rect`, and a thinner outline with `strokeWeight(2)`.', 'Turn the moon into a crescent: draw a second circle in the sky color, a little to one side.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'A star is a tiny circle. Copy your star line and change its first two numbers, which say where it goes. Two are done here.', code: `// below your star line
+ellipse(150, 40, 6, 6);
+ellipse(230, 100, 4, 4);` },
+    { hint: 'Set the thinner outline just before the window, so only the window gets it. Change the numbers to move the window or make a second one.', code: `// below your door (arc) line
+strokeWeight(2);
+fill('lightyellow');
+rect(140, 250, 40, 40);` },
+    { hint: 'Draw a circle the same size as the moon and the same color as the sky. Move it a little to one side so it covers part of the moon.', code: `// at the end of draw()
+fill('midnightblue');
+ellipse(330, 70, 80, 80);` },
+  ],
   reflect: 'Which new command changed your picture the most, and why? Then name one place outside this lesson where an outline or a curve would be useful.',
 });
 
@@ -169,6 +182,25 @@ function draw() {
     },
   ],
   stretch: ['Change the note on the ceiling to `"E5"` or `"G4"` and hear the difference.', 'Make the ball faster by changing the four speed numbers, and listen to the rhythm change.', 'If Music Maker is open for your class, write a short tune in it and play it in `setup()`.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'A note name is a letter and a number. A bigger number is a higher note. Change the name inside the quote marks.', code: `// change your playNote line to this
+playNote("E5", 0.2);` },
+    { hint: 'The speed is written in six places: two at the top and one in each `if`. Change them all, and keep the minus signs where they are.', code: `// change these two lines at the top
+let speedX = 5;
+let speedY = 4;
+
+// in the right wall's if
+speedX = -5;
+// in the left wall's if
+speedX = 5;
+// in the floor's if
+speedY = -4;
+// in the ceiling's if
+speedY = 4;` },
+    { hint: 'Open the Music Maker from Tools, make a tune and name it `tune`. Press **Add to my game**. Then start it once, in `setup()`.', code: `// in setup(), below createCanvas
+playMusic(tune);` },
+  ],
   reflect: 'Why does `playSound` go inside an `if` and not straight into `draw()`? Then name one place outside this lesson where a sound at the right moment would be useful.',
 });
 
@@ -230,6 +262,25 @@ function preload() {
     },
   ],
   stretch: ['Draw a second sprite and show it in a corner of the canvas.', 'Make your pal sit in the middle of the mouse: take half its size away from `mouseX` and `mouseY`.', 'Give your pal a second frame in the Sprite Studio, like a blink.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Draw another sprite and name it `friend`. It needs the same three things as your pal: a variable, a `loadImage` line and an `image` line.', code: `// below your "let palImg;" line
+let friendImg;
+
+// inside preload(), below your palImg line
+friendImg = loadImage(SPRITES.friend);
+
+// at the end of draw()
+image(friendImg, 10, 10, 64, 64);` },
+    { hint: '`image` puts the top-left corner of the picture at the mouse. Your pal is 128 wide and tall, and half of 128 is 64. Take that away from both.', code: `// change your image line to this
+image(palImg, mouseX - 64, mouseY - 64,
+  128, 128);` },
+    { hint: 'Add a frame in the Sprite Studio. The frames sit side by side in one picture, so `image` needs four more numbers to pick one. Change the 30 to blink faster or slower.', code: `// change your image line to these
+let side = palImg.height;
+let blink = floor(frameCount / 30) % 2;
+image(palImg, mouseX, mouseY, 128, 128,
+  blink * side, 0, side, side);` },
+  ],
   reflect: 'What is `preload()` for? What might you see if the picture had not finished loading? Then name one place outside this lesson where getting things ready before you start would be useful.',
 });
 
@@ -298,6 +349,17 @@ function draw() {
     },
   ],
   stretch: ['Change the `drums` line: `k` is a kick, `s` is a snare and `h` is a hi-hat.', 'Make the star fall faster and raise the tempo to match.', 'Add a comment at the top of `theme.js` with your name, because you wrote it.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Each letter is one drum hit and each `.` is a rest. Keep 16 of them with a space between each. Try this beat, then change it.', code: `// in theme.js, change the drums line to this
+  drums: "k . k . s . h h k . k . s . s s"` },
+    { hint: 'Make the number added to `starY` bigger. Then open `theme.js` and make the `tempo` number bigger too, such as 170.', code: `// change your starY line to this
+starY = starY + 4;
+
+// in theme.js, make the tempo number bigger` },
+    { hint: 'A line that starts with `//` is a comment. The computer skips it, so you can write anything there. Put it on the first line of the file.', code: `// at the top of theme.js, with your own name
+// Tune by Sam` },
+  ],
   reflect: 'Why does `playMusic` go in `setup()` and not in `draw()`? Then name one place outside this lesson where starting something once, and letting it repeat, would be useful.',
 });
 
@@ -472,5 +534,26 @@ function preload() {
     },
   ],
   stretch: ['Make the nose grow when you open your mouth: points 13 and 14 are your lips.', 'Design a second mask and switch between them with the mouse.', 'Draw a small mask in the Sprite Studio and load it the same way, for a pixel look.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Point 14 is lower than point 13, so `faceY(14) - faceY(13)` is the gap between your lips. Add that gap to the size of the nose.', code: `// change your nose line to these
+let gap = faceY(14) - faceY(13);
+let nose = 36 + gap * 2;
+ellipse(faceX(4), faceY(4), nose, nose);` },
+    { hint: 'Add a second picture named `mask2` and load it like the first. Then let an `if` choose which one to draw while the mouse is held down.', code: `// below your "let maskImg;" line
+let mask2Img;
+
+// inside preload()
+mask2Img = loadImage(SPRITES.mask2);
+
+// change your drawMask line to this
+if (mouseIsPressed) {
+  drawMask(mask2Img);
+} else {
+  drawMask(maskImg);
+}` },
+    { hint: 'Open Sprites from Tools, draw a mask and name it `pixelmask`. Press **Use in this project**. Then load that name in place of `mask`.', code: `// inside preload(), change the line to this
+maskImg = loadImage(SPRITES.pixelmask);` },
+  ],
   reflect: 'The model was never told where your nose is. How do you think it learned to find one? Then name one place outside this lesson where a computer finding a face or a hand would be useful.',
 });

@@ -77,6 +77,27 @@ function draw() {
     },
   ],
   stretch: ['Add a chimney that sticks out of the roof.', 'Make the sun move by changing the numbers in `directionalLight` over time.', 'Build a tiny village with a loop.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'A chimney is one more thin box. Wrap it in `push()` and `pop()` like the roof, and move it up with a negative `y`.', code: `// in draw(), after the roof's pop();
+push();
+fill(120, 60, 60);
+translate(25, -95, 20);
+box(16, 40, 16);
+pop();` },
+    { hint: 'The last three numbers say which way the light points. `sin` swings between -1 and 1, so it can swing the light from side to side.', code: `// change your directionalLight line to this
+let sunX = sin(frameCount * 0.02);
+directionalLight(255, 245, 220,
+  sunX, 0.8, -0.6);` },
+    { hint: 'Use `i` inside `translate` so each trip round the loop lands in a new spot. Then try adding a roof to each one.', code: `// in draw(), after the roof's pop();
+for (let i = 0; i < 4; i = i + 1) {
+  push();
+  translate(-120 + i * 80, 20, 130);
+  fill(240, 200, 120);
+  box(40);
+  pop();
+}` },
+  ],
   reflect: 'What goes wrong if you leave out `pop()`? Try it, then explain what you saw. Then name one place outside this lesson where saving your place and coming back to it would be useful.',
 });
 
@@ -185,6 +206,30 @@ lesson({
     },
   ],
   stretch: ['Add a second kind of tree with a different shape.', 'Make trees different sizes with `scale(random(0.7, 1.4))`.', 'Change the colors to make a fall or snowy forest.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Build a second shape the same way as `treeShape`, with its own `computeNormals` line. Then in `plantForest()`, use `model(roundShape)` for some trees, such as when `i % 2 === 0`.', code: `// at the top
+let roundShape;
+
+// in setup(), after the treeShape lines
+roundShape = buildGeometry(makeRound);
+
+// at the bottom
+function makeRound() {
+  fill(125, 85, 55);
+  cylinder(6, 30, 5, 1);
+  translate(0, -30, 0);
+  fill(90, 170, 80);
+  sphere(22, 6, 4);
+}` },
+    { hint: '`scale` makes everything drawn after it bigger or smaller. Inside `push()` and `pop()` it changes only that one tree.', code: `// in plantForest(), above model(treeShape);
+scale(random(0.7, 1.4));` },
+    { hint: 'Two `fill` lines set the mood: the leaves and the ground. Orange and brown make fall. Numbers near 240 make snow.', code: `// in makeTree(), change the leaf fill to this
+fill(230, 120, 40);
+
+// in draw(), change the ground fill to this
+fill(170, 140, 80);` },
+  ],
   reflect: 'A real tree has thousands of leaves. Which details did your model keep, which did it leave out, and why does it still look like a tree? Then name one place outside this lesson where leaving out detail on purpose would be useful.',
 });
 
@@ -282,6 +327,24 @@ let speed = 2.5;`, at: { replace: 'let spin = 0;' } },
     },
   ],
   stretch: ['Add the down arrow so you can walk backward.', 'Hold shift to sprint.', 'Make a first-person view by moving the camera into the hero.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Walking backward is the up arrow code with each plus turned into a minus.', code: `// in movePlayer(), after the UP_ARROW if
+if (keyIsDown(DOWN_ARROW)) {
+  playerX = playerX - sin(heading) * speed;
+  playerZ = playerZ - cos(heading) * speed;
+}` },
+    { hint: '`speed` is already a variable, so a sprint only has to change it. `SHIFT` is the name of the shift key for `keyIsDown`.', code: `// at the start of movePlayer()
+if (keyIsDown(SHIFT)) {
+  speed = 5;
+} else {
+  speed = 2.5;
+}` },
+    { hint: 'The first three numbers in `camera` are where the eye is, and the next three are what it looks at. Put the eye just above the hero, looking ahead.', code: `// change your camera line to this
+camera(playerX, playerY - 20, playerZ,
+  playerX + sin(heading) * 50, playerY - 20,
+  playerZ + cos(heading) * 50, 0, 1, 0);` },
+  ],
   reflect: 'Your hero faces straight down the `x` direction. What are `sin(heading)` and `cos(heading)` then? Predict first, then test it with `console.log`. Then name one place outside this lesson where turning a direction into movement would be useful.',
 });
 
@@ -427,6 +490,24 @@ function heightAt(x, z) {
     },
   ],
   stretch: ['Add blue water where the land is lowest.', 'Change `noiseSeed` until you find a world you love.', 'Make the grid finer. How does that change the look and the speed?'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Water is one flat blue box that the low land sinks under. A bigger `y` is lower down, so change the 45 to raise or lower the water.', code: `// in draw(), after drawHills();
+push();
+fill(60, 130, 220);
+translate(0, 45, 0);
+box(340, 2, 340);
+pop();` },
+    { hint: 'Each number in `noiseSeed` grows a different world, and the same number always grows the same one. Try a few and keep your favorite.', code: `// in makeHills(), change the number
+noiseSeed(21);` },
+    { hint: '`CELL` times `GRID` must stay 340, the width of the land. Halve one and double the other. Halve the numbers inside `noise` too, to keep the same hills.', code: `// at the top, change these two lines
+const CELL = 10;
+const GRID = 34;
+
+// in makeHills(), change the wild line
+let wild = 75 -
+  noise(col * 0.125, row * 0.125) * 135;` },
+  ],
   reflect: 'Your land is a model of real terrain. What did you leave out on purpose? When would that missing detail matter? Then name one place outside this lesson where a grid of numbers would be useful.',
 });
 
@@ -583,5 +664,31 @@ function keyPressed() {
     },
   ],
   stretch: ['Add a low poly creature that chases you.', 'Make the sky change color as the clock runs out.', 'Hide one gem somewhere very hard to find, and add a hint.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Give the creature its own `x` and `z`. Each frame it moves a small part of the way to you. Then use `dist` to set `lost` when it touches you.', code: `// at the top
+let foeX = 150;
+let foeZ = 150;
+
+// in draw(), after showGems();
+foeX = foeX + (playerX - foeX) * 0.01;
+foeZ = foeZ + (playerZ - foeZ) * 0.01;
+let foeY = heightAt(foeX, foeZ) - 12;
+push();
+translate(foeX, foeY, foeZ);
+fill(200, 60, 90);
+box(20);
+pop();` },
+    { hint: '`timeLeft` counts down from `90 * 60` to 0. Dividing gives a number that goes from 1 down to 0, which can dim each color in the sky.', code: `// change your background line to this
+let day = timeLeft / (90 * 60);
+background(130 * day, 200 * day, 235 * day);` },
+    { hint: 'Push one more gem onto the list, at a spot you choose. Then show a hint on screen when only one gem is left.', code: `// at the end of makeGems()
+gems.push(new Gem(-150, 150));
+
+// at the end of draw()
+if (gems.length === 1) {
+  hud.html("Last gem? Try the far corner.");
+}` },
+  ],
   reflect: 'What was hardest about thinking in 3D? Name one idea from your 2D games that worked the same way here. Then name one place outside this lesson where a goal and a time limit would be useful.',
 });

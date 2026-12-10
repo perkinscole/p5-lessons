@@ -80,6 +80,32 @@ function draw() {
     },
   ],
   stretch: ['Add up and down movement with limits.', 'Tilt the flame depending on which way you fly.', 'Add a boost while holding Shift.'],
+  stretchHelp: [
+    { hint: 'Copy the two left and right checks and change them to `UP_ARROW`, `DOWN_ARROW` and `playerY`. Then `constrain` keeps the ship between two heights you choose.', code: `// above the constrain line
+if (keyIsDown(UP_ARROW)) {
+  playerY = playerY - shipSpeed;
+}
+if (keyIsDown(DOWN_ARROW)) {
+  playerY = playerY + shipSpeed;
+}
+playerY = constrain(playerY, 200, 340);` },
+    { hint: 'Make a variable for how far the flame\'s tip leans. This leans it right when you fly left. Add the check for the other way yourself.', code: `// above // engine flame
+let tilt = 0;
+if (keyIsDown(LEFT_ARROW)) {
+  tilt = 8;
+}
+let tipY = playerY + 40 + random(8, 20);
+
+// change your triangle line to this
+triangle(playerX + 10, playerY + 40,
+  playerX + 30, playerY + 40,
+  playerX + 20 + tilt, tipY);` },
+    { hint: '`keyIsDown(SHIFT)` is true while Shift is held. Set `shipSpeed` back to 5 every frame, then make it bigger while Shift is down.', code: `// above // flying
+shipSpeed = 5;
+if (keyIsDown(SHIFT)) {
+  shipSpeed = 10;
+}` },
+  ],
   reflect: 'What is your game about? Why does the flame flicker without any extra code to animate it? Then name one place outside this lesson where randomness would be useful.',
 });
 
@@ -165,6 +191,29 @@ text("Shots: " + shots, 10, 24);   // in draw()`,
     },
   ],
   stretch: ['Make the bullet leave a short trail.', 'Add limited ammo that refills over time.', 'Change the bullet\'s color with `frameCount`.'],
+  stretchHelp: [
+    { hint: 'Draw fainter pieces under the bullet. A fourth number in `fill` makes a color see-through: 255 is solid and 0 is invisible.', code: `// inside if (bulletActive), under the rect
+fill(255, 240, 120, 120);
+rect(bulletX, bulletY + 14, 4, 10);
+fill(255, 240, 120, 50);
+rect(bulletX, bulletY + 24, 4, 10);` },
+    { hint: 'Count your ammo in a variable. This uses one up for each shot and gives one back every 60 frames. Then add `&& ammo > 0` to the `if` in `keyPressed()`.', code: `// at the top
+let ammo = 5;
+let refill = 0;
+
+// in keyPressed(), under shots = shots + 1;
+ammo = ammo - 1;
+
+// at the end of draw()
+refill = refill + 1;
+if (refill > 60 && ammo < 5) {
+  ammo = ammo + 1;
+  refill = 0;
+}
+text("Ammo: " + ammo, 10, 44);` },
+    { hint: '`frameCount` goes up by 1 every frame. `% 255` gives the remainder, so the number starts again at 0 and never passes 254.', code: `// change your bullet fill line to this
+fill(255, (frameCount * 5) % 255, 120);` },
+  ],
   reflect: 'What would happen without the `bulletActive` check in `keyPressed`? Try removing it and describe what changes. Then name one place outside this lesson where something that is made, used, and removed would be useful.',
 });
 
@@ -276,6 +325,43 @@ let enemySpeed = 2;`,
     },
   ],
   stretch: ['Give the enemy 3 health points.', 'Make the enemy shoot back.', 'Add a rare bonus target that flies across the top.'],
+  stretchHelp: [
+    { hint: 'Make a variable that counts down each time the bullet hits. Only when it reaches 0 does the enemy start again and the score go up.', code: `// at the top
+let enemyHealth = 3;
+
+// inside the hit if, replace the lines
+// under bulletActive = false; with this
+enemyHealth = enemyHealth - 1;
+if (enemyHealth <= 0) {
+  enemyHealth = 3;
+  score = score + 10;
+  enemyX = 40;
+  enemyY = 40;
+  enemySpeed = abs(enemySpeed) + 0.5;
+}` },
+    { hint: 'This gives the enemy one shot that falls and then starts again. Next, add an `if` with `dist` that sets `lost` when the shot is close to the player.', code: `// at the top
+let shotX = 0;
+let shotY = 500;
+
+// above // win or lose
+shotY = shotY + 5;
+if (shotY > height) {
+  shotX = enemyX + 15;
+  shotY = enemyY + 30;
+}
+fill(255, 160, 60);
+rect(shotX, shotY, 4, 12);` },
+    { hint: 'The target waits off the screen and `random` sometimes sends it across. Next, use `dist` to check for a bullet hit and give bonus points.', code: `// at the top
+let bonusX = 500;
+
+// above // win or lose
+if (bonusX > width && random(600) < 1) {
+  bonusX = 0;
+}
+bonusX = bonusX + 3;
+fill(255, 220, 60);
+ellipse(bonusX, 15, 20, 20);` },
+  ],
   reflect: '`abs(n)` removes the minus sign from a number, so -3 becomes 3. Why does the speed-up line need it? Take `abs` out and describe what the enemy does. Then name one place outside this lesson where tuning numbers until something feels fair would be useful.',
 });
 
@@ -354,6 +440,26 @@ lesson({
     },
   ],
   stretch: ['Add a parallax layer of slower stars.', 'Use a loop in a loop to draw a block formation.', 'Show "Press R to try again" when the game ends.'],
+  stretchHelp: [
+    { hint: 'Copy the stars loop and change its numbers. Dividing `frameCount` by 3 makes these stars fall slower, so they look further away.', code: `// under the stars loop
+fill(140);
+for (let i = 0; i < 30; i = i + 1) {
+  let farX = (i * 131) % 400;
+  let farY = (i * 59 + frameCount / 3) % 400;
+  rect(farX, farY, 1, 1);
+}` },
+    { hint: 'Put one `for` loop inside another. The outside loop counts rows and the inside loop draws every block in that row.', code: `// above // shield blocks
+fill(200, 120, 255);
+for (let r = 0; r < 3; r = r + 1) {
+  for (let c = 0; c < 6; c = c + 1) {
+    rect(100 + c * 35, 120 + r * 25, 25, 15);
+  }
+}` },
+    { hint: 'The game has ended when `won` or `lost` is true. Check for either one and show the words under the other message.', code: `// at the end of draw()
+if (won || lost) {
+  text("Press R to try again", 110, 230);
+}` },
+  ],
   reflect: 'What makes the stars wrap back to the top? Explain what `%` is doing. Then name one place outside this lesson where a loop would be useful.',
 });
 
@@ -446,6 +552,36 @@ lesson({
     },
   ],
   stretch: ['Fire two bullets at once, angled apart, by giving each bullet a `vx`.', 'Add a cooldown so holding fire has a limit.', 'Give some bullets more power.'],
+  stretchHelp: [
+    { hint: 'Give each new bullet a `vx`, its sideways speed: one negative and one positive. Then add `vx` to the bullet\'s `x` every frame.', code: `// inside keyPressed(), change the push line
+// to these three
+let gunX = playerX + playerSize / 2 - 2;
+bullets.push({ x: gunX, y: playerY, vx: -2 });
+bullets.push({ x: gunX, y: playerY, vx: 2 });
+
+// in the bullets loop, under b.y = b.y - 8;
+b.x = b.x + b.vx;` },
+    { hint: 'Fire from `draw()` while space is held, but only when a countdown has reached 0. 32 is the space bar\'s number. Then delete the firing `if` in `keyPressed()`.', code: `// at the top
+let cooldown = 0;
+
+// at the end of draw()
+cooldown = cooldown - 1;
+if (keyIsDown(32) && cooldown <= 0) {
+  let gunX = playerX + playerSize / 2 - 2;
+  bullets.push({ x: gunX, y: playerY });
+  shots = shots + 1;
+  cooldown = 15;
+}` },
+    { hint: 'Give every bullet a `power`. Here every fifth shot is a strong one that scores extra. Change the numbers, or draw strong bullets bigger.', code: `// in keyPressed(), under shots = shots + 1;
+let newest = bullets[bullets.length - 1];
+newest.power = 0;
+if (shots % 5 === 0) {
+  newest.power = 20;
+}
+
+// in the hit loop, above the splice line
+score = score + bullets[i].power;` },
+  ],
   reflect: 'Why does the list need bullets removed? What might happen after a long game if you never removed them? Then name one place outside this lesson where adding to and removing from a list would be useful.',
 });
 
@@ -571,6 +707,40 @@ for (let j = bullets.length - 1; j >= 0; j = j - 1) {
     },
   ],
   stretch: ['Make a formation with two rows using nested loops.', 'Let enemies have a `type` that changes their color and points.', 'Drop a power-up when a certain enemy is hit.'],
+  stretchHelp: [
+    { hint: 'Wrap the loop in `makeEnemies()` in a second loop that counts rows. Use the row number to set how far down each enemy starts.', code: `// in makeEnemies(), change the loop to this
+for (let row = 0; row < 2; row = row + 1) {
+  for (let i = 0; i < 6; i = i + 1) {
+    let foe = { x: 20 + i * 55, speed: 2 };
+    foe.y = 40 + row * 40;
+    list.push(foe);
+  }
+}` },
+    { hint: 'Give each enemy a `type` of 0 or 1 and pick its color from that. Then give more points for type 1 where the score goes up.', code: `// in makeEnemies(), above return list;
+for (let k = 0; k < list.length; k = k + 1) {
+  list[k].type = k % 2;
+}
+
+// change the enemy fill line to this
+if (e.type === 1) {
+  fill(255, 200, 60);
+} else {
+  fill(255, 90, 120);
+}` },
+    { hint: 'Remember where one enemy was hit and let a power-up fall from there. Next, use `dist` to check that the player catches it, and give a reward.', code: `// at the top
+let drop = { x: 0, y: 500 };
+
+// in the hit if, above enemies.splice(i, 1);
+if (i === 0) {
+  drop.x = e.x;
+  drop.y = e.y;
+}
+
+// at the end of playGame()
+drop.y = drop.y + 2;
+fill(90, 255, 160);
+ellipse(drop.x, drop.y, 16, 16);` },
+  ],
   reflect: 'How many checks happen each frame with 8 enemies and 5 bullets? What might happen with 1,000 of each? Then name one place outside this lesson where checking every pair of things would be useful.',
 });
 
@@ -701,6 +871,41 @@ wave = 0;`,
     },
   ],
   stretch: ['Add a `pattern` to each wave, such as zig-zag with `sin()`.', 'Give some waves a tough enemy with health.', 'Show a "Wave 2!" banner for 2 seconds using a timer variable.'],
+  stretchHelp: [
+    { hint: 'Give one wave a `pattern` and have every enemy check it as it moves. `sin` swings between -1 and 1, which makes a wobble.', code: `// in setup(), above enemies = makeEnemies();
+waves[1].pattern = "zigzag";
+
+// in the Enemy class, at the end of update()
+if (waves[wave].pattern === "zigzag") {
+  this.y = this.y + sin(frameCount * 0.1) * 2;
+}` },
+    { hint: 'Give every enemy a `health` of 1, then raise it for one enemy in later waves. A hit takes 1 away, and the enemy goes at 0.', code: `// in the Enemy constructor, add
+this.health = 1;
+
+// in makeEnemies(), above return list;
+if (wave > 0) {
+  list[0].health = 3;
+}
+
+// in the hit if, change enemies.splice(i, 1);
+// to this
+e.health = e.health - 1;
+if (e.health <= 0) {
+  enemies.splice(i, 1);
+}` },
+    { hint: 'Set a timer to 120 when a wave starts, which is about 2 seconds. Count it down every frame and show the banner while it is above 0.', code: `// at the top
+let bannerTimer = 0;
+
+// in playGame, under enemies = makeEnemies();
+bannerTimer = 120;
+
+// at the end of playGame()
+if (bannerTimer > 0) {
+  bannerTimer = bannerTimer - 1;
+  textSize(32);
+  text("Wave " + (wave + 1) + "!", 140, 180);
+}` },
+  ],
   reflect: 'What is the benefit of keeping waves in a list instead of writing code for each? Could a non-programmer design waves now? Then name one place outside this lesson where keeping rules in data instead of code would be useful.',
 });
 
@@ -899,5 +1104,39 @@ bossActive = true;`,
     },
   ],
   stretch: ['Add a fourth state, such as a charge downward.', 'Make the boss angrier below half health by shortening its timers.', 'Add a second attack pattern and pick one at random.'],
+  stretchHelp: [
+    { hint: 'Send the boss to a new state after it rests. In that state it dives for 30 frames, then jumps back up and patrols again.', code: `// in updateBoss(), in the rest part, change
+// boss.state = "patrol"; to this
+boss.state = "charge";
+
+// at the end of updateBoss()
+if (boss.state === "charge") {
+  boss.y = boss.y + 6;
+  if (boss.timer > 30) {
+    boss.y = 40;
+    boss.state = "patrol";
+    boss.timer = 0;
+  }
+}` },
+    { hint: 'Keep the patrol time in a variable and make it smaller when `boss.hp` is low. Then write `patrolTime` where the 120 is. Do the same for the other timers.', code: `// at the start of updateBoss()
+let patrolTime = 120;
+if (boss.hp < 10) {
+  patrolTime = 50;
+}` },
+    { hint: 'Write a second attack as its own function. Then let `random` choose which one the boss uses each time it fires.', code: `// at the bottom
+function fireRain() {
+  for (let i = 1; i < 5; i = i + 1) {
+    let s = { x: i * 80, y: 0, vx: 0, vy: 4 };
+    enemyShots.push(s);
+  }
+}
+
+// in updateBoss(), change fireAtPlayer(); to
+if (random(2) < 1) {
+  fireAtPlayer();
+} else {
+  fireRain();
+}` },
+  ],
   reflect: 'Draw your boss\'s state machine, and label each arrow with what causes the switch. What state would you add next? Then name one place outside this lesson where a state machine would be useful.',
 });

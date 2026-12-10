@@ -125,6 +125,26 @@ createCanvas  the name
     },
   ],
   stretch: ['Change the numbers and colors to make the character your own.', 'Add a cloud made of three overlapping ellipses.', 'Use `triangle(x1, y1, x2, y2, x3, y3)` to draw a mountain behind your character.', 'Add a house or a tree to the scene.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Pick one shape and change it. A color name goes inside the quote marks. The last two numbers of a `rect` or an `ellipse` are its width and height.', code: `// change your body and head lines to these
+fill('teal');
+rect(180, 220, 40, 100);
+ellipse(200, 195, 50, 50);` },
+    { hint: 'Draw three white ellipses in a row, close enough to touch. Make the middle one a little higher and bigger.', code: `// below your sun line
+fill('white');
+ellipse(80, 80, 60, 40);
+ellipse(110, 70, 70, 50);
+ellipse(140, 80, 60, 40);` },
+    { hint: 'A triangle needs three corners, and each corner is an `x` and a `y`. Draw it right after the background, so everything else is drawn on top of it.', code: `// below your background line
+fill('gray');
+triangle(40, 320, 160, 120, 280, 320);` },
+    { hint: 'A house is a `rect` with a `triangle` roof on top. Start with these, then add a door with one more `rect`.', code: `// at the end of draw()
+fill('tan');
+rect(40, 250, 90, 70);
+fill('brown');
+triangle(30, 250, 85, 200, 140, 250);` },
+  ],
   reflect: 'Where is (0, 0) on your canvas? To move a shape lower down, which number do you change, and does it get bigger or smaller? Then name one place outside this lesson where coordinates would be useful.',
 });
 
@@ -230,6 +250,24 @@ function draw() {
     },
   ],
   stretch: ['Use `fill(r, g, b, alpha)` with a fourth number to make see-through spots.', 'Give your monster a background scene.', 'Use `rectMode(CENTER)` and see what changes.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'The fourth number in `fill` says how solid the color is: 255 is solid and 0 is invisible. Try a number in between, then draw spots on the body.', code: `// at the end of draw()
+fill(255, 255, 0, 120);
+ellipse(130, 270, 40, 40);
+ellipse(275, 250, 30, 30);` },
+    { hint: 'Anything drawn right after `background` ends up behind the monster. Start with a moon and some ground, then add things of your own.', code: `// below your background line
+fill(255, 250, 200);
+ellipse(330, 70, 60, 60);
+fill(20, 15, 40);
+rect(0, 340, 400, 60);` },
+    { hint: 'A `rect` is usually placed by its top-left corner. After `rectMode(CENTER)` the first two numbers are its middle. Run this, then delete the `rectMode` line and run again.', code: `// in setup(), below createCanvas
+rectMode(CENTER);
+
+// at the end of draw()
+fill(240, 200, 80);
+rect(200, 95, 120, 20);` },
+  ],
   reflect: 'What happened when you moved the body below the eyes? What does that tell you about how the computer reads your code? Then name one place outside this lesson where doing things in a set order would be useful.',
 });
 
@@ -435,6 +473,26 @@ ellipse(mouseX + 20, mouseY - 10, 30, 30);`,
     },
   ],
   stretch: ['Make the pupils look toward the mouse.', 'Add a hat that only appears when the mouse is on the right half of the canvas.', 'Use `pmouseX` to draw a trail.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Draw a black pupil on each eye. Add a small number that grows with `mouseX`, so the pupils slide right as the mouse goes right. Then do the same with `mouseY`.', code: `// above your "if (mouseIsPressed)" line
+fill('black');
+ellipse(mouseX - 25 + mouseX / 40,
+  mouseY - 10, 12, 12);
+ellipse(mouseX + 15 + mouseX / 40,
+  mouseY - 10, 12, 12);` },
+    { hint: 'The canvas is 400 wide, so the right half is where `mouseX` is more than 200. Ask that in an `if` and draw the hat inside it.', code: `// below your two white eye lines
+if (mouseX > 200) {
+  fill('purple');
+  rect(mouseX - 25, mouseY - 60, 50, 30);
+}` },
+    { hint: '`pmouseX` and `pmouseY` hold where the mouse was one moment ago. Draw a line from there to the mouse. To keep the trail on screen, move your `background` line into `setup()`.', code: `// at the end of draw()
+stroke('white');
+strokeWeight(8);
+line(pmouseX, pmouseY, mouseX, mouseY);
+stroke('black');
+strokeWeight(1);` },
+  ],
   reflect: 'Who changes `mouseX`: you or p5? Who changed `saucerX` last lesson? What is the same about the two? Then name one place outside this lesson where input from a person would be useful.',
 });
 
@@ -585,6 +643,36 @@ text("Bounces: " + bounces, 10, 26);   // in draw()`,
     },
   ],
   stretch: ['Speed the ball up a little on every bounce.', 'Add a second ball with its own four variables.', 'Make the ball bounce off a paddle at your mouse.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Times -1 turns the ball around at the same speed. Times a slightly bigger number turns it around and makes it a little faster. Try 1.05 too.', code: `// change both of your speedX bounce lines
+speedX = speedX * -1.1;
+
+// change both of your speedY bounce lines
+speedY = speedY * -1.1;` },
+    { hint: 'Make four new variables with new names, and move and draw the second ball with them. One wall is done here. Write three more `if`s for the other walls.', code: `// at the top
+let ball2X = 100;
+let ball2Y = 300;
+let speed2X = -2;
+let speed2Y = 3;
+
+// at the end of draw()
+ball2X = ball2X + speed2X;
+ball2Y = ball2Y + speed2Y;
+if (ball2X > width) {
+  speed2X = speed2X * -1;
+}
+ellipse(ball2X, ball2Y, 40, 40);` },
+    { hint: 'Draw a paddle that follows `mouseX`. The ball should go up only when it is low enough and between the two ends of the paddle. That is three questions, one inside the next.', code: `// at the end of draw()
+rect(mouseX - 40, 350, 80, 10);
+if (ballY > 340) {
+  if (ballX > mouseX - 40) {
+    if (ballX < mouseX + 40) {
+      speedY = -2;
+    }
+  }
+}` },
+  ],
   reflect: 'What question does your right-wall `if` ask, and what happens when the answer is true? Then name one place outside this lesson where an `if` would be useful.',
 });
 
@@ -736,5 +824,39 @@ fallSpeed = fallSpeed + 0.3;      // on each catch`,
     },
   ],
   stretch: ['Add a bad star (a different color) that costs a life when you catch it.', 'Let players restart: look up `keyPressed()` and `loop()`.', 'Keep and show a best score.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'Give the bad star its own two variables and its own catch check, which takes a life away. Then add an `if` that sends it back to the top when it falls past the bottom.', code: `// at the top
+let badX = 100;
+let badY = 0;
+
+// in draw(), above your first "if" line
+badY = badY + 3;
+fill(255, 60, 60);
+ellipse(badX, badY, 24, 24);
+if (badY > 350 && badX > basketX - 40
+    && badX < basketX + 40) {
+  lives = lives - 1;
+  badY = 0;
+  badX = random(20, 380);
+}` },
+    { hint: 'p5 runs a function named `keyPressed()` once each time a key goes down. Put every variable back to its starting number there, then call `loop()` to start `draw()` again.', code: `// at the bottom, below draw()
+function keyPressed() {
+  score = 0;
+  lives = 3;
+  fallSpeed = 4;
+  starY = 0;
+  textAlign(LEFT);
+  loop();
+}` },
+    { hint: 'Make one more variable. Whenever `score` is bigger than it, copy `score` into it. It matters once players can restart, so leave it out of your restart code.', code: `// at the top
+let best = 0;
+
+// in draw(), below your "Lives" text line
+if (score > best) {
+  best = score;
+}
+text("Best: " + best, 150, 28);` },
+  ],
   reflect: 'Write out the catch check in plain English. What is one bug you found in your game? Then name one place outside this lesson where two conditions that must both be true would be useful.',
 });

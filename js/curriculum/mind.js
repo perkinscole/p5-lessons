@@ -113,6 +113,32 @@ function draw() {
     },
   ],
   stretch: ['Give the bot a second mode where it runs away for a few seconds.', 'Add a second bot with different rules.', 'Make the bot move only when you are moving.'],
+  stretchHelp: [
+    { hint: 'Make a countdown variable. When the bot gets very close, set it to 180, which is about 3 seconds. While it counts down, a speed below zero makes the bot back away.', code: `// at the top
+let fleeTime = 0;
+
+// above // bot rules
+if (dist(botX, botY, playerX, playerY) < 40) {
+  fleeTime = 180;
+}
+if (fleeTime > 0) {
+  fleeTime = fleeTime - 1;
+  botSpeed = -2;
+}` },
+    { hint: 'A second bot needs its own two variables. This one only chases left and right. Change its rules so it acts differently from the first bot.', code: `// at the top
+let bot2X = 60;
+let bot2Y = 340;
+
+// above // player
+if (bot2X < playerX) { bot2X = bot2X + 1; }
+if (bot2X > playerX) { bot2X = bot2X - 1; }
+fill(255, 170, 90);
+rect(bot2X, bot2Y, 30, 30);` },
+    { hint: '`keyIsPressed` is true while any key is held down. When it is false, set the bot\'s speed to 0 just before its rules run.', code: `// above // bot rules
+if (keyIsPressed === false) {
+  botSpeed = 0;
+}` },
+  ],
   reflect: 'Name one thing that is easy for you but very hard to write rules for, like recognizing a friend\'s face. Name one thing a computer does more easily than you. Why is each one easier for that side? Then name one place outside this lesson where rules written by a person would be useful.',
 });
 
@@ -219,6 +245,42 @@ let coinY = 120;`,
     },
   ],
   stretch: ['Add a power-up that freezes the bot for 3 seconds.', 'Make the coin worth more the closer the bot is.', 'Add a wall the bot does not know how to get around.'],
+  stretchHelp: [
+    { hint: 'Draw a power-up and check its distance like the coin. `frameCount` counts frames, about 60 a second, so adding 180 to it marks a time 3 seconds from now.', code: `// at the top
+let iceX = 300;
+let thawAt = 0;
+
+// above // bot rules
+fill(150, 220, 255);
+rect(iceX, 80, 16, 16);
+if (dist(playerX, playerY, iceX, 80) < 25) {
+  thawAt = frameCount + 180;
+  iceX = random(30, 370);
+}
+if (frameCount < thawAt) {
+  botSpeed = 0;
+}` },
+    { hint: 'Measure how far the bot is at the moment you take the coin. A small distance means danger, so give more points. Try your own numbers.', code: `// change score = score + 10; to this
+let gap = dist(botX, botY, playerX, playerY);
+if (gap < 120) {
+  score = score + 20;
+} else {
+  score = score + 10;
+}` },
+    { hint: 'Remember where the bot was before it moved. If its move puts it inside the wall, put it back. The bot has no rule for going around.', code: `// above // bot rules
+let oldX = botX;
+let oldY = botY;
+
+// below the four bot if lines
+fill(150);
+rect(195, 120, 10, 160);
+if (botX > 165 && botX < 205) {
+  if (botY > 90 && botY < 280) {
+    botX = oldX;
+    botY = oldY;
+  }
+}` },
+  ],
   reflect: 'What did your playtester try that surprised you? What rule would you need to add to handle it? Then name one place outside this lesson where checking that something is fair would be useful.',
 });
 
@@ -316,6 +378,30 @@ if (keyIsDown(DOWN_ARROW) || label === "down") {`,
     },
   ],
   stretch: ['Add a `boost` class that makes you faster while you hold it.', 'Add a gesture that triggers a speed boost.', 'Retrain with examples from three different people, and compare.'],
+  stretchHelp: [
+    { hint: 'In Teachable Machine, add a class named `boost`, such as holding up a book. Train and export again. Then check for that label before the player moves.', code: `// above // movement
+if (label === "boost") {
+  speed = 6;
+} else {
+  speed = 3;
+}` },
+    { hint: 'Train a class for a quick gesture, such as a wave. A countdown keeps the boost going for 2 seconds after the model sees it.', code: `// at the top
+let boostTime = 0;
+
+// above // movement
+if (label === "wave") {
+  boostTime = 120;
+}
+if (boostTime > 0) {
+  boostTime = boostTime - 1;
+  speed = 6;
+} else {
+  speed = 3;
+}` },
+    { hint: 'Ask three people to add examples to every class, then train and export again. Let each one play. Watch if the label matches what they do.', code: `// above // score and messages
+textSize(40);
+text(label, 150, 60);` },
+  ],
   reflect: 'Your model is a simplified model of "reading a gesture." What did it pay attention to that it should not have? What did you, the human, have to do that the machine could not do alone? Then name one place outside this lesson where learning from examples would be useful.',
   rubric: [
     { id: 'works', label: 'It runs', levels: ['Crashes or empty', 'Runs, model not connected', 'Model steers the game', 'Model steers it reliably'] },
@@ -398,6 +484,26 @@ lesson({
     },
   ],
   stretch: ['Use a loop inside a loop to draw a grid.', 'Make the dots pulse using `frameCount`.', 'Show "Press R to try again" when the game ends.'],
+  stretchHelp: [
+    { hint: 'Put one loop inside another. The outer loop steps across the screen. For each step, the inner loop goes all the way down.', code: `// above // movement
+fill(60, 70, 120);
+for (let gx = 0; gx < 400; gx = gx + 40) {
+  for (let gy = 0; gy < 400; gy = gy + 40) {
+    rect(gx, gy, 4, 4);
+  }
+}` },
+    { hint: '`frameCount % 30` counts from 0 to 29 again and again. Use it to make a size that grows and snaps back, and draw the dots at that size.', code: `// above // floor dots
+let pulse = 3 + (frameCount % 30) / 6;
+
+// change the floor dots ellipse line to this
+ellipse((i * 97) % 400, (i * 53) % 400,
+  pulse, pulse);` },
+    { hint: 'The game is over when `won` or `lost` is true. Check for either one, then show the message under the others.', code: `// at the end of draw()
+if (won || lost) {
+  textSize(16);
+  text("Press R to try again", 120, 230);
+}` },
+  ],
   reflect: 'How does `resetGame` make your code easier to change? What does each of the three parts of a for loop do? Then name one place outside this lesson where a loop would be useful.',
 });
 
@@ -521,6 +627,35 @@ lastMove = "left";      // and the same for right, up, and down`,
     },
   ],
   stretch: ['Use the 3 nearest memories, and take the most common move.', 'Forget old memories once the list passes 200.', 'Also record where the bot is, and see if predictions change.'],
+  stretchHelp: [
+    { hint: '`sort` puts a copy of the list in order, nearest first. If the second and third agree, they win the vote. Then call `predictThree()` where the bot calls `predictMove()`.', code: `// at the bottom
+function predictThree() {
+  let near = memories.slice();
+  near.sort(function (a, b) {
+    let da = dist(playerX, playerY, a.x, a.y);
+    let db = dist(playerX, playerY, b.x, b.y);
+    return da - db;
+  });
+  if (near.length < 3) { return ""; }
+  if (near[1].move === near[2].move) {
+    return near[1].move;
+  }
+  return near[0].move;
+}` },
+    { hint: '`shift()` removes the first item in a list, which is the oldest memory. Do it each time the list is too long.', code: `// below your memories.push line
+if (memories.length > 200) {
+  memories.shift();
+}` },
+    { hint: 'Give each memory two more properties for the bot\'s place. Then add the bot\'s distance when you measure how close a memory is.', code: `// change your memories.push line to this
+memories.push({
+  x: playerX, y: playerY,
+  bx: botX, by: botY, move: lastMove
+});
+
+// in predictMove(), below the let d line
+d = d + dist(botX, botY,
+  memories[i].bx, memories[i].by);` },
+  ],
   reflect: 'What attributes did you record about each moment? What did you leave out, and how might that make the bot\'s guesses worse? Then name one place outside this lesson where guessing from the most similar past example would be useful.',
 });
 
@@ -647,6 +782,32 @@ if (brainReady) {
     },
   ],
   stretch: ['Try 10 epochs and 100 epochs. What changes?', 'Add `score` as a third input. Does it help?', 'Let the bot use whichever algorithm has the better score so far.'],
+  stretchHelp: [
+    { hint: 'Change the number of epochs, train with T, and watch the Network count. Setting the counts back to 0 after training makes each test fair.', code: `// in trainBrain(), change the train line
+brain.train({ epochs: 10 }, whenTrained);
+
+// inside whenTrained()
+tests = 0;
+nearestRight = 0;
+brainRight = 0;` },
+    { hint: 'Each memory must hold the score too. The network needs the same three numbers when it learns and when it guesses, so change all three places.', code: `// change your memories.push line to this
+memories.push({
+  x: playerX, y: playerY,
+  pts: score, move: lastMove
+});
+
+// in trainBrain(), change addData to this
+brain.addData([m.x, m.y, m.pts], [m.move]);
+
+// change your brain.classify line to this
+brain.classify(
+  [playerX, playerY, score], gotGuess);` },
+    { hint: 'You already count how often each one is right. Compare the two counts, and switch the bot\'s guess when the network is ahead.', code: `// change let guess = predictMove(); to this
+let guess = predictMove();
+if (brainRight > nearestRight) {
+  guess = brainGuess;
+}` },
+  ],
   reflect: 'Which algorithm won, and by how much? Name one reason you might still choose the other one, such as speed, memory, or being able to explain its answer. Then name one place outside this lesson where comparing two methods with evidence would be useful.',
 });
 
@@ -741,6 +902,29 @@ rivals.push(new Bot(340, 40, false));`,
     },
   ],
   stretch: ['Give each bot its own speed property.', 'Make bots that use the neural network instead.', 'Add a bot that learns only from the last 30 memories.'],
+  stretchHelp: [
+    { hint: 'Add a property in the constructor, so each bot gets its own. Then use it in `update()` in place of each 1.', code: `// inside the Bot constructor
+this.speed = random(0.5, 2);
+
+// in update(), change each 1 like this
+if (this.x < targetX) {
+  this.x = this.x + this.speed;
+}` },
+    { hint: 'The network\'s latest guess is kept in `brainGuess`. Let a smart bot use it once the network is trained. Press T in the game to train.', code: `// in Bot update(), below the let guess line
+if (brainReady) {
+  guess = brainGuess;
+}` },
+    { hint: '`slice(-30)` gives a copy of the last 30 items in a list. Swap it in while this bot guesses, then put the full list back.', code: `// in setup() and in resetGame()
+rivals.push(new Bot(200, 340, "recent"));
+
+// in Bot update(), below the let guess line
+if (this.smart === "recent") {
+  let all = memories;
+  memories = memories.slice(-30);
+  guess = predictMove();
+  memories = all;
+}` },
+  ],
   reflect: 'What happened to the smart bot when you changed how you played? What does that tell you about AI systems trained on old data? Then name one place outside this lesson where a blueprint that makes many things would be useful.',
 });
 
@@ -831,5 +1015,30 @@ let confusion = [
     },
   ],
   stretch: ['Calculate and display accuracy as a percentage.', 'Compare the tables for nearest neighbor and your neural network.', 'Find a news story about an AI system that treated people unfairly.'],
+  stretchHelp: [
+    { hint: 'Right guesses sit on the diagonal, where row and column match. Add those up, add up every cell, then divide one by the other.', code: `// above // confusion table
+let right = 0;
+let total = 0;
+for (let r = 0; r < 4; r = r + 1) {
+  right = right + confusion[r][r];
+  for (let c = 0; c < 4; c = c + 1) {
+    total = total + confusion[r][c];
+  }
+}
+if (total > 0) {
+  let pct = round(100 * right / total);
+  text("Accuracy: " + pct + "%", 280, 140);
+}` },
+    { hint: 'Copy down the table as it is now. Make this change, run again, and press T after 20 memories. The new table shows the network\'s guesses.', code: `// change your recordGuess line to this
+if (brainReady) {
+  recordGuess(lastMove, brainGuess);
+}` },
+    { hint: 'Search for "AI bias" with a topic like hiring or face recognition. Ask who was treated unfairly and why. These labels show which move your own bot gets wrong most.', code: `// below // confusion table
+textSize(11);
+fill(255);
+for (let n = 0; n < 4; n = n + 1) {
+  text(MOVES[n], 250, 60 + n * 18);
+}` },
+  ],
   reflect: 'If a school used a model like yours to make a real decision, who could be harmed by its mistakes? What would you want checked before it was used? Then name one place outside this lesson where measuring who a system fails for would be useful.',
 });

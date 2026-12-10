@@ -1225,12 +1225,20 @@ test('It Moves! asks for one or two lines of code at a time', async () => {
   }
 });
 
-test('stretch help lines up with the stretch goals and is valid code', async () => {
-  const { allLessons, getLesson } = await import('../js/curriculum/engine.js');
+test('every stretch goal has a hint and starter code that fits the panel', async () => {
+  const { allLessons } = await import('../js/curriculum/engine.js');
   for (const l of allLessons()) {
-    if (!l.stretchHelp) continue;
+    assert.ok(l.stretchHelp, `${l.id}: no stretchHelp`);
     assert.equal(l.stretchHelp.length, l.stretch.length, l.id);
-    for (const s of l.stretchHelp) { assert.ok(s.hint && s.hint.split(/\s+/).length <= 35, l.id); if (s.code) new Function(s.code); }
+    l.stretchHelp.forEach((s, n) => {
+      const at = `${l.id} stretch ${n + 1}`;
+      assert.ok(s.hint && s.hint.split(/\s+/).length <= 35, `${at}: hint is missing or over 35 words`);
+      assert.ok(s.code, `${at}: no starter code`);
+      const lines = s.code.split('\n');
+      assert.ok(lines.length <= 14, `${at}: over 14 lines`);
+      lines.forEach((x) => assert.ok(x.length <= 46, `${at}: line too wide for the panel: ${x}`));
+      assert.match(s.code, /^\s*\/\/ /m, `${at}: say where the code goes in a comment line`);
+      assert.doesNotThrow(() => new Function(s.code), `${at}: does not parse`);
+    });
   }
-  assert.ok(getLesson('t3').stretchHelp);
 });

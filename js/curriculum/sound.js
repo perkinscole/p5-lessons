@@ -54,6 +54,31 @@ lesson({
     },
   ],
   stretch: ['Make the pitch rise with each point using `playNote`.', 'Add a warning sound when the player is almost out of time or lives.', 'Add footsteps that play every 15 frames while the player moves.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: '`playNote` can take a number for the pitch, and a bigger number sounds higher. Use `score` in that number so each point is a step up.', code: `// change your playSound("coin"); line to this
+playNote(300 + score * 5, 0.15);` },
+    { hint: 'If your game has no timer or lives yet, start with this countdown. `warned` makes the alarm play one time, like `overBefore` does.', code: `// at the top
+let countdown = 1200;
+let warned = false;
+
+// at the end of playGame()
+countdown = countdown - 1;
+if (countdown < 300 && !warned) {
+  playSound("alarm");
+  warned = true;
+}
+
+// inside resetGame()
+countdown = 1200;
+warned = false;` },
+    { hint: '`frameCount % 15 === 0` is true once every 15 frames. Join it with a check that an arrow key is down.', code: `// at the end of playGame()
+let moving = keyIsDown(LEFT_ARROW) ||
+  keyIsDown(RIGHT_ARROW);
+if (moving && frameCount % 15 === 0) {
+  playSound("step");
+}` },
+  ],
   reflect: 'Why does a sound in your game loop need an `if`? Which of your sounds tells the player something they could not see? Then name one place outside this lesson where reacting only at the moment something changes would be useful.',
 });
 
@@ -106,6 +131,34 @@ lesson({
     },
   ],
   stretch: ['Write a second song for your title screen.', 'Make the music speed up when time is almost out.', 'Share your song with the class from the Sound Studio.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'A song is a variable like `theme`. Make a second one with a slow `tempo`, and start it in `setup()` so it plays on the title screen.', code: `// at the top
+let titleSong = {
+  tempo: 90,
+  lead: "C4 . E4 . G4 . E4 .",
+  bass: "C3 . . . G3 . . .",
+  drums: "k . . . h . . .",
+};
+
+// at the end of setup()
+playMusic(titleSong);` },
+    { hint: 'If your game has no timer, start with this one. Changing `theme.tempo` and calling `playMusic` again starts the song faster. Put your own tempo back in `resetGame()`.', code: `// at the top
+let musicClock = 1200;
+
+// at the end of playGame()
+musicClock = musicClock - 1;
+if (musicClock === 300) {
+  theme.tempo = 200;
+  playMusic(theme);
+}
+
+// in resetGame(), above playMusic(theme);
+theme.tempo = 132;
+musicClock = 1200;` },
+    { hint: 'Open **Sounds**, find your song under your own songs and press **Share**. Sign it first, so classmates know who wrote it.', code: `// at the top of theme.js
+// Theme by (your name). CC BY 4.0` },
+  ],
   reflect: 'Your song is a few lines of text, while an MP3 of it would be far larger. What does an MP3 store that your file does not? Why can\'t you just put your favorite pop song in a game you publish? Then name one place outside this lesson where giving credit and asking permission would be useful.',
 });
 
@@ -203,5 +256,36 @@ function draw() {
     },
   ],
   stretch: ['Add a second voice that plays a bass note every four beats.', 'Let the mouse position choose the scale.', 'Use the arrow keys to play your list like an instrument.'],
+  // A hint and a few lines to start from for each stretch goal, in the same order.
+  stretchHelp: [
+    { hint: 'A beat is 15 frames here, so four beats is 60. A note with a 3 in its name, like `"C3"`, is low enough for a bass.', code: `// in draw(), below // music goes here
+if (playing && frameCount % 60 === 0) {
+  playNote("C3", 0.4);
+}` },
+    { hint: 'Make two lists of notes. Each frame, point `notes` at one of them, depending on which half of the game the mouse is in.', code: `// at the top
+let sunny = ["C4", "D4", "E4", "G4", "A4"];
+let spooky = ["D4", "F4", "G4", "A4", "C5"];
+
+// in draw(), below // music goes here
+if (mouseX < 200) {
+  notes = sunny;
+} else {
+  notes = spooky;
+}` },
+    { hint: 'Keep your place in the list in a variable. The right arrow moves it up one note, the left arrow moves it down, and every press plays the note.', code: `// at the top
+let step = 0;
+
+// at the bottom
+function keyPressed() {
+  if (keyCode === RIGHT_ARROW) {
+    step = step + 1;
+  }
+  if (keyCode === LEFT_ARROW) {
+    step = step - 1;
+  }
+  step = constrain(step, 0, notes.length - 1);
+  playNote(notes[step], 0.3);
+}` },
+  ],
   reflect: 'Your random walk and the pure random picker both made music. Which did you prefer, and how would you measure "better"? Why does using fewer bits make a sound rougher? Then name one place outside this lesson where rules that create something would be useful.',
 });
