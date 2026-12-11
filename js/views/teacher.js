@@ -222,7 +222,7 @@ function rosterTab(cls, students, board, reload) {
         h('td', s.game_name || ''),
         h('td.num', statsById.get(s.id)?.done.size ?? 0),
         h('td.row.tight-row',
-          h('button.btn.small.primary', { onclick: () => studentPanel(s, reload) }, s.extras && s.extras.wizard ? '🧙 Set up' : 'Set up'),
+          h('button.btn.small.primary', { onclick: () => studentPanel(s, reload) }, `${s.extras && s.extras.wizard ? '🧙 ' : ''}${s.extras && s.extras.support ? '🧩 ' : ''}Set up`),
           h('button.btn.small', { onclick: () => awardDialog(s, reload) }, 'Give badge'),
           usesPasscodes && h('button.btn.small', {
             onclick: async () => {
@@ -555,7 +555,7 @@ export async function viewClass(main, classId, tabParam) {
  * panel, which stays open for the next thing.
  */
 function studentPanel(student, reload) {
-  const extras = { display: {}, display_at: 0, wizard: false, ...(student.extras || {}) };
+  const extras = { display: {}, display_at: 0, wizard: false, support: false, ...(student.extras || {}) };
   const display = { ...extras.display };
   let changed = false;
   modal((close) => {
@@ -588,6 +588,16 @@ function studentPanel(student, reload) {
             toast(`+${n} XP for ${student.display_name}.`);
             later(() => app.store.giveXP(student.id, n, why), `The XP for ${student.display_name} did not save.`);
           } }, `+${n} XP`)))),
+        h('section.stack.tight',
+          h('h3', '🧩 Supported mode'),
+          h('p.muted.small', 'The same lessons, made lighter: one short instruction a step, code built by tapping tiles into order, an "Add it for me" button, code shown on steps that normally hide it, and fewer questions with two choices. Points, badges and the class display work the same, so classmates cannot tell.'),
+          h('label.check', h('input', { type: 'checkbox', checked: !!extras.support, onchange: (e) => {
+            const on = e.target.checked; const box = e.target;
+            extras.support = on; changed = true;
+            toast(on ? `Supported mode is on for ${student.display_name}.` : `Supported mode is off for ${student.display_name}.`);
+            later(() => app.store.setStudentExtras(student.id, { support: on }), 'That did not save.', () => { extras.support = !on; box.checked = !on; }).then((next) => { if (next) student.extras = next; });
+          } }), h('span', 'Use supported mode for this student')),
+          h('p.muted.small', 'Read aloud is set above, under Display. To see what the student sees, open any lesson from the Lessons page and press Supported view.')),
         h('section.stack.tight',
           h('h3', '🧙 Class wizard'),
           h('p.muted.small', 'A wizard sees which classmates asked for help and can say "I\'ll help". They earn 15 XP each time that classmate is marked as helped, up to five times a day. They see names and steps, never what a classmate wrote.'),

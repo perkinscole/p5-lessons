@@ -1586,3 +1586,16 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 /* Peak Hopper: the whole level must fit on a Chromebook screen without scrolling. */
 .hop-stage { align-self: center; max-width: 100%; }
 .hop-canvas { width: auto; height: min(calc(100vh - 260px), calc((100vw - 80px) * 0.633), 620px); min-height: 240px; aspect-ratio: 480 / 304; }
+
+/* Code tiles: build a line by tapping its pieces into order. */
+.tiles { display: grid; gap: 8px; padding: 10px; border: 2px dashed var(--line); border-radius: 6px; background: var(--paper-2); }
+.tiles-label { margin: 0; font-weight: 700; font-size: .9rem; }
+.tiles-line, .tiles-tray { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 38px; }
+.tiles-line { padding: 6px; background: var(--code-bg); border-radius: 4px; }
+.tile { font: 700 1rem var(--font-code); padding: 6px 10px; border: 2px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); box-shadow: 0 3px 0 var(--line); cursor: pointer; }
+.tile:hover, .tile:focus-visible { background: var(--sun); color: #2b2350; }
+.tile.done { background: #1d8f58; color: #fff; border-color: #0f5a36; box-shadow: none; cursor: default; }
+.tile.slot { border-style: dashed; background: transparent; color: var(--code-fg); box-shadow: none; opacity: .7; cursor: default; }
+.add-for-me { align-self: flex-start; }
+
+.remind-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 40vh; overflow: auto; }

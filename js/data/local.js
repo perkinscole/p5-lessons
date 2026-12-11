@@ -229,6 +229,7 @@ export function createLocalStore() {
       const next = { display: {}, display_at: 0, wizard: false, ...(st.extras || {}) };
       if (patch.display !== undefined) { next.display = { ...patch.display }; next.display_at = Date.now(); }
       if (patch.wizard !== undefined) next.wizard = !!patch.wizard;
+      if (patch.support !== undefined) next.support = !!patch.support;
       st.extras = next;
       save();
       return clone(next);
@@ -385,6 +386,18 @@ export function createLocalStore() {
         }
         return { name: 'Period 6: Game Design', class_id: 'demo-class-6', added: 3, matched: 0, skipped: ['Sam T: already in another class here'], gone: 0 };
       });
+    },
+    // The demo has no due dates in Classroom, so it shows one made-up reminder to try the screen with.
+    async overdueList(classId) {
+      const mates = db.students.filter((s) => s.class_id === classId).slice(0, 2);
+      const sent = db.reminded || {};
+      return { quota: 100, students: mates.map((s) => ({ id: s.id, display_name: s.display_name, has_email: true, mailed_today: !!sent[s.id], mailed_at: sent[s.id] || '', lessons: [{ key: 'L1', title: 'Hello, Canvas', due: '2026-01-05' }] })) };
+    },
+    async sendOverdue(classId, slots, ids) {
+      db.reminded = db.reminded || {};
+      ids.forEach((id) => { db.reminded[id] = now(); });
+      save();
+      return { sent: ids.length, skipped: [] };
     },
     async syncRosters(classId) {
       return db.classes.filter((c) => !classId || c.id === classId).map((c) => {

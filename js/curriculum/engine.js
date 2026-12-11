@@ -187,6 +187,33 @@ export function placedView(src, step) {
   return [...tidy(before, false), ...news, ...tidy(after, true)];
 }
 
+/**
+ * A step's code cut into tiles to tap into order, for building a line without typing. The teacher
+ * asked for something like block code for students who find typing a barrier; tiles keep the real
+ * code on screen. One list of tiles for each line that has code: a command keeps its "(", a number
+ * keeps its comma, and a comment is one tile. Joined with no spaces they spell the line.
+ */
+export function tilesFor(code) {
+  return String(code || '').split('\n').filter((line) => line.trim()).map((line) => {
+    const indent = line.match(/^\s*/)[0];
+    const parts = line.trim().match(/\/\/.*|[A-Za-z_$][\w$.]*\(?|\d+(?:\.\d+)?|'[^']*'|"[^"]*"|[^\s\w'"]+/g) || [];
+    const tiles = [];
+    for (const p of parts) {
+      // A comma, or a closing mark after a value, rides on the tile before it.
+      if (tiles.length && /^[,;)\]]+[,;)\]{}]*$/.test(p) && !/[({[]$/.test(tiles[tiles.length - 1])) tiles[tiles.length - 1] += p;
+      else tiles.push(p);
+    }
+    return { indent, tiles, line };
+  });
+}
+
+/** The same tiles in a mixed order that is the same every time, never already in the right order. */
+export function mixTiles(tiles, salt = 0) {
+  const order = tiles.map((t, i) => ({ t, i, k: ((i + 1) * 7919 + salt * 104729 + t.length * 31) % 1009 })).sort((a, b) => a.k - b.k || a.i - b.i);
+  for (let n = 0; n < order.length && order.every((o, k) => o.t === tiles[k]); n++) order.push(order.shift());
+  return order.map((o) => ({ text: o.t, at: o.i }));
+}
+
 /** The code a lesson starts from when the student has no saved prior work. */
 export function fallbackStarter(l, prevId, path) {
   if (l.starter !== undefined) return l.starter;

@@ -1242,3 +1242,24 @@ test('every stretch goal has a hint and starter code that fits the panel', async
     });
   }
 });
+
+test('code tiles spell every line of every step that shows code', async () => {
+  const { allLessons, tilesFor, mixTiles } = await import('../js/curriculum/engine.js');
+  const squash = (t) => t.replace(/\s+/g, '');
+  for (const l of allLessons()) {
+    for (const s of l.steps) {
+      if (typeof s.code !== 'string') continue;
+      const lines = tilesFor(s.code);
+      assert.equal(lines.length, s.code.split('\n').filter((x) => x.trim()).length, `${l.id} ${s.title}`);
+      for (const line of lines) {
+        assert.equal(squash(line.tiles.join('')), squash(line.line), `${l.id} ${s.title}: ${line.line}`);
+        assert.ok(line.tiles.every((t) => t.length > 0));
+        const mixed = mixTiles(line.tiles, 3);
+        assert.deepEqual(mixed.map((m) => m.at).sort((a, b) => a - b), line.tiles.map((_, i) => i));
+        if (new Set(line.tiles).size > 1) assert.notDeepEqual(mixed.map((m) => m.text), line.tiles, `${l.id} ${s.title}: tiles start in order`);
+      }
+    }
+  }
+  assert.deepEqual(tilesFor('  ellipse(200, 100, 50, 50);')[0].tiles, ['ellipse(', '200,', '100,', '50,', '50);']);
+  assert.deepEqual(tilesFor("fill('yellow');\n\n// sun")[1].tiles, ['// sun']);
+});

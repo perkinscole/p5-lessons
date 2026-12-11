@@ -1,5 +1,5 @@
 // Teacher screens for group projects, and for sending grades to Google Classroom.
-import { h, clear, toast, attempt, confirmBox, later } from '../ui.js';
+import { h, clear, toast, attempt, confirmBox, later, modal, loading } from '../ui.js';
 import { lessonSlots } from '../curriculum/classroom.js';
 import { app } from '../main.js';
 import { allLessons, getLesson } from '../curriculum/engine.js';
@@ -384,7 +384,14 @@ export async function sendGradesTab(cls, reload) {
     if (!r.skipped.length && !r.failed.length) reload();
   } }, waiting ? `Send ${waiting} grade${waiting === 1 ? '' : 's'}` : 'Send grades');
 
+  // Reminders for work past its due date. Nothing is sent until the teacher has seen who gets one.
+  const remind = h('button.btn', { type: 'button', onclick: () => openReminders(cls, slots) }, '📧 Email students who are past due');
+
   return h('div.stack',
+    h('section.card.stack',
+      h('h2', 'Remind students'),
+      h('p.muted.small', 'Finds students who have not submitted an assignment by its due date. You choose who gets an email before anything is sent.'),
+      h('div.row', remind)),
     h('section.card.stack',
       h('h2', 'Send grades to Classroom'),
       h('p', waiting ? `${waiting} approved grade${waiting === 1 ? '' : 's'} not in Classroom yet.` : 'Everything approved is already in Classroom.'),
@@ -429,4 +436,45 @@ export async function sendGradesTab(cls, reload) {
         h('li', 'After sending grades, select your students in Classroom and press Return. PowerSchool only takes returned grades.')),
       h('p.muted.small', 'Google doesn\'t let apps set the category or return work, so those steps stay in Classroom.')),
   );
+}
+
+/** Who is past due, with a tick for each, an optional note, and one button that sends. */
+function openReminders(cls, slots) {
+  const sent = slots.map(({ key, ids }) => ({ key, ids }));
+  modal((close) => {
+    const body = h('div.stack', loading());
+    (async () => {
+      const data = await attempt(() => app.store.overdueList(cls.id, sent));
+      clear(body);
+      if (!data) { body.append(h('p', 'The list could not be loaded. Nothing was sent.')); return; }
+      if (!data.students.length) { body.append(h('p', 'Nobody is past due. Only assignments with a due date that has passed are counted.')); return; }
+      const picks = data.students.map((s) => ({ s, box: h('input', { type: 'checkbox', checked: s.has_email && !s.mailed_today, disabled: !s.has_email || s.mailed_today }) }));
+      const note = h('textarea', { rows: 2, maxlength: 300, placeholder: 'Add a line of your own (optional)', 'aria-label': 'A note to add to the email' });
+      const results = h('div.stack.tight');
+      const count = () => picks.filter((p) => p.box.checked).length;
+      const send = h('button.btn.primary', { type: 'button', onclick: async () => {
+        const ids = picks.filter((p) => p.box.checked).map((p) => p.s.id);
+        if (!ids.length) { toast('Choose at least one student.', 'error'); return; }
+        send.disabled = true;
+        send.textContent = 'Sending...';
+        const out = await attempt(() => app.store.sendOverdue(cls.id, sent, ids, note.value));
+        if (!out) { send.disabled = false; label(); return; }
+        picks.forEach((p) => { if (p.box.checked) { p.box.checked = false; p.box.disabled = true; } });
+        send.textContent = 'Sent';
+        clear(results).append(h('p.ok-note', `${out.sent} email${out.sent === 1 ? '' : 's'} sent.`), ...out.skipped.map((x) => h('p.warn.small', { translate: 'no' }, x)));
+      } });
+      const label = () => { const n = count(); send.textContent = `Send ${n} email${n === 1 ? '' : 's'}`; send.disabled = !n; };
+      picks.forEach((p) => p.box.addEventListener('change', label));
+      label();
+      body.append(
+        h('p', 'Each student gets one email listing only their own late assignments, with a link to Pixel Trail. It is sent from your school account.'),
+        h('ul.remind-list', picks.map(({ s, box }) => h('li', h('label.check', box, h('span', h('strong', { translate: 'no' }, s.display_name), ' ', h('span.muted.small', { translate: 'no' }, s.lessons.map((l) => `${l.title} (due ${l.due})`).join(', ')),
+          s.mailed_today && h('span.tag', 'Reminded today'), !s.has_email && h('span.tag', 'No email')))))),
+        h('label.field', h('span', 'Your note'), note),
+        data.quota >= 0 && data.quota < count() ? h('p.warn.small', `Google lets this account send ${data.quota} more email${data.quota === 1 ? '' : 's'} today.`) : null,
+        results,
+        h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Close'), send));
+    })();
+    return h('div.stack', h('h2', '📧 Students past due'), body);
+  });
 }

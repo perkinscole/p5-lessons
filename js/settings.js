@@ -2,7 +2,7 @@
 import { h, clear, modal, toast } from './ui.js';
 
 const KEY = 'pixeltrail.settings';
-const DEFAULTS = { mapFlat: false, lang: 'en', font: 'atkinson', theme: 'auto', editor: 'night', codeSize: 14, textSize: 100, spacing: 'normal', plainHeadings: false, wrap: false, readRate: 1, autoRead: false, gameSound: true };
+const DEFAULTS = { mapFlat: false, lang: 'en', font: 'atkinson', theme: 'auto', editor: 'night', codeSize: 14, textSize: 100, spacing: 'normal', plainHeadings: false, wrap: false, readRate: 1, autoRead: false, gameSound: true, tiles: false };
 
 let settings = { ...DEFAULTS };
 try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (_) { /* private mode: use defaults */ }
@@ -48,6 +48,7 @@ export const TEACHER_DISPLAY = [
   ['codeSize', 'Code size', [[14, 'Normal'], [17, 'Large'], [20, 'Larger'], [24, 'Largest']]],
   ['readRate', 'Reading speed', [[0.75, 'Slow'], [1, 'Normal'], [1.25, 'Fast']]],
   ['autoRead', 'Read each step aloud', [[false, 'Off'], [true, 'On']]],
+  ['tiles', 'Build code with tiles', [[false, 'Off'], [true, 'On']]],
   ['plainHeadings', 'Plain headings', [[false, 'Off'], [true, 'On']]],
 ];
 const FROM_KEY = 'pixeltrail.settings.from';
@@ -139,6 +140,7 @@ export function openSettings() {
     toggle('Wrap long lines of code', 'wrap'),
     choice('Reading speed', 'readRate', [[0.75, 'Slow'], [1, 'Normal'], [1.25, 'Fast']]),
     toggle('Read each step aloud automatically', 'autoRead'),
+    toggle('Build code with tiles: tap pieces into order, no typing', 'tiles'),
     toggle('Play sounds (games, chimes, and rewards)', 'gameSound'),
     h('div.row.end',
       h('button.btn', { type: 'button', onclick: () => speak('This is how read aloud sounds.') }, 'Test read aloud'),

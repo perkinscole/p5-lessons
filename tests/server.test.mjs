@@ -1525,3 +1525,49 @@ test('Peak Hopper shares the play time and keeps its own best, apart from Trail 
   assert.equal(quest.runs, 1);
   assert.deepEqual(quest.hop, { level: 2, score: 400 });
 });
+
+test('reminders go only to students past due, once a day, and only the owner can send them', () => {
+  const { server, t, cid } = classroomSetup();
+  const L1 = { key: 'L1', ids: ['t1'] };
+  const L2 = { key: 'L2', ids: ['t3'] };
+  t('createAssignments', cid, [{ ...L1, title: 'Hello, Canvas', points: 12, due: '2020-01-15' }, { ...L2, title: 'It Moves!', points: 12, due: '2099-01-15' }], {});
+  const ava = server.as('ava@school.test');
+  ava('submitWork', 't1', { code: 'x', assets: {} });
+  server.as('ben@school.test')('saveWork', 't1', { code: 'x', assets: {} });
+
+  // Ava handed it in. Ben only saved, and Cy never opened it. The lesson due in 2099 is not late.
+  const list = t('overdueList', cid, [L1, L2]);
+  assert.deepEqual(list.students.map((s) => s.display_name), ['Ben T', 'Cy']);
+  assert.deepEqual(list.students[0].lessons, [{ key: 'L1', title: 'Hello, Canvas', due: '2020-01-15' }]);
+  assert.ok(!JSON.stringify(list).includes('@'), 'the list carries no email addresses');
+  denied(() => ava('overdueList', cid, [L1]));
+  denied(() => server.as(OTHER)('sendOverdue', cid, [L1], list.students.map((s) => s.id)));
+
+  // Only the students chosen are mailed, each about their own work, and never one who is not late.
+  const before = server.mail.length;
+  const all = t('listStudents', cid);
+  const out = t('sendOverdue', cid, [L1, L2], [list.students[0].id, all.find((s) => s.display_name === 'Ava L').id], 'See me at lunch.\n<b>x</b>');
+  assert.equal(out.sent, 1);
+  const sent = server.mail.slice(before);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'ben@school.test');
+  assert.match(sent[0].body, /Hi Ben,[\s\S]*Hello, Canvas \(was due 2020-01-15\)[\s\S]*See me at lunch\./);
+  assert.ok(!sent[0].body.includes('It Moves!') && !sent[0].body.includes('Cy'));
+
+  // A second press the same day sends nothing more to Ben.
+  const again = t('sendOverdue', cid, [L1], list.students.map((s) => s.id));
+  assert.equal(again.sent, 1, 'Cy had not been mailed yet');
+  assert.ok(again.skipped.some((x) => /Ben T: already reminded today/.test(x)));
+  assert.equal(t('overdueList', cid, [L1]).students.every((s) => s.mailed_today), true);
+  assert.equal(server.mail.length, before + 2);
+});
+
+test('supported mode is the teacher\'s to set and never reaches classmates', () => {
+  const { teacher, ari, bea, cls, ids } = setup();
+  assert.equal(ari('session').student.extras.support, false);
+  denied(() => ari('setStudentExtras', ids[ARI], { support: true }));
+  assert.equal(teacher('setStudentExtras', ids[ARI], { support: true }).support, true);
+  assert.equal(ari('session').student.extras.support, true);
+  assert.ok(!JSON.stringify(bea('classBoard', cls.id)).includes('support'));
+  assert.equal(teacher('setStudentExtras', ids[ARI], { display: { tiles: true, nope: 1 } }).display.tiles, true);
+});

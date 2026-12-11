@@ -1,7 +1,7 @@
 // The workspace: lesson steps on the left, code in the middle, the running game on the right.
 import { h, clear, md, toast, attempt, modal, debounce, confirmBox } from '../ui.js';
-import { app, go, noticeWorks } from '../main.js';
-import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode } from '../curriculum/engine.js';
+import { app, go, noticeWorks, render } from '../main.js';
+import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode, applyEdit, tilesFor, mixTiles } from '../curriculum/engine.js';
 import { checksFor } from '../curriculum/checks.js';
 import { explainError, warnings } from '../game/debug.js';
 import { ratingBox, confusingButton, helpBox } from './feedback.js';
@@ -166,6 +166,9 @@ function standardChips(id, panel) {
   return h('p.std-codes', h('a.std-link', { href: '#/standards' }, 'MA DLCS'), a.anchor.map((c) => chip(c, '.anchor', 'Assessed here')), a.support.map((c) => chip(c, '', 'Practiced here')));
 }
 
+// A teacher looking at a lesson can switch on what a student in supported mode sees.
+let previewSupport = false;
+
 export async function viewLesson(main, id, previewPath) {
   const lesson = getLesson(id);
   if (!lesson) throw new Error('That lesson does not exist.');
@@ -249,13 +252,20 @@ export async function viewLesson(main, id, previewPath) {
   // The walkthrough: steps with short questions woven in, one screen at a time.
   const warmUp = reviewFor(id, path);
   const quizzes = [...(warmUp ? [warmUp] : []), ...checksFor(id)];
-  const flow = [...(warmUp ? [{ quiz: warmUp }] : []), ...lesson.steps.flatMap((step, i) => {
-    const mine = quizzes.filter((q) => q.after === i);
+  // Supported mode, set by the teacher for one student: the same lesson, made lighter. Tiles (build
+  // a line by tapping its pieces into order) come with it, and any student can turn them on in Display.
+  const support = isStudent ? !!(app.session.student.extras && app.session.student.extras.support) : previewSupport;
+  const useTiles = support || (isStudent && !!getSettings().tiles);
+  // It asks fewer questions: the ones about a line a step is about to add, and the last one.
+  const own = checksFor(id);
+  const asked = support ? quizzes.filter((q) => q !== warmUp && (q.before || q === own[own.length - 1])) : quizzes;
+  const flow = [...(warmUp && asked.includes(warmUp) ? [{ quiz: warmUp }] : []), ...lesson.steps.flatMap((step, i) => {
+    const mine = asked.filter((q) => q.after === i);
     // A "read first" question sits on its step's card and must be answered before the code shows.
     const ask = mine.find((q) => q.before);
     return [{ step, n: i, ask }, ...mine.filter((q) => q !== ask).map((quiz) => ({ quiz }))];
   })];
-  const answered = new Set(work && work.quiz_total === quizzes.length && quizzes.length ? quizzes : []);
+  const answered = new Set(work && work.quiz_total === asked.length && asked.length ? quizzes : quizzes.filter((q) => !asked.includes(q)));
   let quizRight = work?.quiz_right || 0;
   let stepIndex = 0;
   // After the lesson's own steps come two more cards: the stretch goals, then the reflection and
@@ -496,7 +506,7 @@ export async function viewLesson(main, id, previewPath) {
   // The first try on each of the lesson's own questions, for the teacher's feedback report.
   const quizFirst = { ...(work?.quiz_first || {}) };
   const ownIndex = (q) => quizzes.indexOf(q) - (warmUp ? 1 : 0);
-  function quizPatch() { return { quiz_right: quizRight, quiz_total: answered.size === quizzes.length ? quizzes.length : 0, quiz_first: quizFirst }; }
+  function quizPatch() { return { quiz_right: quizRight, quiz_total: answered.size === quizzes.length ? asked.length : 0, quiz_first: quizFirst }; }
   // Groups save more often, so partners see each other's work sooner.
   const saveSoon = debounce(persist, team ? Math.min(10000, app.store.saveDelay || 1500) : (app.store.saveDelay || 1500));
   const markDirty = () => {
@@ -544,7 +554,10 @@ export async function viewLesson(main, id, previewPath) {
     let firstTry = !answered.has(q);
     const qi = ownIndex(q);
     const feedback = h('div.quiz-feedback', { 'aria-live': 'polite' });
-    const buttons = h('div.quiz-options', q.options.map((text, i) => h(`button.quiz-option.c${i % 4}`, {
+    // Supported mode offers two choices: the answer and one other.
+    const other = q.options.findIndex((_, i) => i !== q.answer);
+    const shownOptions = q.options.map((text, i) => ({ text, i })).filter((o) => !support || o.i === q.answer || o.i === other);
+    const buttons = h('div.quiz-options', shownOptions.map(({ text, i }) => h(`button.quiz-option.c${i % 4}`, {
       onclick: (e) => {
         if (qi >= 0 && quizFirst[qi] === undefined) { quizFirst[qi] = i === q.answer; markDirty(); }
         if (i === q.answer) {
@@ -734,12 +747,56 @@ export async function viewLesson(main, id, previewPath) {
   }
   /** Start type-along for this step, once, if it is the kind of step it suits. */
   function maybeTypeAlong(n, step) {
-    if (!TYPE_ALONG.has(id) || !isStudent || approved || typedSteps.has(n) || !canEdit(MAIN) || pending(flow[stepIndex])) return;
+    if (!TYPE_ALONG.has(id) || !isStudent || approved || useTiles || typedSteps.has(n) || !canEdit(MAIN) || pending(flow[stepIndex])) return;
     if (typeof step.code !== 'string' || step.reveal || step.skeleton) return;
     const place = placeOf(step);
     if (!place || place.how === 'replace') return;
     typedSteps.add(n);
     startTyping(step, place);
+  }
+
+  /** Put a step's code into the main file where it belongs, and run it. */
+  function addStepCode(s) {
+    try {
+      let src = mainCode();
+      for (const e of (s.edits || [{ code: s.code, at: s.at }])) src = applyEdit(src, e.code, e.at);
+      openFile(MAIN);
+      cm.setValue(src);
+    } catch (err) {
+      toast("Couldn't find where this goes in your code. Ask for help, or use Reset code in the More menu.", 'error');
+      return false;
+    }
+    run();
+    return true;
+  }
+  /**
+   * Build a step's line by tapping its tiles into order. A wrong tile shakes and stays; when the
+   * last line is built, the code goes into the file. The real code stays on screen the whole time.
+   */
+  function tileBuilder(s) {
+    const lines = tilesFor(s.code);
+    if (!lines.length) return '';
+    const box = h('div.tiles', { 'aria-label': 'Build the code from tiles' });
+    let at = 0;
+    let built = [];
+    const draw = () => {
+      clear(box);
+      if (at >= lines.length) { box.append(h('p.ok', '✓ Built! It is in your code now.')); return; }
+      const want = lines[at].tiles;
+      const left = mixTiles(want, at + stepIndex).filter((t) => !built.includes(t.at));
+      box.append(
+        h('p.tiles-label', lines.length > 1 ? `Build line ${at + 1} of ${lines.length}. Tap the pieces in order.` : 'Tap the pieces in order to build the line.'),
+        h('div.tiles-line', { translate: 'no' }, built.map((i) => h('span.tile.done', want[i])), h('span.tile.slot', { 'aria-hidden': 'true' }, '?')),
+        h('div.tiles-tray', { translate: 'no' }, left.map((t) => h('button.tile', { type: 'button', onclick: (e) => {
+          // Any tile with the right text counts, since a line can hold the same piece twice.
+          if (t.text !== want[built.length]) { incorrect(e.currentTarget); return; }
+          built.push(want.findIndex((x, i) => x === t.text && !built.includes(i)));
+          if (built.length === want.length) { at += 1; built = []; if (at >= lines.length && !addStepCode(s)) at = 0; }
+          draw();
+        } }, t.text))));
+    };
+    draw();
+    return box;
   }
 
   const todayIdeas = (todayFor(id) || { ideas: [] }).ideas;
@@ -766,10 +823,11 @@ export async function viewLesson(main, id, previewPath) {
     const changing = rows && rows.some((r) => r.kind === 'gone');
     const many = rows && rows.filter((r) => r.kind === 'new').length > 1;
     const codeBlock = display !== undefined && h('div.snippet-wrap',
-      h('p.snippet-label', rows ? (changing ? 'Change the crossed-out line' : many ? 'Type the bright lines here' : 'Type the bright line here') : s.code || s.edits ? 'Add this code' : 'Look at this'),
+      h('p.snippet-label', rows ? (changing ? 'Change the crossed-out line' : useTiles ? (many ? 'The bright lines go here' : 'The bright line goes here') : many ? 'Type the bright lines here' : 'Type the bright line here') : s.code || s.edits ? 'Add this code' : 'Look at this'),
       rows ? snippet(rows.map((r) => r.text).join('\n'), false, rows) : snippet(display.replace(/^\n+/, '').replace(/\n+$/, '')));
     let revealArea = codeBlock;
-    if (codeBlock && s.reveal) {
+    // Supported mode shows the code on a step that normally hides it.
+    if (codeBlock && s.reveal && !support) {
       revealArea = h('div', h('button.btn', { onclick: (e) => e.target.replaceWith(codeBlock) }, 'Stuck? Show me an example'));
     }
     const lastSkeleton = s.skeleton && s.skeleton[s.skeleton.length - 1].code.trim().split('\n')[0];
@@ -795,7 +853,8 @@ export async function viewLesson(main, id, previewPath) {
     // what to type. The teacher found a question and a coding instruction on one card confusing.
     // The coding step (the brief's last paragraph, the place and the code) comes once it is answered.
     const idea = brief.split(/\n\s*\n/).slice(0, -1).join('\n\n') || brief;
-    const shown = wait ? idea : brief;
+    // Supported mode keeps to the one thing to do; the idea is still under "Why?".
+    const shown = wait ? idea : support ? brief.split(/\n\s*\n/).pop() : brief;
     stepBox.append(...[
       wait ? h('p.step-kind.ask', h('b', '🔎 Question first'), h('small', `Step ${flow[stepIndex].n + 1} of ${lesson.steps.length}`))
         : h(`p.step-kind.${kind}`, h('b', kind === 'do' ? '✏️ Your turn' : '👀 Just read'), h('small', `Step ${flow[stepIndex].n + 1} of ${lesson.steps.length}`)),
@@ -810,6 +869,9 @@ export async function viewLesson(main, id, previewPath) {
       placeBox,
       !wait && (skeletonArea || ''),
       !wait && (revealArea || ''),
+      !wait && !passing && useTiles && canEdit(MAIN) && typeof s.code === 'string' && s.at && (!s.reveal || support) && !s.skeleton && tileBuilder(s),
+      !wait && !passing && support && canEdit(MAIN) && (s.code !== undefined || s.edits) && !s.skeleton && (s.at || s.edits)
+        && h('button.btn.add-for-me', { type: 'button', onclick: () => addStepCode(s) }, '✨ Add it for me'),
       s.provides && !approved && h('button.btn.primary', { disabled: extraDocs.has(s.provides.name), onclick: () => addProvided(s.provides) }, extraDocs.has(s.provides.name) ? `${s.provides.name} added ✓` : 'Add the finished file'),
       s.provides && h('details.hint', h('summary', 'Peek inside'), snippet(s.provides.code)),
       s.action === 'sprites' && h('button.btn.primary', { onclick: openPicker }, 'Open Sprites'),
@@ -1108,6 +1170,7 @@ export async function viewLesson(main, id, previewPath) {
       h('div.row.lesson-actions',
         status,
         preview && h('select.path-pick', { 'aria-label': 'Road to preview', onchange: (e) => go(`/lesson/${id}/${e.target.value}`) }, Object.values(PATHS).map((p) => h('option', { value: p.id, selected: p.id === path }, p.road))),
+        preview && h('button.btn', { class: previewSupport ? 'primary' : '', title: 'See this lesson as a student in supported mode does', onclick: () => { previewSupport = !previewSupport; render(); } }, previewSupport ? '🧩 Supported view: on' : '🧩 Supported view'),
         preview && h('a.btn', { href: `#/materials/${id}/${path}`, title: 'Slides, a worksheet and a checklist for this lesson' }, '🖨 Materials'),
         preview && h('button.btn', { onclick: () => { openFile(MAIN); cm.setValue(buildSolution(id, path)); for (const [n, t] of Object.entries(filesThrough(id, path))) if (!extraDocs.has(n)) extraDocs.set(n, window.CodeMirror.Doc(t, 'javascript')); drawFileBar(); run(); toast('Showing the answer key.'); } }, 'Show answer key'),
         h('button.btn.key-ideas', { onclick: () => openToday(), title: 'What this lesson builds, and its key ideas' }, '💡 Key ideas'),

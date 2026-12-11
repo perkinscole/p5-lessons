@@ -57,6 +57,8 @@ const SCHEMA = {
   Contributions: ['team_id', 'lesson_id', 'student_id', 'saves', 'added', 'removed', 'last_at', 'note'],
   // lesson_id holds a lesson number like L6. Roads share numbers, so one assignment covers every road.
   GradeSync: ['class_id', 'lesson_id', 'coursework_id', 'link', 'due', 'pushed_at', 'sent', 'title', 'points'],
+  // One row each time a student is emailed about work past its due date, so nobody is mailed twice a day.
+  Reminders: ['student_id', 'class_id', 'at', 'lessons'],
   Daily: ['class_id', 'plan', 'updated_at'],
   Links: ['class_id', 'course_id', 'course_name', 'synced_at'],
   Pace: ['class_id', 'term_start', 'term_end', 'updated_at'],
@@ -127,7 +129,7 @@ function route_(me, routes, method, args) {
   }
 }
 
-const TEACHER_READS = new Set(['listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
+const TEACHER_READS = new Set(['overdueList', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
   'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
 const BOARD_WRITES = new Set(['updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
@@ -540,7 +542,7 @@ function publicStudent_(s) {
 const DISPLAY_CHOICES_ = {
   lang: ['en', 'pt-BR'], font: ['atkinson', 'lexend', 'system', 'rounded'], theme: ['auto', 'light', 'dark', 'contrast'],
   textSize: [100, 115, 130, 150], spacing: ['normal', 'wide'], codeSize: [14, 17, 20, 24], readRate: [0.75, 1, 1.25],
-  plainHeadings: [true, false], autoRead: [true, false],
+  plainHeadings: [true, false], autoRead: [true, false], tiles: [true, false],
 };
 /** Only settings the Display panel offers, with values it offers. Anything else is dropped. */
 function cleanDisplay_(d) {
@@ -549,10 +551,12 @@ function cleanDisplay_(d) {
   Object.keys(DISPLAY_CHOICES_).forEach((k) => { if (DISPLAY_CHOICES_[k].indexOf(d[k]) >= 0) out[k] = d[k]; });
   return out;
 }
-/** A student's extras as stored, tidied: { display, display_at, wizard }. */
+/** A student's extras as stored, tidied: { display, display_at, wizard, support }. */
 function extrasOf_(s) {
   const e = s && s.extras && typeof s.extras === 'object' ? s.extras : {};
-  return { display: cleanDisplay_(e.display), display_at: Number(e.display_at) || 0, wizard: !!e.wizard };
+  // support is the teacher's switch for simplified lessons. Only the teacher and the student's own
+  // page ever receive it: the class board never carries it, so classmates cannot tell.
+  return { display: cleanDisplay_(e.display), display_at: Number(e.display_at) || 0, wizard: !!e.wizard, support: !!e.support };
 }
 
 function setStudentExtras_(me, studentId, patch) {
@@ -564,6 +568,7 @@ function setStudentExtras_(me, studentId, patch) {
     const next = extrasOf_(row);
     if (patch && patch.display !== undefined) { next.display = cleanDisplay_(patch.display); next.display_at = Date.now(); }
     if (patch && patch.wizard !== undefined) next.wizard = !!patch.wizard;
+    if (patch && patch.support !== undefined) next.support = !!patch.support;
     update_('Students', { ...row, extras: next });
     return next;
   });
@@ -1710,6 +1715,69 @@ function alertLines_(me) {
 
 const DIGEST_HANDLER = 'dailyProgressEmail';
 
+// Reminders for work past its due date. The teacher asked for a way to email students who have not
+// handed in an assignment by its date. Nothing is sent by itself: the teacher sees who would be
+// mailed and presses Send. The mail goes from the deploying teacher's account, so it is owner-only,
+// and a student gets one reminder a day at most. Due dates are the ones kept in GradeSync.
+function overdueFor_(classId, slots) {
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const due = rows_('GradeSync').filter((g) => g.class_id === classId && /^\d{4}-\d{2}-\d{2}$/.test(String(g.due || '')) && String(g.due) < today);
+  const wanted = cleanSlots_(slots).map((slot) => ({ slot, sync: due.find((g) => g.lesson_id === slot.key) })).filter((x) => x.sync);
+  const students = rows_('Students').filter((s) => s.class_id === classId);
+  const ids = new Set(students.map((s) => s.id));
+  const done = new Set(metaWorks_().filter((w) => ids.has(w.student_id) && (w.status === 'submitted' || w.status === 'approved')).map((w) => `${w.student_id}|${w.lesson_id}`));
+  const last = new Map();
+  rows_('Reminders').forEach((r) => { if (ids.has(r.student_id) && String(r.at) > (last.get(r.student_id) || '')) last.set(r.student_id, String(r.at)); });
+  return students.map((s) => ({
+    student: s,
+    mailed_at: last.get(s.id) || '',
+    lessons: wanted.filter(({ slot }) => !slot.ids.some((id) => done.has(`${s.id}|${id}`))).map(({ slot, sync }) => ({ key: slot.key, title: sync.title || slot.key, due: String(sync.due) })),
+  })).filter((x) => x.lessons.length).sort((a, b) => a.student.display_name.localeCompare(b.student.display_name));
+}
+const mailedToday_ = (at) => !!at && String(at).slice(0, 10) === now_().slice(0, 10);
+const mailQuota_ = () => { try { return MailApp.getRemainingDailyQuota(); } catch (_) { return -1; } };
+
+function overdueList_(me, classId, slots) {
+  ownerOnly_(me);
+  ownedClass_(me, classId);
+  return {
+    quota: mailQuota_(),
+    students: overdueFor_(classId, slots).map((x) => ({ id: x.student.id, display_name: x.student.display_name, has_email: /@/.test(String(x.student.email || '')), mailed_today: mailedToday_(x.mailed_at), mailed_at: x.mailed_at, lessons: x.lessons })),
+  };
+}
+
+function sendOverdue_(me, classId, slots, studentIds, note) {
+  ownerOnly_(me);
+  const cls = ownedClass_(me, classId);
+  const chosen = new Set((Array.isArray(studentIds) ? studentIds : []).map(String));
+  const extra = text_(note, 300).trim();
+  const url = ScriptApp.getService().getUrl() || '';
+  const out = { sent: 0, skipped: [] };
+  const mailed = [];
+  // What each student is told is worked out here, never taken from the browser.
+  for (const x of overdueFor_(classId, slots)) {
+    if (!chosen.has(x.student.id)) continue;
+    const name = x.student.display_name;
+    if (!/@/.test(String(x.student.email || ''))) { out.skipped.push(`${name}: no email address`); continue; }
+    if (mailedToday_(x.mailed_at)) { out.skipped.push(`${name}: already reminded today`); continue; }
+    const quota = mailQuota_();
+    if (quota === 0) { out.skipped.push(`${name}: today's email limit is used up`); continue; }
+    const many = x.lessons.length > 1;
+    const body = [`Hi ${name.split(' ')[0]},`, '', `You have ${many ? `${x.lessons.length} Pixel Trail assignments` : 'a Pixel Trail assignment'} past ${many ? 'their due dates' : 'its due date'}:`, '',
+      ...x.lessons.map((l) => `- ${l.title} (was due ${l.due})`), '', 'Open Pixel Trail, finish the lesson and press Submit.', url, ...(extra ? ['', extra] : []), '', `Sent from ${cls.name}.`].join('\n');
+    try {
+      MailApp.sendEmail(x.student.email, `Pixel Trail: ${many ? `${x.lessons.length} assignments are` : 'an assignment is'} past due`, body);
+      out.sent++;
+      mailed.push({ student_id: x.student.id, class_id: classId, at: now_(), lessons: x.lessons.map((l) => l.key).join(' ') });
+    } catch (e) {
+      console.error(`sendOverdue ${x.student.id}: ${e && e.stack}`);
+      out.skipped.push(`${name}: the email could not be sent`);
+    }
+  }
+  if (mailed.length) withLock_(() => mailed.forEach((r) => insert_('Reminders', r)));
+  return out;
+}
+
 /** Runs from a daily trigger. It's reachable from a browser, so it refuses anyone but the owner. */
 function dailyProgressEmail() {
   const owner = ownerEmail_();
@@ -1773,6 +1841,8 @@ const TEACHER_ROUTES = {
   syncRosters: syncRosters_,
   classroomWork: classroomWork_,
   gradeSyncStatus: gradeSyncStatus_,
+  overdueList: overdueList_,
+  sendOverdue: sendOverdue_,
   pushGrades: pushGrades_,
   createAssignments: createAssignments_,
   updateAssignments: updateAssignments_,
