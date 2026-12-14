@@ -1264,13 +1264,13 @@ test('code tiles spell every line of every step that shows code', async () => {
   assert.deepEqual(tilesFor("fill('yellow');\n\n// sun")[1].tiles, ['// sun']);
 });
 
-test('the Arcade champion needs several ratings, and many good ratings beat a few perfect ones', async () => {
-  const { starsOf, rankGames, champions, MIN_VOTES } = await import('../js/game/arcade.js');
-  const g = (id, class_id, sum, votes, updated_at = '') => ({ id, class_id, sum, votes, updated_at });
-  assert.equal(starsOf(g('a', 'x', 10, 2)), null, 'too few ratings to show');
-  assert.equal(starsOf(g('a', 'x', 14, 3)), 4.7);
-  const games = [g('one', 'x', 5, 1), g('few', 'x', 15, MIN_VOTES), g('many', 'y', 92, 20), g('low', 'y', 6, 3), g('newer', 'x', 0, 0, '2026-12-02'), g('older', 'x', 0, 0, '2026-12-01')];
-  assert.deepEqual(rankGames(games).map((x) => x.id), ['many', 'few', 'low', 'newer', 'older', 'one'].filter((id) => id !== 'one').concat([]).slice(0, 3).concat(['newer', 'older', 'one']));
-  assert.deepEqual(champions(games), { all: 'many', classes: { y: 'many', x: 'few' } });
-  assert.deepEqual(champions([g('one', 'x', 5, 1)]), { all: '', classes: {} });
+test('the Arcade champion is the most-liked game once it has a few likes', async () => {
+  const { rankGames, champions, MIN_LIKES } = await import('../js/game/arcade.js');
+  const g = (id, class_id, likes, updated_at = '') => ({ id, class_id, likes, updated_at });
+  const games = [g('two', 'x', 2), g('few', 'x', MIN_LIKES, '2026-12-02'), g('many', 'y', 20), g('tied', 'x', MIN_LIKES, '2026-12-01'), g('none', 'y', 0, '2026-12-03')];
+  assert.deepEqual(rankGames(games).map((x) => x.id), ['many', 'few', 'tied', 'two', 'none']);
+  assert.deepEqual(champions(games), { all: 'many', classes: { y: 'many', x: 'tied' } }, 'a tie goes to the game shared first');
+  assert.deepEqual(champions([g('two', 'x', 2)]), { all: '', classes: {} });
+  const { TEACHER_BADGES } = await import('../js/game/rules.js');
+  assert.ok(TEACHER_BADGES.some((b) => b.id === 'arcade-champ') && TEACHER_BADGES.some((b) => b.id === 'class-champ'));
 });

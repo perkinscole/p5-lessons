@@ -1,5 +1,5 @@
 // The Arcade: games students chose to share, from every class of their teacher, grouped by class.
-// Classmates rate games with stars, and the best-rated game is the Arcade champion. The list
+// Classmates like the games they enjoy, and the most-liked game is the Arcade champion. The list
 // carries no code; a game's code is fetched when it is played.
 import { h, clear, modal, attempt, toast, confirmBox, later, loading } from '../ui.js';
 import { app } from '../main.js';
@@ -7,32 +7,27 @@ import { getLesson } from '../curriculum/engine.js';
 import { PATHS } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
-import { MIN_VOTES, starsOf, rankGames, champions } from '../game/arcade.js';
+import { rankGames } from '../game/arcade.js';
 
 const nameOf = (g) => g.student.game_name || (getLesson(g.lesson_id) || { title: 'A game' }).title;
-const starText = (g) => (starsOf(g) === null ? 'New' : `⭐ ${starsOf(g).toFixed(1)}`);
 
 function playGame(g, { canRate, onRated }) {
   let player;
   modal((close) => {
     player = createPlayer(() => {}, { askCamera: true });
     const stage = h('div.game-frame', loading());
-    // Five stars to tap. Tapping again changes your rating.
+    // One button: like it, or take the like back. There is nothing to press that counts against a game.
     const rate = h('div.arcade-rate');
     const drawRate = () => {
-      clear(rate).append(h('span', g.my_stars ? 'Your rating:' : 'Rate this game:'),
-        h('span.arcade-stars', { role: 'group', 'aria-label': 'Rate this game from 1 to 5 stars' }, [1, 2, 3, 4, 5].map((n) => h('button', {
-          type: 'button', class: n <= g.my_stars ? 'on' : '', 'aria-label': `${n} star${n === 1 ? '' : 's'}`, 'aria-pressed': String(n === g.my_stars),
-          onclick: () => {
-            const before = { my: g.my_stars, sum: g.sum, votes: g.votes };
-            g.sum += n - g.my_stars;
-            if (!g.my_stars) g.votes += 1;
-            g.my_stars = n;
-            drawRate();
-            onRated();
-            later(() => app.store.rateGame(g.id, n), 'Your rating did not save.', () => { g.my_stars = before.my; g.sum = before.sum; g.votes = before.votes; drawRate(); onRated(); });
-          },
-        }, n <= g.my_stars ? '★' : '☆'))));
+      clear(rate).append(h('button.btn.arcade-like', { type: 'button', class: g.liked ? 'on' : '', 'aria-pressed': String(!!g.liked),
+        onclick: () => {
+          const on = !g.liked;
+          g.liked = on;
+          g.likes += on ? 1 : -1;
+          drawRate();
+          onRated();
+          later(() => app.store.likeGame(g.id, on), 'Your like did not save.', () => { g.liked = !on; g.likes += on ? -1 : 1; drawRate(); onRated(); });
+        } }, g.liked ? '👍 You liked this' : '👍 Like this game'));
     };
     if (canRate) drawRate();
     (async () => {
@@ -46,7 +41,7 @@ function playGame(g, { canRate, onRated }) {
       stage,
       h('p.muted.small', 'Click the game so it can hear your keyboard.'),
       canRate && rate,
-      g.mine && h('p.muted.small', 'This is your game, so you cannot rate it.'));
+      g.mine && h('p.muted.small', 'This is your game, so you cannot like it.'));
   }, { wide: true, onClose: () => player && player.destroy() });
 }
 
@@ -57,7 +52,8 @@ export async function viewArcade(_main, classIdParam) {
   const root = h('div.stack');
 
   function draw() {
-    const champs = champions(data.games);
+    // The server names the champions, since it also hands out their badges.
+    const champs = { all: data.champion || '', classes: data.class_champions || {} };
     const champion = data.games.find((g) => g.id === champs.all);
     const card = (g) => {
       const tile = h('article.card.arcade-card', { class: g.id === champs.all ? 'champion' : champs.classes[g.class_id] === g.id ? 'class-champion' : '', style: g.student.path ? `--road:${PATHS[g.student.path].color}` : null },
@@ -65,7 +61,7 @@ export async function viewArcade(_main, classIdParam) {
         h('img', { src: avatarURL(g.student.avatar || defaultAvatar(g.student_id), 5), alt: '' }),
         h('h3', { translate: 'no' }, nameOf(g)),
         h('p.muted', 'by ', h('span', { translate: 'no' }, g.student.display_name), g.mine ? ' (you)' : ''),
-        h('p.arcade-score', { title: starsOf(g) === null ? `Stars show after ${MIN_VOTES} ratings` : `${g.votes} ratings` }, h('strong', starText(g)), starsOf(g) !== null ? h('span.muted.small', ` (${g.votes})`) : g.votes > 0 ? h('span.muted.small', ` · ${g.votes} of ${MIN_VOTES} ratings`) : null),
+        g.likes > 0 ? h('p.arcade-score', h('strong', `👍 ${g.likes}`), h('span.muted.small', g.likes === 1 ? ' like' : ' likes')) : null,
         h('div.row',
           h('button.btn.primary', { onclick: () => playGame(g, { canRate: isStudent && !g.mine && !app.session.preview, onRated: draw }) }, 'Play'),
           !isStudent && h('button.btn', {
@@ -93,15 +89,15 @@ export async function viewArcade(_main, classIdParam) {
       champion && h('section.card.arcade-champ',
         h('span.arcade-trophy', { 'aria-hidden': 'true' }, '🏆'),
         h('div', h('p.eyebrow', 'Arcade champion'), h('h2', { translate: 'no' }, nameOf(champion)),
-          h('p', 'by ', h('strong', { translate: 'no' }, champion.student.display_name), ' · ', h('span', { translate: 'no' }, (data.classes.find((c) => c.id === champion.class_id) || { name: '' }).name), ` · ${starText(champion)} from ${champion.votes} ratings`)),
+          h('p', 'by ', h('strong', { translate: 'no' }, champion.student.display_name), ' · ', h('span', { translate: 'no' }, (data.classes.find((c) => c.id === champion.class_id) || { name: '' }).name), ` · 👍 ${champion.likes} likes`)),
         h('button.btn.primary', { onclick: () => playGame(champion, { canRate: isStudent && !champion.mine && !app.session.preview, onRated: draw }) }, 'Play')),
       ...(sections.length ? sections : [h('div.card', h('p', 'No games yet. Be the first to share one!'))]));
   }
   draw();
   return h('div.stack',
     h('div', h('h1', 'The Arcade'), h('p.muted', isStudent
-      ? `Games shared by every class. Play them and rate them with stars. The best-rated game is the champion. Stars show after ${MIN_VOTES} ratings.`
-      : `Games shared by all your classes, with the stars classmates gave them. Stars show after ${MIN_VOTES} ratings.`)),
+      ? 'Games shared by every class. Play them, and like the ones you enjoy. The most-liked game is the champion, and its maker earns a badge and a trophy.'
+      : `Games shared by all your classes, with the likes classmates gave them. A game needs ${data.min_likes || 3} likes to be a champion.`)),
     root);
 }
 

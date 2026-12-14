@@ -52,6 +52,8 @@ const HATS = {
 
 const HELD = {
   none: { name: 'Empty hands', grid: {} },
+  trophy: { name: 'Champion\'s trophy', unlock: { badge: 'arcade-champ' }, colors: { A: '#f4cf49', a: '#b8860b' }, grid: { 6: '.............AAA', 7: '.............AAA', 8: '..............A.', 9: '.............aaa' } },
+  medal: { name: 'Class medal', unlock: { badge: 'class-champ' }, colors: { A: '#f4cf49', a: '#d9483b' }, grid: { 7: '..............a.', 8: '.............aAa', 9: '..............A.' } },
   compass: { name: 'Compass', unlock: { badge: 'off-trail' }, colors: { A: '#d4dbe6', a: '#d9483b' }, grid: { 7: '.............AAA', 8: '.............AaA', 9: '.............AAA' } },
   wrench: { name: 'Wrench', unlock: { badge: 'function' }, colors: { A: '#9aa5b5' }, grid: { 6: '.............A.A', 7: '.............AAA', 8: '..............A.', 9: '..............A.', 10: '..............A.' } },
   brush: { name: 'Paintbrush', unlock: { badge: 'artist' }, colors: { A: '#a8743f', a: '#e4619f' }, grid: { 5: '..............a.', 6: '..............a.', 7: '..............A.', 8: '..............A.', 9: '..............A.', 10: '..............A.' } },

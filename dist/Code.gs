@@ -57,7 +57,7 @@ const SCHEMA = {
   Contributions: ['team_id', 'lesson_id', 'student_id', 'saves', 'added', 'removed', 'last_at', 'note'],
   // lesson_id holds a lesson number like L6. Roads share numbers, so one assignment covers every road.
   GradeSync: ['class_id', 'lesson_id', 'coursework_id', 'link', 'due', 'pushed_at', 'sent', 'title', 'points'],
-  // One row for each student's star rating of a classmate's Arcade game. A student rates a game once and may change it.
+  // One row for each student's like of a classmate's Arcade game: stars is 5 for a like, 0 once taken back.
   ArcadeVotes: ['student_id', 'work_id', 'stars', 'at'],
   // One row each time a student is emailed about work past its due date, so nobody is mailed twice a day.
   Reminders: ['student_id', 'class_id', 'at', 'lessons'],
@@ -769,9 +769,9 @@ function arcade_(me, classId) {
 }
 
 // The Arcade across every class of one teacher. The teacher asked for a global Arcade, grouped by
-// class, with ratings and a champion. The list carries no code: a game's code is fetched when it is
+// class, with likes and a champion. The list carries no code: a game's code is fetched when it is
 // played (arcadeGame_), so opening the Arcade stays a few reads however many games are shared.
-// Ratings come only from classmates' stars, never from grades, and nobody can see who gave which.
+// Likes come only from classmates, never from grades, and nobody can see who gave which.
 function arcadeScope_(me) {
   const classes = rows_('Classes');
   const owner = me.role === 'teacher' ? me.email : ((classes.find((c) => c.id === me.student.class_id) || {}).teacher_email || '');
@@ -779,23 +779,60 @@ function arcadeScope_(me) {
   const ids = new Set(mine.map((c) => c.id));
   return { classes: mine, students: new Map(rows_('Students').filter((s) => ids.has(s.class_id)).map((s) => [s.id, s])) };
 }
+// A like is an ArcadeVotes row whose stars is 5; taking it back sets it to 0. Likes replaced star
+// ratings, which the teacher worried could hurt: a like can only ever add.
+const ARCADE_MIN_LIKES_ = 3;
+/** The most-liked game overall and in each class. A tie goes to the game shared first. */
+function arcadeChamps_(games) {
+  const rated = games.filter((g) => g.likes >= ARCADE_MIN_LIKES_)
+    .sort((x, y) => y.likes - x.likes || String(x.updated_at).localeCompare(String(y.updated_at)) || String(x.id).localeCompare(String(y.id)));
+  const classes = {};
+  rated.forEach((g) => { if (!classes[g.class_id]) classes[g.class_id] = g.id; });
+  return { all: rated.length ? rated[0].id : '', classes };
+}
+/**
+ * A champion keeps the badge for good, even after another game passes theirs. The Awards tab is
+ * only read when the set of champions has changed since last time (a note in the cache says who
+ * they were), so opening the Arcade normally writes nothing and reads nothing extra.
+ */
+function awardChamps_(owner, games, champs) {
+  if (!owner || owner.indexOf('preview:') === 0) return;
+  const by = new Map(games.map((g) => [g.id, g]));
+  const want = [];
+  if (champs.all) want.push({ g: by.get(champs.all), badge: 'arcade-champ', note: 'Made the most-liked game in the Arcade' });
+  Object.keys(champs.classes).forEach((c) => want.push({ g: by.get(champs.classes[c]), badge: 'class-champ', note: 'Made the most-liked game in their class' }));
+  const sig = want.map((w) => `${w.badge}:${w.g.student_id}`).sort().join('|');
+  const key = `champs:${sheetId_}:${owner}`;
+  let cache = null;
+  try { cache = CacheService.getScriptCache(); if (cache.get(key) === sig) return; } catch (_) { /* Without the cache it just checks every time. */ }
+  if (want.length) {
+    withLock_(() => {
+      const have = new Set(rows_('Awards').map((a) => `${a.badge_id}:${a.student_id}`));
+      want.forEach((w) => {
+        if (have.has(`${w.badge}:${w.g.student_id}`)) return;
+        have.add(`${w.badge}:${w.g.student_id}`);
+        insert_('Awards', { id: uuid_(), student_id: w.g.student_id, badge_id: w.badge, note: w.note, created_at: now_() });
+        boardDirty_(w.g.class_id);
+      });
+    });
+  }
+  try { if (cache) cache.put(key, sig, 21600); } catch (_) { /* It will be checked again next time. */ }
+}
 function arcadeAll_(me) {
   const { classes, students } = arcadeScope_(me);
-  const votes = rows_('ArcadeVotes');
+  const votes = rows_('ArcadeVotes').filter((v) => Number(v.stars) >= 5);
   const tally = new Map();
-  votes.forEach((v) => { const t = tally.get(v.work_id) || { sum: 0, n: 0 }; t.sum += Number(v.stars) || 0; t.n += 1; tally.set(v.work_id, t); });
+  votes.forEach((v) => tally.set(v.work_id, (tally.get(v.work_id) || 0) + 1));
   const myId = me.role === 'student' ? me.student.id : '';
-  const myVotes = new Map(votes.filter((v) => v.student_id === myId).map((v) => [v.work_id, Number(v.stars) || 0]));
-  return {
-    my_class: me.role === 'student' ? me.student.class_id : '',
-    classes: classes.map((c) => ({ id: c.id, name: c.name })),
-    games: metaWorks_().filter((w) => w.shared && students.has(w.student_id)).map((w) => {
-      const s = students.get(w.student_id);
-      const t = tally.get(w.id) || { sum: 0, n: 0 };
-      return { id: w.id, class_id: s.class_id, student_id: w.student_id, lesson_id: w.lesson_id, updated_at: w.updated_at, sum: t.sum, votes: t.n, my_stars: myVotes.get(w.id) || 0, mine: w.student_id === myId,
-        student: { display_name: s.display_name, avatar: s.avatar, game_name: s.game_name, path: s.path } };
-    }),
-  };
+  const mine = new Set(votes.filter((v) => v.student_id === myId).map((v) => v.work_id));
+  const games = metaWorks_().filter((w) => w.shared && students.has(w.student_id)).map((w) => {
+    const s = students.get(w.student_id);
+    return { id: w.id, class_id: s.class_id, student_id: w.student_id, lesson_id: w.lesson_id, updated_at: w.updated_at, likes: tally.get(w.id) || 0, liked: mine.has(w.id), mine: w.student_id === myId,
+      student: { display_name: s.display_name, avatar: s.avatar, game_name: s.game_name, path: s.path } };
+  });
+  const champs = arcadeChamps_(games);
+  awardChamps_(classes.length ? classes[0].teacher_email : '', games, champs);
+  return { my_class: me.role === 'student' ? me.student.class_id : '', classes: classes.map((c) => ({ id: c.id, name: c.name })), games, champion: champs.all, class_champions: champs.classes, min_likes: ARCADE_MIN_LIKES_ };
 }
 /** One shared game from the same teacher's classes, as a work row. Throws for anything else. */
 function arcadeWork_(me, workId) {
@@ -808,16 +845,15 @@ function arcadeGame_(me, workId) {
   const full = fullWork_(arcadeWork_(me, workId));
   return { id: full.id, code: full.code, assets: full.assets, files: full.files };
 }
-function rateGame_(me, workId, stars) {
-  const n = Math.round(Number(stars));
-  if (!(n >= 1 && n <= 5)) throw new Error('Choose 1 to 5 stars.');
+function likeGame_(me, workId, on) {
   const work = arcadeWork_(me, workId);
-  if (work.student_id === me.student.id) throw new Error('You cannot rate your own game.');
+  if (work.student_id === me.student.id) throw new Error('You cannot like your own game.');
+  const stars = on ? 5 : 0;
   return withLock_(() => {
     const mine = findRows_('ArcadeVotes', 'student_id', me.student.id).map((r) => readRow_('ArcadeVotes', r)).find((v) => v.work_id === work.id);
-    if (mine) update_('ArcadeVotes', { ...mine, stars: n, at: now_() });
-    else insert_('ArcadeVotes', { student_id: me.student.id, work_id: work.id, stars: n, at: now_() });
-    return { stars: n };
+    if (mine) update_('ArcadeVotes', { ...mine, stars, at: now_() });
+    else if (on) insert_('ArcadeVotes', { student_id: me.student.id, work_id: work.id, stars, at: now_() });
+    return { liked: !!on };
   });
 }
 
@@ -2842,7 +2878,7 @@ const STUDENT_ROUTES = {
   myHelp: myHelp_,
   helpBoard: helpBoard_,
   offerHelp: offerHelp_,
-  rateGame: rateGame_,
+  likeGame: likeGame_,
   worldState: worldState_,
   worldEnter: worldEnter_,
   worldRun: worldRun_,

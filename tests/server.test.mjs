@@ -1572,7 +1572,7 @@ test('supported mode is the teacher\'s to set and never reaches classmates', () 
   assert.equal(teacher('setStudentExtras', ids[ARI], { display: { tiles: true, nope: 1 } }).display.tiles, true);
 });
 
-test('the Arcade spans one teacher\'s classes, hides code until a game is played, and counts each rating once', () => {
+test('the Arcade spans one teacher\'s classes, hides code until a game is played, and counts each like once', () => {
   const { server, teacher, other, ari, bea, zed, cls, clsB } = setup();
   ari('saveWork', 't1', { code: 'let secret = 1;', assets: {} });
   ari('setShared', 't1', true);
@@ -1580,29 +1580,60 @@ test('the Arcade spans one teacher\'s classes, hides code until a game is played
   assert.equal(all.my_class, cls.id);
   assert.ok(all.classes.some((c) => c.id === cls.id) && !all.classes.some((c) => c.id === clsB.id), 'only this teacher\'s classes');
   const game = all.games.find((g) => g.student.display_name.startsWith('Ari'));
-  assert.ok(game && game.votes === 0 && !game.mine);
+  assert.ok(game && game.likes === 0 && !game.mine && all.champion === '');
   assert.ok(!JSON.stringify(all).includes('secret') && !JSON.stringify(all).includes('@'), 'the list has no code and no emails');
   assert.equal(bea('arcadeGame', game.id).code, 'let secret = 1;');
 
-  // Another teacher's class cannot see, play or rate it. The owner cannot rate their own.
+  // Another teacher's class cannot see, play or like it. The owner cannot like their own.
   assert.ok(!zed('arcadeAll').games.some((g) => g.id === game.id));
   denied(() => zed('arcadeGame', game.id));
-  denied(() => zed('rateGame', game.id, 5));
-  denied(() => ari('rateGame', game.id, 5));
-  denied(() => teacher('rateGame', game.id, 5));
-  denied(() => bea('rateGame', game.id, 9));
+  denied(() => zed('likeGame', game.id, true));
+  denied(() => ari('likeGame', game.id, true));
+  denied(() => teacher('likeGame', game.id, true));
   assert.ok(!other('arcadeAll').games.some((g) => g.id === game.id));
 
-  // A rating can be changed, and still counts once.
-  bea('rateGame', game.id, 2);
-  bea('rateGame', game.id, 5);
-  const after = bea('arcadeAll').games.find((g) => g.id === game.id);
-  assert.deepEqual([after.sum, after.votes, after.my_stars], [5, 1, 5]);
+  // A like counts once however often it is pressed, and can be taken back.
+  bea('likeGame', game.id, true);
+  bea('likeGame', game.id, true);
+  let after = bea('arcadeAll').games.find((g) => g.id === game.id);
+  assert.deepEqual([after.likes, after.liked], [1, true]);
+  assert.equal(server.sheets.get('ArcadeVotes').grid.length, 2, 'one header and one like');
+  bea('likeGame', game.id, false);
+  after = bea('arcadeAll').games.find((g) => g.id === game.id);
+  assert.deepEqual([after.likes, after.liked], [0, false]);
   assert.equal(ari('arcadeAll').games.find((g) => g.id === game.id).mine, true);
-  assert.equal(server.sheets.get('ArcadeVotes').grid.length, 2, 'one header and one vote');
 
   // Unshared games leave the Arcade and can no longer be opened.
   ari('setShared', 't1', false);
   assert.ok(!bea('arcadeAll').games.some((g) => g.id === game.id));
   denied(() => bea('arcadeGame', game.id));
+});
+
+test('the most-liked game makes its maker a champion, who keeps the badge for good', () => {
+  const { server, teacher, ari, bea, cls } = setup();
+  ari('saveWork', 't1', { code: 'a', assets: {} });
+  ari('setShared', 't1', true);
+  bea('saveWork', 't3', { code: 'b', assets: {} });
+  bea('setShared', 't3', true);
+  const games = teacher('arcadeAll').games;
+  const mine = (who) => games.find((g) => g.student.display_name.startsWith(who)).id;
+  // Likes written straight into the Sheet, as if from classmates.
+  const votes = server.sheets.get('ArcadeVotes');
+  const like = (voter, id) => votes.appendRow([voter, id, '5', '2026-12-01T00:00:00Z']);
+  like('v1', mine('Ari')); like('v2', mine('Ari'));
+  assert.equal(teacher('arcadeAll').champion, '', 'two likes are not enough');
+  like('v3', mine('Ari'));
+  const now = teacher('arcadeAll');
+  assert.equal(now.champion, mine('Ari'));
+  assert.equal(now.class_champions[cls.id], mine('Ari'));
+  const badges = () => ari('classBoard', cls.id).find((s) => s.display_name.startsWith('Ari')).awards.map((a) => a.badge_id).sort();
+  assert.deepEqual(badges(), ['arcade-champ', 'class-champ']);
+  teacher('arcadeAll');
+  assert.equal(server.sheets.get('Awards').grid.length, 3, 'opening the Arcade again awards nothing twice');
+
+  // Bea's game passes it. Bea is champion now, and Ari keeps the badges already earned.
+  ['v1', 'v2', 'v3', 'v4'].forEach((v) => like(v, mine('Bea')));
+  assert.equal(bea('arcadeAll').champion, mine('Bea'));
+  assert.deepEqual(badges(), ['arcade-champ', 'class-champ']);
+  assert.equal(server.sheets.get('Awards').grid.length, 5);
 });

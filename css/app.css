@@ -1616,7 +1616,4 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .arcade-crown { margin: 0; font-weight: 700; font-size: .85rem; color: #8a6400; }
 .arcade-score { margin: 0; }
 .arcade-rate { display: flex; align-items: center; gap: 10px; font-weight: 700; }
-.arcade-stars { display: inline-flex; gap: 2px; }
-.arcade-stars button { font-size: 1.9rem; line-height: 1; padding: 0 3px; border: 0; background: none; color: #b9a36a; cursor: pointer; }
-.arcade-stars button.on { color: #e0a800; }
-.arcade-stars button:hover, .arcade-stars button:focus-visible { transform: scale(1.15); color: #e0a800; }
+.arcade-like.on { background: #1d8f58; color: #fff; border-color: #0f5a36; }

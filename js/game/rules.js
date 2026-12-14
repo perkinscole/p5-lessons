@@ -61,6 +61,9 @@ export const BADGES = [
 
 /** Badges only a teacher can hand out, for things code can't detect. */
 export const TEACHER_BADGES = [
+  // These two are also given by the Arcade itself, to whoever made the most-liked game.
+  { id: 'arcade-champ', icon: '🏆', name: 'Arcade Champion', desc: 'Made the most-liked game in the whole Arcade' },
+  { id: 'class-champ', icon: '👑', name: 'Class Champion', desc: 'Made the most-liked game in your class' },
   { id: 'helper', icon: '🤝', name: 'Helping Hand', desc: 'Helped a classmate get unstuck' },
   { id: 'debugger', icon: '🔍', name: 'Bug Detective', desc: 'Tracked down a tricky bug' },
   { id: 'creative', icon: '✨', name: 'Bright Idea', desc: 'Did something creative and surprising' },
