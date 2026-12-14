@@ -92,3 +92,32 @@ test('hazards leave room to land, and the start and the flag are safe', () => {
   assert.deepEqual(generateLevel(7, 3), generateLevel(7, 3));
   assert.ok(levelScore(3, true) > levelScore(3, false));
 });
+
+test('gear powers only help: a cape adds one jump in the air, and landing gives it back', async () => {
+  const { hopPowers, HOP_POWERS, JUMP } = await import('../js/game/hopper.js');
+  const none = hopPowers({});
+  assert.deepEqual(none, { airJumps: 0, hearts: 3, magnet: false, smash: false, saver: false });
+  const all = hopPowers({ cape: 'red', hat: 'cap', pet: 'cat', held: 'sword', aura: 'gold' });
+  assert.deepEqual(all, { airJumps: 1, hearts: 4, magnet: true, smash: true, saver: true });
+  assert.equal(hopPowers({ cape: 'none' }).airJumps, 0);
+  assert.equal(new Set(HOP_POWERS.map((p) => p.slot)).size, 5);
+
+  const level = generateLevel(3, 1);
+  const jumps = (air) => {
+    const b = newBody(level);
+    let n = 0;
+    const press = () => { stepBody(b, { jump: true, pressed: true }, level, 1 / 60, air); if (b.jumped) n++; };
+    press();
+    for (let i = 0; i < 12; i++) stepBody(b, { jump: true }, level, 1 / 60, air);
+    press();
+    for (let i = 0; i < 6; i++) stepBody(b, { jump: true }, level, 1 / 60, air);
+    press();
+    return { n, b };
+  };
+  assert.equal(jumps(0).n, 1, 'no cape, one jump');
+  const caped = jumps(1);
+  assert.equal(caped.n, 2, 'a cape gives one more, not two');
+  for (let i = 0; i < 240; i++) stepBody(caped.b, {}, level, 1 / 60, 1);
+  assert.ok(caped.b.onGround && caped.b.air === 0);
+  assert.ok(JUMP > 0);
+});

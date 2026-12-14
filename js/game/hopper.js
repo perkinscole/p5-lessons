@@ -22,6 +22,29 @@ export const BUFFER = 0.11; // a jump pressed this early still happens on landin
 export const MAX_RISE = 2;
 export const MAX_GAP = 3;
 
+/**
+ * What a character's gear does here. Levels are made, and tested, to be finished with none of it:
+ * gear only makes a run easier, the same as in Trail Quest.
+ */
+export function hopPowers(av) {
+  const a = av || {};
+  const has = (slot) => !!a[slot] && a[slot] !== 'none';
+  return {
+    airJumps: has('cape') ? 1 : 0, // a second jump in the air
+    hearts: 3 + (has('hat') ? 1 : 0),
+    magnet: has('pet'), // coins near you fly to you
+    smash: has('held'), // touching a blob squashes it, from any side
+    saver: has('aura'), // the first fall on each level costs nothing
+  };
+}
+export const HOP_POWERS = [
+  { slot: 'cape', icon: '🦸', name: 'Cape', does: 'jump again in the air' },
+  { slot: 'hat', icon: '🎩', name: 'Hat', does: 'gives an extra heart' },
+  { slot: 'pet', icon: '🐾', name: 'Pet', does: 'pulls coins to you' },
+  { slot: 'held', icon: '⚔️', name: 'Held item', does: 'squashes blobs from any side' },
+  { slot: 'aura', icon: '✨', name: 'Glow', does: 'saves you from your first fall on each level' },
+];
+
 export function rng(seed) {
   let s = (seed >>> 0) || 1;
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -136,13 +159,13 @@ export function groundUnder(level, left, right, fromY, toY) {
   return best;
 }
 
-export const newBody = (level) => ({ x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, coyote: 0, buffer: 0, face: 1, jumped: false });
+export const newBody = (level) => ({ x: level.start.x, y: level.start.y, vx: 0, vy: 0, onGround: true, coyote: 0, buffer: 0, face: 1, jumped: false, air: 0 });
 
 /**
  * Move a body for one frame. x is its middle and y its feet. input: { left, right, jump (held),
  * pressed (jump went down this frame) }. Returns 'fell' when it drops off the bottom.
  */
-export function stepBody(b, input, level, dt) {
+export function stepBody(b, input, level, dt, airJumps = 0) {
   const move = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   b.vx = move * RUN;
   if (move) b.face = move;
@@ -155,6 +178,12 @@ export function stepBody(b, input, level, dt) {
     b.coyote = 0;
     b.buffer = 0;
     b.jumped = true;
+  } else if (input.pressed && !b.onGround && b.coyote <= 0 && b.air < airJumps) {
+    // A cape gives a second jump in the air. It is counted, and landing gives it back.
+    b.vy = -JUMP * 0.9;
+    b.air += 1;
+    b.buffer = 0;
+    b.jumped = true;
   }
   // Letting go early makes a short hop.
   if (!input.jump && b.vy < -120) b.vy = -120;
@@ -165,7 +194,7 @@ export function stepBody(b, input, level, dt) {
   b.onGround = false;
   if (b.vy >= 0) {
     const top = groundUnder(level, b.x - BODY_W / 2, b.x + BODY_W / 2, before, b.y);
-    if (top !== null) { b.y = top; b.vy = 0; b.onGround = true; }
+    if (top !== null) { b.y = top; b.vy = 0; b.onGround = true; b.air = 0; }
   }
   return b.y > H * TILE + 40 ? 'fell' : '';
 }

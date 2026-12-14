@@ -7,13 +7,12 @@ import { app, render, refreshSession } from '../main.js';
 import { getSettings } from '../settings.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { installSynth } from '../game/synth.js';
-import { TILE, W, H, BODY_W, BODY_H, generateLevel, newBody, stepBody, standingOn, overlaps, levelScore } from '../game/hopper.js';
+import { TILE, W, H, BODY_W, BODY_H, generateLevel, newBody, stepBody, standingOn, overlaps, levelScore, hopPowers, HOP_POWERS } from '../game/hopper.js';
 
 const synth = installSynth({}, {});
 const sfx = (name) => { if (getSettings().gameSound) { try { synth.playSound(name); } catch (_) { /* no audio here */ } } };
 const VIEW_W = W * TILE;
 const VIEW_H = H * TILE;
-const MAX_HEARTS = 3;
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 const loadImage = (src) => new Promise((resolve) => { if (!src) { resolve(null); return; } const img = new Image(); img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src; });
 
@@ -28,7 +27,7 @@ const THEMES = {
 const KEYMAP = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump' };
 
 /** Runs one play session on a canvas until the time or the hearts run out. Returns { stop, finish, peek }. */
-export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDepth = 1 }) {
+export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDepth = 1, powers = hopPowers({}) }) {
   const g = canvas.getContext('2d');
   g.imageSmoothingEnabled = false;
   let depth = fromDepth;
@@ -38,7 +37,9 @@ export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDep
   let coins;
   let checkpoint;
   let levelTime;
+  const MAX_HEARTS = powers.hearts;
   let hearts = MAX_HEARTS;
+  let saverLeft = false; // the glow's one free fall, given again on every level
   let score = 0;
   let left = seconds;
   let safe = 0; // seconds of not being hurt again
@@ -54,7 +55,7 @@ export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDep
   const sparks = [];
 
   const say = (text) => { banner = text; bannerT = 1.6; };
-  const hud = () => onHud({ hearts, depth, score, left, par: Math.max(0, level.par - levelTime), parMax: level.par, note: bannerT > 0 ? banner : '' });
+  const hud = () => onHud({ hearts, max: MAX_HEARTS, depth, score, left, par: Math.max(0, level.par - levelTime), parMax: level.par, note: bannerT > 0 ? banner : '' });
   function load() {
     level = generateLevel(seed, depth);
     body = newBody(level);
@@ -63,6 +64,7 @@ export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDep
     checkpoint = 0;
     levelTime = 0;
     safe = 1; // arriving is safe for a moment
+    saverLeft = powers.saver;
   }
   const burst = (x, y, color, n = 6) => { for (let i = 0; i < n; i++) sparks.push({ x, y, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 90, t: 0.5, color }); };
   function respawn() {
@@ -102,10 +104,17 @@ export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDep
     if (safe > 0) safe -= dt;
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) hud(); }
     const feetBefore = body.y;
-    const out = stepBody(body, { left: keys.has('left'), right: keys.has('right'), jump: keys.has('jump'), pressed }, level, dt);
+    const out = stepBody(body, { left: keys.has('left'), right: keys.has('right'), jump: keys.has('jump'), pressed }, level, dt, powers.airJumps);
     pressed = false;
     if (body.jumped) sfx('jump');
-    if (out === 'fell') { hurt('You fell'); if (!over && hearts > 0 && safe <= 0) respawn(); return; }
+    if (out === 'fell') {
+      // A glow catches the first fall on each level.
+      // Falling again while still blinking from a hit costs nothing.
+      if (safe > 0) { respawn(); return; }
+      if (saverLeft) { saverLeft = false; safe = 1.2; sfx('coin'); say('✨ Your glow caught you!'); respawn(); hud(); return; }
+      hurt('You fell');
+      return;
+    }
 
     // A platform with nothing on it that hurts becomes the place to come back to.
     const on = standingOn(level, body);
@@ -120,10 +129,9 @@ export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDep
       const top = p.y * TILE - 11;
       if (!overlaps(body, w.x - 6, top, 12, 11)) continue;
       // Landing on it from above squashes it and bounces you. Touching its side hurts.
-      if (body.vy > 0 && feetBefore <= top + 5) {
+      if (powers.smash || (body.vy > 0 && feetBefore <= top + 5)) {
         w.alive = false;
-        body.vy = -230;
-        body.onGround = false;
+        if (body.vy > 0 && feetBefore <= top + 5) { body.vy = -230; body.onGround = false; }
         score += 20;
         sfx('coin');
         burst(w.x, top + 4, '#b96bff', 8);
@@ -132,7 +140,15 @@ export function startHop({ canvas, seed, heroImg, seconds, onHud, onEnd, fromDep
     }
     for (const s of level.spikes) if (overlaps(body, s.x * TILE + 3, s.y * TILE + 7, TILE - 6, TILE - 7)) hurt('Spikes! Jump over them');
     for (const c of coins) {
-      if (c.got || Math.abs(c.x - body.x) > 10 || Math.abs(c.y - (body.y - BODY_H / 2)) > 12) continue;
+      if (c.got) continue;
+      // A pet pulls in coins that are close.
+      if (powers.magnet) {
+        const dx = body.x - c.x;
+        const dy = body.y - BODY_H / 2 - c.y;
+        const far = Math.hypot(dx, dy);
+        if (far < 52 && far > 1) { c.x += (dx / far) * 150 * dt; c.y += (dy / far) * 150 * dt; }
+      }
+      if (Math.abs(c.x - body.x) > 10 || Math.abs(c.y - (body.y - BODY_H / 2)) > 12) continue;
       c.got = true;
       score += 10;
       sfx('coin');
@@ -296,6 +312,8 @@ export async function viewHopper() {
   if (!state) { toast('Peak Hopper could not load.', 'error'); return h('p.muted', 'Peak Hopper could not load.'); }
   const student = app.session.student;
   const avatar = { ...defaultAvatar(student.id), ...(student.avatar || {}) };
+  const has = (slot) => avatar[slot] && avatar[slot] !== 'none';
+  const powers = hopPowers(avatar);
   const root = h('div.quest');
   let run = null;
   app.cleanup = () => { if (run) run.stop(); };
@@ -317,7 +335,11 @@ export async function viewHopper() {
           earned && h('p.muted.small', 'Peak Hopper and Trail Quest share your play time.'),
           h('p.muted.small', 'Move with the arrow keys or A and D. Jump with Space or the up arrow.')),
         h('section.card.stack',
-          h('h2', 'How to play'),
+          h('h2', 'Your powers'),
+          h('ul.quest-powers', HOP_POWERS.map((pw) => h('li', { class: has(pw.slot) ? 'on' : 'off' },
+            h('span.quest-power-icon', pw.icon), h('span', h('strong', pw.name), ` ${pw.does}`), !has(pw.slot) && h('span.quest-lock', '🔒')))),
+          HOP_POWERS.some((pw) => !has(pw.slot)) && h('a.btn.small', { href: '#/character' }, 'Get more gear'),
+          h('h3', 'How to play'),
           h('ul.quest-how',
             h('li', 'Jump from platform to platform and reach the 🚩 flag. Every level is new, and harder.'),
             h('li', 'Hold jump for a high jump. Tap it for a short hop.'),
@@ -351,9 +373,9 @@ export async function viewHopper() {
       h('div.quest-stage.hop-stage', canvas, note)));
     canvas.focus();
     run = startHop({
-      canvas, seed: 1 + Math.floor(Math.random() * 999999), heroImg, seconds: entry.run_seconds,
+      canvas, seed: 1 + Math.floor(Math.random() * 999999), heroImg, seconds: entry.run_seconds, powers,
       onHud: (v) => {
-        hearts.textContent = '❤️'.repeat(Math.max(0, v.hearts)) + '🖤'.repeat(Math.max(0, MAX_HEARTS - v.hearts));
+        hearts.textContent = '❤️'.repeat(Math.max(0, v.hearts)) + '🖤'.repeat(Math.max(0, v.max - v.hearts));
         levelBox.textContent = v.depth;
         scoreBox.textContent = v.score;
         parFill.style.width = `${Math.round((v.par / v.parMax) * 100)}%`;
