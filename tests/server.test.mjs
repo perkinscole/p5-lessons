@@ -1571,3 +1571,38 @@ test('supported mode is the teacher\'s to set and never reaches classmates', () 
   assert.ok(!JSON.stringify(bea('classBoard', cls.id)).includes('support'));
   assert.equal(teacher('setStudentExtras', ids[ARI], { display: { tiles: true, nope: 1 } }).display.tiles, true);
 });
+
+test('the Arcade spans one teacher\'s classes, hides code until a game is played, and counts each rating once', () => {
+  const { server, teacher, other, ari, bea, zed, cls, clsB } = setup();
+  ari('saveWork', 't1', { code: 'let secret = 1;', assets: {} });
+  ari('setShared', 't1', true);
+  const all = bea('arcadeAll');
+  assert.equal(all.my_class, cls.id);
+  assert.ok(all.classes.some((c) => c.id === cls.id) && !all.classes.some((c) => c.id === clsB.id), 'only this teacher\'s classes');
+  const game = all.games.find((g) => g.student.display_name.startsWith('Ari'));
+  assert.ok(game && game.votes === 0 && !game.mine);
+  assert.ok(!JSON.stringify(all).includes('secret') && !JSON.stringify(all).includes('@'), 'the list has no code and no emails');
+  assert.equal(bea('arcadeGame', game.id).code, 'let secret = 1;');
+
+  // Another teacher's class cannot see, play or rate it. The owner cannot rate their own.
+  assert.ok(!zed('arcadeAll').games.some((g) => g.id === game.id));
+  denied(() => zed('arcadeGame', game.id));
+  denied(() => zed('rateGame', game.id, 5));
+  denied(() => ari('rateGame', game.id, 5));
+  denied(() => teacher('rateGame', game.id, 5));
+  denied(() => bea('rateGame', game.id, 9));
+  assert.ok(!other('arcadeAll').games.some((g) => g.id === game.id));
+
+  // A rating can be changed, and still counts once.
+  bea('rateGame', game.id, 2);
+  bea('rateGame', game.id, 5);
+  const after = bea('arcadeAll').games.find((g) => g.id === game.id);
+  assert.deepEqual([after.sum, after.votes, after.my_stars], [5, 1, 5]);
+  assert.equal(ari('arcadeAll').games.find((g) => g.id === game.id).mine, true);
+  assert.equal(server.sheets.get('ArcadeVotes').grid.length, 2, 'one header and one vote');
+
+  // Unshared games leave the Arcade and can no longer be opened.
+  ari('setShared', 't1', false);
+  assert.ok(!bea('arcadeAll').games.some((g) => g.id === game.id));
+  denied(() => bea('arcadeGame', game.id));
+});

@@ -84,7 +84,7 @@ function topbar() {
         { href: '/standards', label: '📋 Standards' },
       ]),
       menu('Arcade', [
-        { href: '/arcade', label: '🕹️ Class Arcade' },
+        { href: '/arcade', label: '🕹️ The Arcade' },
         s.class?.world_mode && { href: '/quest', label: '⚔️ Trail Quest' },
         s.class?.world_mode && { href: '/hopper', label: '🏔️ Peak Hopper' },
       ])]

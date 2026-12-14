@@ -57,6 +57,8 @@ const SCHEMA = {
   Contributions: ['team_id', 'lesson_id', 'student_id', 'saves', 'added', 'removed', 'last_at', 'note'],
   // lesson_id holds a lesson number like L6. Roads share numbers, so one assignment covers every road.
   GradeSync: ['class_id', 'lesson_id', 'coursework_id', 'link', 'due', 'pushed_at', 'sent', 'title', 'points'],
+  // One row for each student's star rating of a classmate's Arcade game. A student rates a game once and may change it.
+  ArcadeVotes: ['student_id', 'work_id', 'stars', 'at'],
   // One row each time a student is emailed about work past its due date, so nobody is mailed twice a day.
   Reminders: ['student_id', 'class_id', 'at', 'lessons'],
   Daily: ['class_id', 'plan', 'updated_at'],
@@ -130,7 +132,7 @@ function route_(me, routes, method, args) {
 }
 
 const TEACHER_READS = new Set(['overdueList', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
-  'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
+  'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'arcadeAll', 'arcadeGame', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
 const BOARD_WRITES = new Set(['updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
 
@@ -763,6 +765,59 @@ function arcade_(me, classId) {
     const full = fullWork_(w);
     const s = students.get(w.student_id);
     return { id: w.id, student_id: w.student_id, lesson_id: w.lesson_id, code: full.code, assets: full.assets, files: full.files, updated_at: w.updated_at, student: { display_name: s.display_name, avatar: s.avatar, game_name: s.game_name, path: s.path } };
+  });
+}
+
+// The Arcade across every class of one teacher. The teacher asked for a global Arcade, grouped by
+// class, with ratings and a champion. The list carries no code: a game's code is fetched when it is
+// played (arcadeGame_), so opening the Arcade stays a few reads however many games are shared.
+// Ratings come only from classmates' stars, never from grades, and nobody can see who gave which.
+function arcadeScope_(me) {
+  const classes = rows_('Classes');
+  const owner = me.role === 'teacher' ? me.email : ((classes.find((c) => c.id === me.student.class_id) || {}).teacher_email || '');
+  const mine = classes.filter((c) => owner && c.teacher_email === owner);
+  const ids = new Set(mine.map((c) => c.id));
+  return { classes: mine, students: new Map(rows_('Students').filter((s) => ids.has(s.class_id)).map((s) => [s.id, s])) };
+}
+function arcadeAll_(me) {
+  const { classes, students } = arcadeScope_(me);
+  const votes = rows_('ArcadeVotes');
+  const tally = new Map();
+  votes.forEach((v) => { const t = tally.get(v.work_id) || { sum: 0, n: 0 }; t.sum += Number(v.stars) || 0; t.n += 1; tally.set(v.work_id, t); });
+  const myId = me.role === 'student' ? me.student.id : '';
+  const myVotes = new Map(votes.filter((v) => v.student_id === myId).map((v) => [v.work_id, Number(v.stars) || 0]));
+  return {
+    my_class: me.role === 'student' ? me.student.class_id : '',
+    classes: classes.map((c) => ({ id: c.id, name: c.name })),
+    games: metaWorks_().filter((w) => w.shared && students.has(w.student_id)).map((w) => {
+      const s = students.get(w.student_id);
+      const t = tally.get(w.id) || { sum: 0, n: 0 };
+      return { id: w.id, class_id: s.class_id, student_id: w.student_id, lesson_id: w.lesson_id, updated_at: w.updated_at, sum: t.sum, votes: t.n, my_stars: myVotes.get(w.id) || 0, mine: w.student_id === myId,
+        student: { display_name: s.display_name, avatar: s.avatar, game_name: s.game_name, path: s.path } };
+    }),
+  };
+}
+/** One shared game from the same teacher's classes, as a work row. Throws for anything else. */
+function arcadeWork_(me, workId) {
+  const found = findRows_('Works', 'id', String(workId));
+  const row = found.length ? readRow_('Works', found[0]) : null;
+  if (!row || !row.shared || !arcadeScope_(me).students.has(row.student_id)) throw new Error('That game is not in the Arcade.');
+  return row;
+}
+function arcadeGame_(me, workId) {
+  const full = fullWork_(arcadeWork_(me, workId));
+  return { id: full.id, code: full.code, assets: full.assets, files: full.files };
+}
+function rateGame_(me, workId, stars) {
+  const n = Math.round(Number(stars));
+  if (!(n >= 1 && n <= 5)) throw new Error('Choose 1 to 5 stars.');
+  const work = arcadeWork_(me, workId);
+  if (work.student_id === me.student.id) throw new Error('You cannot rate your own game.');
+  return withLock_(() => {
+    const mine = findRows_('ArcadeVotes', 'student_id', me.student.id).map((r) => readRow_('ArcadeVotes', r)).find((v) => v.work_id === work.id);
+    if (mine) update_('ArcadeVotes', { ...mine, stars: n, at: now_() });
+    else insert_('ArcadeVotes', { student_id: me.student.id, work_id: work.id, stars: n, at: now_() });
+    return { stars: n };
   });
 }
 
@@ -2023,6 +2078,8 @@ const TEACHER_ROUTES = {
     insert_('Awards', { id: uuid_(), student_id: studentId, badge_id: text_(badgeId, 40), note: text_(note, 140), created_at: now_() });
   }),
   arcade: arcade_,
+  arcadeAll: arcadeAll_,
+  arcadeGame: arcadeGame_,
   teacherUnshare: (me, id) => withLock_(() => {
     const meta = metaWorks_().find((x) => x.id === id);
     if (!meta) return;
@@ -2785,6 +2842,7 @@ const STUDENT_ROUTES = {
   myHelp: myHelp_,
   helpBoard: helpBoard_,
   offerHelp: offerHelp_,
+  rateGame: rateGame_,
   worldState: worldState_,
   worldEnter: worldEnter_,
   worldRun: worldRun_,
@@ -2792,6 +2850,8 @@ const STUDENT_ROUTES = {
   libraryPart: libraryPart_,
   classBoard: classBoard_,
   arcade: arcade_,
+  arcadeAll: arcadeAll_,
+  arcadeGame: arcadeGame_,
   listSprites: listSprites_,
   mySprites: mySprites_,
   saveSprite: saveSprite_,

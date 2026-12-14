@@ -735,6 +735,37 @@ export function createLocalStore() {
       const ids = new Map(db.students.filter((s) => s.class_id === classId).map((s) => [s.id, s]));
       return db.works.filter((w) => w.shared && ids.has(w.student_id)).map((w) => ({ ...clone(w), student: publicStudent(ids.get(w.student_id)) }));
     },
+    async arcadeAll() {
+      const sess = readSession();
+      const me = db.students.find((s) => s.id === sess.id);
+      const votes = db.arcadeVotes || [];
+      const byId = new Map(db.students.map((s) => [s.id, s]));
+      return clone({
+        my_class: me ? me.class_id : '',
+        classes: db.classes.map((c) => ({ id: c.id, name: c.name })),
+        games: db.works.filter((w) => w.shared && byId.has(w.student_id)).map((w) => {
+          const s = byId.get(w.student_id);
+          const mine = votes.filter((v) => v.work_id === w.id);
+          return { id: w.id, class_id: s.class_id, student_id: w.student_id, lesson_id: w.lesson_id, updated_at: w.updated_at, sum: mine.reduce((a, v) => a + v.stars, 0), votes: mine.length,
+            my_stars: (mine.find((v) => v.student_id === sess.id) || {}).stars || 0, mine: w.student_id === sess.id, student: { display_name: s.display_name, avatar: s.avatar, game_name: s.game_name, path: s.path } };
+        }),
+      });
+    },
+    async arcadeGame(id) {
+      const w = db.works.find((x) => x.id === id && x.shared);
+      if (!w) throw new Error('That game is not in the Arcade.');
+      return clone({ id: w.id, code: w.code, assets: w.assets || {}, files: w.files || {} });
+    },
+    async rateGame(id, stars) {
+      const sid = readSession().id;
+      const w = db.works.find((x) => x.id === id && x.shared);
+      if (!w) throw new Error('That game is not in the Arcade.');
+      if (w.student_id === sid) throw new Error('You cannot rate your own game.');
+      db.arcadeVotes = (db.arcadeVotes || []).filter((v) => !(v.student_id === sid && v.work_id === id));
+      db.arcadeVotes.push({ student_id: sid, work_id: id, stars: Math.max(1, Math.min(5, Math.round(stars))) });
+      save();
+      return { stars };
+    },
     async teacherUnshare(id) {
       db.works.find((w) => w.id === id).shared = false;
       save();

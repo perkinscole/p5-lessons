@@ -372,7 +372,7 @@ function slotLabel(i) {
 
 function journeyTab(board, cls) {
   return h('div.stack',
-    h('p.row', h('a.btn', { href: `#/arcade/${cls.id}` }, 'Open class Arcade')),
+    h('p.row', h('a.btn', { href: `#/arcade/${cls.id}` }, 'Open the Arcade')),
     legend(),
     mapView({ board, onNode: { can: () => true, go: (id) => go(`/lesson/${id}`) } }),
     h('h2', 'Everyone on the trail'),

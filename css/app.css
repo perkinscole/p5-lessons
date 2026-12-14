@@ -1599,3 +1599,24 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .add-for-me { align-self: flex-start; }
 
 .remind-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 40vh; overflow: auto; }
+
+/* The Arcade across classes: a champion banner, a section for each class, and stars. */
+.arcade-champ { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; border: 3px solid #e0a800; background: linear-gradient(135deg, #fff6cf, #ffe7a3); color: #2b2350; box-shadow: 0 4px 0 #b98700; }
+.arcade-champ h2, .arcade-champ p { margin: 0; }
+.arcade-champ .eyebrow { color: #5a4a12; }
+.arcade-champ .btn { margin-left: auto; }
+.arcade-trophy { font-size: 3rem; line-height: 1; animation: bob 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .arcade-trophy { animation: none; } }
+.arcade-class { border: 2px solid var(--line); border-radius: 6px; padding: 8px 12px; background: var(--paper-2); }
+.arcade-class > summary { cursor: pointer; font-size: 1.1rem; padding: 4px 0; }
+.arcade-class[open] > summary { margin-bottom: 10px; }
+.arcade-card h3 { margin: 0; }
+.arcade-card.champion { box-shadow: 0 0 0 3px #e0a800, var(--shadow); }
+.arcade-card.class-champion { box-shadow: 0 0 0 2px #b9a36a, var(--shadow); }
+.arcade-crown { margin: 0; font-weight: 700; font-size: .85rem; color: #8a6400; }
+.arcade-score { margin: 0; }
+.arcade-rate { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.arcade-stars { display: inline-flex; gap: 2px; }
+.arcade-stars button { font-size: 1.9rem; line-height: 1; padding: 0 3px; border: 0; background: none; color: #b9a36a; cursor: pointer; }
+.arcade-stars button.on { color: #e0a800; }
+.arcade-stars button:hover, .arcade-stars button:focus-visible { transform: scale(1.15); color: #e0a800; }
