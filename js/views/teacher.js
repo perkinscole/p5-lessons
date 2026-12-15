@@ -597,7 +597,7 @@ function studentPanel(student, reload) {
             toast(on ? `Supported mode is on for ${student.display_name}.` : `Supported mode is off for ${student.display_name}.`);
             later(() => app.store.setStudentExtras(student.id, { support: on }), 'That did not save.', () => { extras.support = !on; box.checked = !on; }).then((next) => { if (next) student.extras = next; });
           } }), h('span', 'Use supported mode for this student')),
-          h('p.muted.small', 'Read aloud is set above, under Display. To see what the student sees, open any lesson from the Lessons page and press Supported view.')),
+          h('p.muted.small', 'It starts within two minutes on a student who is already signed in, and at once for a lesson they open after that. Read aloud is set above, under Display. To see what the student sees, open any lesson from the Lessons page and press Supported view.')),
         h('section.stack.tight',
           h('h3', '🧙 Class wizard'),
           h('p.muted.small', 'A wizard sees which classmates asked for help and can say "I\'ll help". They earn 15 XP each time that classmate is marked as helped, up to five times a day. They see names and steps, never what a classmate wrote.'),

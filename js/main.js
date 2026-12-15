@@ -319,7 +319,8 @@ export async function render() {
     if (isStudent) {
       noticeTimer = setInterval(async () => {
         if (document.hidden) return;
-        const again = await store.myWorks([]).catch(() => null);
+        // Asked in the same trip: has the teacher changed this student's settings?
+        const [again] = await Promise.all([store.myWorks([]).catch(() => null), refreshSession().catch(() => {})]);
         if (again && token === renderToken) tellStudent(again, path, main);
       }, PLAY.test(path) ? 60000 : 120000);
     }
@@ -360,9 +361,26 @@ async function quizCheck() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) quizCheck(); });
 
 /** Refresh the signed-in user's cached details after a profile change. */
+/** What the teacher set for this student, for telling when it changes: supported mode and their Display choices. */
+const teacherSet = (s) => {
+  const e = s && s.role === 'student' && !s.preview && s.student ? s.student.extras : null;
+  return e ? `${e.support ? 1 : 0}|${e.display_at || 0}` : '';
+};
+
 export async function refreshSession() {
   const owed = !!(app.session && app.session.diag);
+  const before = teacherSet(app.session);
   app.session = await store.session();
+  // The teacher turned on supported mode, or set this student's Display, while their tab was open.
+  // It used to wait for the next sign-in, and a Chromebook tab can stay open for days, so the
+  // teacher saw no change. Now it is taken as soon as it is noticed, and the page is drawn again
+  // (a lesson saves itself first).
+  if (before && teacherSet(app.session) !== before) {
+    const mine = app.session.student.extras;
+    if (takeTeacherDisplay(mine.display, mine.display_at)) { location.reload(); return; }
+    render();
+    return;
+  }
   // Student pages call this as they load. If the answer says the growth quiz is now owed (the
   // teacher has just opened the post quiz, say), show it at once and not at the next page change.
   if (!owed && app.session && app.session.role === 'student' && app.session.diag && !app.session.preview) render();
