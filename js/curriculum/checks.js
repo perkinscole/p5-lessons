@@ -15,8 +15,9 @@ export const CHECKS = {
     Q(2, 'Which mark is missing from this line?', ['A comma', 'A )', 'A ;'], 1, 'The line opens a `(` after `rect` and never closes it. Every `(` needs a `)` before the `;`.', 'rect(0, 320, 400, 80;'),
     first(4, 'Where does this square appear?', ['Bottom right', 'Top left', 'Center'], 1, 'The first two numbers are x and y, and both are 0. Zero across and zero down is the top-left corner of the canvas.', 'rect(0, 0, 50, 50);'),
     Q(0, 'Which way does a bigger `y` move a shape?', ['Up', 'Down', 'Right'], 1, 'On the canvas, y counts down from the top, so a bigger y is lower. This is the opposite of a graph in math class. Turn on Grid to check.'),
-    first(3, 'The four numbers are x, y, width, height, in that order. Which one is the width here?', ['340', '60', '70'], 2, 'Count along: 340 is x, 60 is y, and the third number, 70, is the width. The first two say where it goes, the last two say how big it is.', 'ellipse(340, 60, 70, 30);'),
-    Q(6, 'A `rect` is placed by one of its corners. Which one?', ['Its bottom-right corner', 'Its bottom-left corner', 'Its top-left corner'], 2, 'A `rect` is placed by its top-left corner and grows right and down from there. An `ellipse` is different: it is placed by its center.'),
+    first(3, 'The order is x, y, width, height. Which number is the width?', ['340', '60', '70'], 2, 'Count along: 340 is x, 60 is y, and the third number, 70, is the width. The first two say where it goes, the last two say how big it is.', 'ellipse(340, 60, 70, 30);'),
+    // Half the students missed "which corner places a rect". It now shows the ground line they just typed and asks about what they can see.
+    Q(4, 'The ground has a `y` of 320. Which edge of the ground is at 320?', ['Its bottom edge', 'Its middle', 'Its top edge'], 2, 'A `rect` starts at its top-left corner and grows right and down. So 320 is its top edge. An `ellipse` is different: its numbers place its middle.', 'rect(0, 320, 400, 80);'),
     // Added later. Saved answers are stored by position in this list, so new questions go at the end.
     Q(1, 'Which line closes `draw()`?', ['Line 1', 'Line 2', 'Line 3'], 2, 'Line 1 opens the function with `{`. Line 3 is the `}` that closes it. Line 2 is the code inside.', 'function draw() {\n  background(0);\n}'),
     Q(1, 'Where does new drawing code for `draw()` go?', ['Above `function draw() {`', 'Between its `{` and `}`', 'After its closing `}`'], 1, 'Only the lines between `{` and `}` belong to `draw()`. Code above or below them is outside the function and will not run with it.'),
@@ -66,19 +67,19 @@ export const CHECKS = {
     first(6, 'After this runs, what is `x`?', ['7', '5', '2'], 0, 'x starts as 5. The second line means "x becomes x + 2", so the computer works out 5 + 2 and puts 7 back in x.', 'let x = 5;\nx = x + 2;'),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
     Q(4, 'Where does this circle appear?', ['x = 300', 'x = 100', 'x = 20'], 0, 'Wherever the name `spot` is written, the computer uses the number it holds. That number is 300, so the circle is at x = 300.', 'let spot = 300;\nellipse(spot, 100, 20, 20);'),
-    Q(4, 'Two shapes use `saucerX`. To move both, how many numbers do you change?', ['Two', 'One', 'None'], 1, 'Only the number in the `let` line. Every shape that uses the name follows it, which is why a variable saves work.'),
+    Q(4, 'To move both shapes to 300, how many numbers do you change?', ['Two: one in each `ellipse`', 'One: the 50', 'None'], 1, 'Only the 50 in the `let` line. Both shapes use the name `saucerX`, so both follow it. That is why a variable saves work.', 'let saucerX = 50;\nellipse(saucerX, 120, 90, 30);\nellipse(saucerX, 108, 40, 30);'),
     Q(11, 'Which of these would a game keep in a variable?', ['The player\'s score', 'The Run button', 'The shape of the screen'], 0, 'A variable holds a value the game must remember and change. A score goes up as you play, so it needs one.'),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
     Q(10, "Which line makes `meteorY` grow by 3 every frame?", ["let meteorY = 3;", "meteorY = meteorY + 3;", "meteorY = 3;"], 1, "It takes the old value, adds 3, and puts the answer back, every frame. `meteorY = 3;` would only set it to 3 again and again."),
     // Added with the scope step. Saved answers go by position, so it sits at the end.
-    Q(7, 'Where does this line go so the count keeps growing?', ['Inside `draw()`', 'At the top, outside every function', 'After the last `}`'], 1, 'At the top it runs once, so the number can build up. Inside `draw()` it would be set back to 0 every frame.', 'let count = 0;'),
+    Q(7, 'This variable must be made only once. Where does its line go?', ['Inside `draw()`', 'At the top, outside every function', 'Inside `draw()`, at the end'], 1, 'At the top it runs once, so the number can build up. Anywhere inside `draw()` it would be made again, and set back to 0, every frame.', 'let count = 0;'),
   ],
   t4: [
     first(1, 'The mouse is at x = 100. Where is this circle?', ['x = 100', 'x = 120', 'x = 80'], 1, '`mouseX` holds 100, so the computer works out 100 + 20. The circle sits 20 dots right of the mouse.', 'ellipse(mouseX + 20, 200, 30, 30);'),
     first(2, 'When does this code run?', ['All the time', 'Only while the mouse is pressed', 'Only once'], 1, 'An `if` runs its code only while the answer to its question is yes. Here it asks: is the mouse pressed?', 'if (mouseIsPressed) {\n  fill(0);\n}'),
     Q(2, 'What is wrong with this code?', ['Nothing', 'The { is never closed', 'It needs a comma'], 1, 'The `if` opens a `{` and nothing closes it. Every `{` needs a matching `}`.', 'if (mouseX > 200) {\n  fill(255, 0, 0);'),
     // Added with the rewrite of the variables lessons.
-    first(0, 'Who changes the value of `mouseX`?', ['You, with `=`', 'p5, every frame', 'Nobody'], 1, 'p5 makes `mouseX` and keeps changing it to match the mouse. Your code never sets it. It only uses it.', 'ellipse(mouseX, mouseY, 100, 100);'),
+    first(0, 'This code never sets `mouseX`. So who keeps changing it?', ['Your own code', 'p5 does it for you', 'Nobody: it never changes'], 1, 'p5 makes `mouseX` and keeps changing it to match the mouse. Your code never sets it. It only uses it.', 'ellipse(mouseX, mouseY, 100, 100);'),
     first(3, 'Which variable did the programmer make?', ['mouseX', 'mouseY', 'hatSize'], 2, 'Look for the `let` line: only `hatSize` has one. p5 makes the mouse ones.', 'let hatSize = 30;\nellipse(mouseX, mouseY, hatSize, hatSize);'),
     // The same idea somewhere else, to see whether it travels.
     Q(5, "Which of these is input to a phone?", ["A tap on the screen", "The picture it shows", "The sound it plays"], 0, "Input is information coming in from the person using it."),
@@ -91,13 +92,14 @@ export const CHECKS = {
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
     first(2, 'The canvas is 400 wide and `ballX` is 250. What is the answer?', ['true', 'false', '250'], 1, '250 is not greater than 400, so the answer is false.', 'ballX > width'),
     Q(3, 'A ball has a speed of -5. Which way does it move?', ['Right', 'Left', 'It stays still'], 1, 'A negative speed makes x smaller each frame, and smaller x is to the left.'),
-    Q(7, '`ballY` is 100 and the canvas is 400 tall. Which lines run?', ['The `if` lines', 'The `else` lines', 'Both'], 1, '100 is not greater than 200, so the answer is false and the else lines run.', 'if (ballY > height / 2) {\n  fill(255, 100, 120);\n} else {\n  fill(120, 200, 255);\n}'),
+    // Three in four missed this when it also asked them to halve the canvas height in their head. It now asks one thing.
+    Q(7, '`ballY` is 100. Which lines run?', ['The `if` lines', 'The `else` lines', 'Both'], 1, '100 is not greater than 200, so the answer is false. When the answer is false, the `else` lines run.', 'if (ballY > 200) {\n  fill(255, 100, 120);\n} else {\n  fill(120, 200, 255);\n}'),
   ],
   t6: [
     first(4, 'When is this condition true?', ['When either part is true', 'When both parts are true', 'Never'], 1, '&& means and. Every part must be true.', 'if (starY > 350 && starX > 100) {'),
-    Q(7, 'When is this condition true?', ['Only if both are true', 'Never', 'If either one is true'], 2, '|| means or.', 'if (lives <= 0 || score >= 20) {'),
+    Q(7, 'When is this condition true?', ['Only if both are true', 'Never', 'If either one is true'], 2, '`||` means **or**: one true part is enough. `&&` is the one that needs both.', 'if (lives <= 0 || score >= 20) {'),
     // The same idea somewhere else, to see whether it travels.
-    Q(9, "A ride needs you to be tall enough and have a ticket. Which operator fits?", ["&&", "||", "="], 0, "Both must be true, so it is \"and\"."),
+    Q(9, "A ride needs you to be tall enough and have a ticket. Which operator fits?", ["`&&`", "`||`", "`=`"], 0, "You need both things, so it is **and**, written `&&`. With `||`, one of them would be enough."),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
     Q(1, 'Which number can this never give?', ['25', '300', '500'], 2, 'random stays between its two numbers, so it never goes above 380.', 'random(20, 380)'),
     Q(3, 'With only this check, when does the score go up?', ['Only on a catch', 'Whenever a star gets low', 'Never'], 1, 'It asks how low the star is, not where the basket is.', 'if (starY > 350) {'),

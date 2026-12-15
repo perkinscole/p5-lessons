@@ -288,10 +288,16 @@ function draw() {
   ellipse(50, 120, 90, 30);
   fill('lightgreen');
   ellipse(50, 108, 40, 30);
+
+  // how many times draw() has run
+  fill('white');
+  text(frameCount, 10, 390);
 }
 `,
   steps: [
     {
+      // Half the students said draw() runs once. The starter now counts its runs on screen, so
+      // "about 60 times a second" is something they watch, not something they are told.
       title: 'Why draw() matters', mins: 3,
       say: '`setup()` runs **once**. `draw()` runs over and over, about **60 times every second**. Each pass paints a new frame, and a game is just a very fast flipbook.\n\nThe saucer never moves because its numbers never change. We need a number that *can* change.',
     },
@@ -325,7 +331,7 @@ function draw() {
       say: 'You cannot see inside a variable unless you ask. `text(value, x, y)` draws a value on the canvas. Programmers print values like this all the time to check what the computer is remembering.',
       code: '  text(saucerX, 10, 24);',
       at: { endOf: 'function draw' },
-      check: /text\s*\(/,
+      check: /text\s*\([^;]*saucerX/,
     },
     {
       title: 'Change it every frame', mins: 5,
@@ -348,13 +354,15 @@ function draw() {
     {
       title: 'A second variable', mins: 2,
       say: 'Now add a second moving thing: a meteor that falls. It needs its own variable. Make it at the top, below your first one.',
-      code: 'let meteorY = 0;',
+      // It starts at 40, not 0, so the whole meteor shows: at 0 only half of it peeked over the top
+      // edge, and this step had the most help requests in the lesson.
+      code: 'let meteorY = 40;',
       at: { after: 'let saucerX' },
       check: /\blet[\s\S]+\blet\s+\w+/,
     },
     {
       title: 'Use it in a shape', mins: 3,
-      say: 'Use `meteorY` as the `y` of a new circle. Add this at the end of `draw()`. The meteor sits at the top, because `meteorY` is 0 and never changes.',
+      say: 'Use `meteorY` as the `y` of a new circle. Add this at the end of `draw()`. The meteor sits near the top, because `meteorY` is 40 and never changes.',
       code: `  fill('orange');
   ellipse(300, meteorY, 24, 24);`,
       at: { endOf: 'function draw' },
@@ -490,7 +498,7 @@ if (mouseX > 200) {
   fill('purple');
   rect(mouseX - 25, mouseY - 60, 50, 30);
 }` },
-    { hint: '`pmouseX` and `pmouseY` hold where the mouse was one moment ago. Draw a line from there to the mouse. To keep the trail on screen, move your `background` line into `setup()`.', code: `// at the end of draw()
+    { hint: 'The line shows for only a moment, because `background` wipes the canvas every frame. To keep the trail, move your `background` line into `setup()`. The creature will leave a trail too.', code: `// at the end of draw()
 stroke('white');
 strokeWeight(8);
 line(pmouseX, pmouseY, mouseX, mouseY);
