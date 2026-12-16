@@ -49,6 +49,17 @@ export function classDue(due, board, today = todayISO(), most = 5) {
   return [...late.slice(-2), ...rows.filter((r) => r.info.days >= 0)].slice(0, most);
 }
 
+/** Who has a date behind them and the work not handed in: a map of student id to the lessons. */
+export function pastDue(due, board, today = todayISO()) {
+  const late = lessonSlots.all.map((slot) => ({ slot, info: dueInfo((due || {})[slot.key], today) })).filter((r) => r.info && r.info.days < 0);
+  const out = new Map();
+  for (const s of board || []) {
+    const mine = late.filter((r) => !turnedIn(s.works, r.slot)).map((r) => r.slot);
+    if (mine.length) out.set(s.id, mine);
+  }
+  return out;
+}
+
 /** For one student: dated lessons they have not handed in, most urgent first, three at most. */
 export function myDue(due, works, order, today = todayISO(), most = 3) {
   return rowsFor(due, today)

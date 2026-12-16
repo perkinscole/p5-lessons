@@ -14,7 +14,7 @@ import { standingOn } from './map.js';
 import { lessonSlots } from '../curriculum/classroom.js';
 import { helpCard } from './feedback.js';
 import { chime } from '../celebrate.js';
-import { classDue, dueInfo } from '../curriculum/due.js';
+import { classDue, dueInfo, pastDue } from '../curriculum/due.js';
 
 // Students with an open "I'm stuck" request, so their character can wave on the display.
 let needsHelp = new Set();
@@ -184,12 +184,21 @@ const STEP_HUES = [205, 28, 275, 140, 340, 52, 178, 310, 95, 232];
 const sameDay = (iso) => !!iso && new Date(iso).toLocaleDateString('en-CA') === todayKey();
 // A student who asked for help turns red and raises a hand, with a red hand over their head. The
 // teacher asked for this to be plain from across the room. What they wrote stays off the projector.
+// A student with a date behind them and the work not handed in has a clock on their name tag. The
+// teacher asked for it after first seeing counts only. It is quieter than the raised hand on purpose.
+let lateOnes = new Map();
+// The teacher can turn the clocks off, for a day when the display should not point anyone out. The
+// choice is kept in this browser only; the Due dates strip and its counts stay either way.
+const MARKS = 'pixeltrail.duemarks';
+const marksOn = () => { try { return localStorage.getItem(MARKS) !== 'off'; } catch (_) { return true; } };
+const lateTitle = (s) => `Past due: ${lateOnes.get(s.id).map((x) => `Lesson ${x.n}`).join(', ')}`;
 const personChip = (s, stop, place) => {
   const asking = needsHelp.has(s.id);
-  return h('div.pj-person', { translate: 'no', 'data-id': s.id, 'data-stop': String(stop), 'data-place': String(place), class: asking ? 'needs-help' : '', title: s.display_name, style: s.path ? `--road:${PATHS[s.path].color}` : null },
+  const late = lateOnes.has(s.id);
+  return h('div.pj-person', { translate: 'no', 'data-id': s.id, 'data-stop': String(stop), 'data-place': String(place), class: `${asking ? 'needs-help' : ''} ${late ? 'past-due' : ''}`, title: late ? `${s.display_name}. ${lateTitle(s)}` : s.display_name, style: s.path ? `--road:${PATHS[s.path].color}` : null },
     // The size is given up front, so the layout is right before the picture has loaded.
     h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 3, { hand: asking }), width: 72, height: 48, alt: '' }),
-    h('span', s.display_name),
+    h('span', late ? '⏰ ' : '', s.display_name),
     h('i.pj-lead', { hidden: true, 'aria-hidden': 'true' }),
     asking && h('b.pj-hand', { 'aria-label': 'asked for help' }, '✋'));
 };
@@ -274,7 +283,7 @@ function focusPanel(board, numbers, focus) {
     focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
     raceWorld(stops, at, busiest, `focus${numbers.join('.')}`),
     others.length > 0 && h('div.pj-others', h('strong', 'On other lessons:'),
-      others.map(({ s, n }) => h('span.pj-other', { class: needsHelp.has(s.id) ? 'needs-help' : '' }, h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), `${s.display_name} · ${n ? `Lesson ${n}` : getLesson(standingOn(s)).title}`))),
+      others.map(({ s, n }) => h('span.pj-other', { class: `${needsHelp.has(s.id) ? 'needs-help' : ''} ${lateOnes.has(s.id) ? 'past-due' : ''}`, title: lateOnes.has(s.id) ? lateTitle(s) : null }, h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), lateOnes.has(s.id) ? '⏰ ' : '', `${s.display_name} · ${n ? `Lesson ${n}` : getLesson(standingOn(s)).title}`))),
   );
 }
 
@@ -319,7 +328,7 @@ function racePanel(board, lessons, focus, picked) {
     // are placed over it by settle().
     raceWorld(stops, at, busiest, main.id),
     others.length > 0 && h('div.pj-others', h('strong', 'On other lessons:'),
-      others.map((s) => h('span.pj-other', { class: needsHelp.has(s.id) ? 'needs-help' : '' }, h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), `${s.display_name} · ${where(s)}`))),
+      others.map((s) => h('span.pj-other', { class: `${needsHelp.has(s.id) ? 'needs-help' : ''} ${lateOnes.has(s.id) ? 'past-due' : ''}`, title: lateOnes.has(s.id) ? lateTitle(s) : null }, h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), lateOnes.has(s.id) ? '⏰ ' : '', `${s.display_name} · ${where(s)}`))),
   );
 }
 
@@ -453,8 +462,17 @@ export async function viewProject(main, classId) {
     );
   }
 
+  const marksButton = h('button.btn.small', { hidden: true, title: 'Show or hide the clock on the name of each student who is past due', onclick: () => {
+    try { localStorage.setItem(MARKS, marksOn() ? 'off' : 'on'); } catch (_) { toast('This browser would not keep that choice.'); }
+    draw();
+  } });
+
   function draw() {
     const found = lessonsInUse(board);
+    lateOnes = marksOn() ? pastDue(dueDates, board) : new Map();
+    marksButton.hidden = !Object.keys(dueDates).length;
+    marksButton.textContent = marksOn() ? '⏰ Past-due marks: on' : '⏰ Past-due marks: off';
+    marksButton.setAttribute('aria-pressed', String(marksOn()));
     // The teacher's choice goes first, so the race, the question, and the standards all follow it.
     const picked = !!plan.lesson && !!getLesson(plan.lesson);
     const lessons = picked ? [found.find((l) => l.id === plan.lesson) || { id: plan.lesson, n: 0 }, ...found.filter((l) => l.id !== plan.lesson)] : found;
@@ -525,6 +543,7 @@ export async function viewProject(main, classId) {
       h('div.pj-controls',
         h('button.btn.small', { onclick: setup }, 'Set up today'),
         h('button.btn.small', { title: 'Play the help doorbell, to test the sound on this computer', 'aria-label': 'Test the help doorbell', onclick: () => chime('doorbell') }, '🔔'),
+        marksButton,
         h('button.btn.small', { onclick: fullScreen }, 'Full screen'),
         h('button.btn.small', { onclick: () => go(`/class/${classId}`) }, 'Exit')),
       clock,

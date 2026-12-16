@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dueInfo, classDue, myDue, dueFor, todayISO } from '../js/curriculum/due.js';
+import { pastDue, dueInfo, classDue, myDue, dueFor, todayISO } from '../js/curriculum/due.js';
 import { lessonSlots } from '../js/curriculum/classroom.js';
 import { sequence } from '../js/curriculum/graph.js';
 
@@ -28,6 +28,9 @@ test('due: the class list counts who has not handed in, and drops a past date ev
   assert.deepEqual(rows[0].left.map((s) => s.id), ['s2']);
   assert.equal(rows[1].left.length, 2);
   assert.equal(classDue({ [a.key]: '2027-03-01' }, board, T).length, 0, 'far-off dates stay off the display');
+  const late = pastDue({ [a.key]: '2026-12-10', [b.key]: '2026-12-14', [c.key]: T }, board, T);
+  assert.deepEqual([...late.keys()], ['s2'], 'only a date already behind them counts');
+  assert.deepEqual(late.get('s2').map((x) => x.key), [b.key]);
 });
 
 test('due: a student sees at most three, most urgent first, on their own road', () => {

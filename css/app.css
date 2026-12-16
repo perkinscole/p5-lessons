@@ -1632,3 +1632,5 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .pj-due-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pj-due-row .due-tag { font-size: 1.6vh; }
 .pj-due-left { white-space: nowrap; font-weight: 700; }
+.pj-world3d .pj-person.past-due:not(.needs-help) span { border-color: #ff8a93; box-shadow: 0 0 0 max(1px, calc(var(--ph) * .02)) var(--due-late); }
+.pj-other.past-due:not(.needs-help) { border-color: var(--due-late); background: var(--due-late-bg); }
