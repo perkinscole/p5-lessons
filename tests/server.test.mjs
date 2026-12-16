@@ -1660,7 +1660,7 @@ test('teams students pick: ask and accept, classmates only, three at most, and a
   denied(() => ari('askCrew', '../x', ids[BEA]));
   denied(() => teacher('askCrew', 't3', ids[BEA]));
   // Asking puts nobody on a team: the classmate has to say yes.
-  assert.deepEqual(bea('myCrew'), { crew_id: '', lesson_id: '', ask: null, asked: [] });
+  assert.deepEqual(bea('myCrew'), { crew_id: '', lesson_id: '', ask: null, asked: [], share: null, shared: false });
   assert.deepEqual(ari('askCrew', 't3', ids[BEA]), { asked: true });
   assert.equal(crewOf('Bea T'), null);
   assert.deepEqual(bea('myCrew').ask, { from: ids[ARI], name: 'Ari M', lesson_id: 't3' });
@@ -1721,4 +1721,50 @@ test('teams students pick: ask and accept, classmates only, three at most, and a
   ari('askCrew', 't4', all['Dee L']); dee('answerCrew', true);
   assert.equal(crewOf('Ari M').lesson_id, 't4');
   assert.equal(crewOf('Bea T'), null, 'the partner left alone is let go');
+});
+
+test('a team can choose to share one project: everyone agrees first, and leaving takes a student back out', () => {
+  const { server, teacher, ari, bea, cls, ids } = setup();
+  teacher('addStudents', cls.id, ['Cam R, cam@school.test']);
+  const all = Object.fromEntries(teacher('listStudents', cls.id).map((s) => [s.display_name, s.id]));
+  const cam = server.as('cam@school.test');
+  const prev = {};
+  denied(() => ari('shareCrew', ids[ARI]));
+  // Only a project, and only someone on the team can be the one whose game it starts from.
+  ari('askCrew', 't3', ids[BEA]); bea('answerCrew', true);
+  denied(() => ari('shareCrew', ids[ARI]));
+  ari('askCrew', 'c6', ids[BEA]); bea('answerCrew', true);
+  cam('askCrew', 'c6', ids[ARI]); ari('answerCrew', true);
+  denied(() => ari('shareCrew', 'someone-else'));
+  // One yes is an offer, not a shared project.
+  assert.deepEqual(ari('shareCrew', ids[ARI]), { shared: false, waiting: 2 });
+  assert.equal(ari('teamFor', 'c6', prev, {}), null);
+  assert.deepEqual(bea('myCrew').share, { lead: ids[ARI], agreed: [ids[ARI]] });
+  assert.deepEqual(bea('shareCrew', ids[ARI]), { shared: false, waiting: 1 });
+  // A no clears the offer for everyone.
+  assert.deepEqual(cam('shareCrew', ''), { shared: false });
+  assert.equal(ari('myCrew').share, null);
+  assert.equal(bea('teamFor', 'c6', prev, {}), null);
+  // Everyone says yes: it is a group like one the teacher makes, led by the game it starts from.
+  ari('shareCrew', ids[BEA]); bea('shareCrew', ids[BEA]);
+  assert.deepEqual(cam('shareCrew', ids[BEA]), { shared: true });
+  const team = ari('teamFor', 'c6', prev, {});
+  assert.deepEqual(team.members.map((m) => m.id), [ids[BEA], ids[ARI], all['Cam R']]);
+  assert.equal(team.made_by, 'students');
+  assert.equal(cam('myCrew').shared, true);
+  assert.equal(teacher('listTeams', cls.id).length, 1);
+  denied(() => ari('shareCrew', ids[ARI]));
+  // Leaving the team leaves the shared project; when two are left and one goes, it ends.
+  cam('leaveCrew');
+  assert.equal(cam('teamFor', 'c6', prev, {}), null);
+  assert.equal(ari('teamFor', 'c6', prev, {}).members.length, 2);
+  teacher('crewAdmin', cls.id, { action: 'remove', student_id: ids[ARI] });
+  assert.equal(bea('teamFor', 'c6', prev, {}), null);
+  assert.equal(teacher('listTeams', cls.id).length, 0);
+  // A group the teacher made is never undone by a student leaving a team.
+  teacher('saveTeams', cls.id, 'c6', [[ids[ARI], ids[BEA]]]);
+  ari('askCrew', 'c6', all['Cam R']); cam('answerCrew', true);
+  denied(() => ari('shareCrew', ids[ARI]));
+  ari('leaveCrew');
+  assert.equal(ari('teamFor', 'c6', prev, {}).members.length, 2);
 });

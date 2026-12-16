@@ -12,6 +12,8 @@ export const BANNER_PATTERNS = ['plain', 'stripe', 'split', 'chevron'];
 export const BANNER_MARKS = ['⭐', '⚡', '🔥', '🌙', '🍀', '🚀', '🐉', '👾', '🎯', '💎', '🦊', '🐙', '🌵', '🧊', '🎲', '🪐'];
 const COLORS = BANNER_COLORS;
 export const NAME_MAX = 18;
+/** Lessons where a team may choose to build one shared project. The server keeps the same list. */
+export const SHARE_LESSONS = ['c6'];
 
 /** A team's banner as numbers. A team that has not made one gets one from its id, so it is never blank. */
 export function bannerOf(crew) {

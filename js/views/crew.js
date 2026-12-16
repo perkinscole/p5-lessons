@@ -5,10 +5,10 @@
 // project, feels shared. Also here: the banner, the team board for the display, and the teacher's
 // controls.
 import { h, clear, modal, toast, attempt, later } from '../ui.js';
-import { app } from '../main.js';
+import { app, render } from '../main.js';
 import { getLesson } from '../curriculum/engine.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
-import { crewsOf, crewChoices, crewOn, CREW_MAX, bannerOf, bannerText, rankTeams, BANNER_COLORS, BANNER_PATTERNS, BANNER_MARKS, NAME_MAX } from '../game/crew.js';
+import { crewsOf, crewChoices, crewOn, CREW_MAX, bannerOf, bannerText, rankTeams, BANNER_COLORS, BANNER_PATTERNS, BANNER_MARKS, NAME_MAX, SHARE_LESSONS } from '../game/crew.js';
 import { standingOn } from './map.js';
 import { loadMe } from './student.js';
 
@@ -18,12 +18,14 @@ const ASKED = 'pixeltrail.teamask';
 export const bannerEl = (b, cls = '') => h(`b.banner.banner-${BANNER_PATTERNS[b.pattern]}${cls}`, { style: `--bc:${b.hex}`, 'aria-hidden': 'true', translate: 'no' }, h('i', BANNER_MARKS[b.mark]));
 
 /** The Team up button for a lesson's header. `me` is what loadMe gave; `offer()` asks once at the start. */
-export function crewControl(lessonId, me, project = false) {
+export function crewControl(lessonId, me, project = false, group = null) {
   let board = me.board;
   let mine = { crew_id: '', ask: null, asked: [] };
   let known = null; // the team the page last showed, so a change made elsewhere is noticed
   let redraw = null; // set while the panel is open
   let asking = false; // an invitation's pop-up is open
+  let offered = ''; // the offer to share one project that has been shown as a pop-up
+  const canShare = SHARE_LESSONS.includes(lessonId);
   const meId = me.student.id;
   const lesson = getLesson(lessonId);
   const button = h('button.btn.crew-btn', { type: 'button', onclick: () => open() });
@@ -67,9 +69,18 @@ export function crewControl(lessonId, me, project = false) {
     known = now.crew_id;
     if (changed || force) { const fresh = await app.store.classBoard(me.cls.id).catch(() => null); if (fresh) board = fresh; }
     if (changed && mates().length) toast(`You are on a team with ${mates().map((s) => s.display_name).join(' and ')}.`);
+    // The team agreed to build one game (or it was ended): open the lesson again, as a group or alone.
+    if (canShare && mounted && !!now.shared !== !!group && (now.shared || (group && group.made_by === 'students'))) {
+      clearInterval(timer);
+      toast(now.shared ? 'Your team is now building one game together.' : 'You are back on your own project.');
+      render();
+      return;
+    }
     label();
     if (redraw) redraw();
     if (mine.ask && mine.ask.lesson_id === lessonId && !crewOn(myRow(), lessonId)) invite();
+    // A teammate offered to build one game together: show it once, as a pop-up.
+    if (mine.share && !mine.share.agreed.includes(meId) && offered !== mine.share.lead && !redraw && !document.querySelector('.backdrop')) { offered = mine.share.lead; open(); }
   }
   const timer = setInterval(() => check(false), 7000);
 
@@ -120,6 +131,38 @@ export function crewControl(lessonId, me, project = false) {
       } }, 'Save banner')));
   }
 
+  /** On a project: the offer to build one game together, and everyone's answer to it. */
+  function sharing(team, draw) {
+    if (group) return h('p.crew-shared', '🤝 Your team is building one game together. Each person edits a different file.');
+    const say = async (lead, said) => {
+      const out = await attempt(() => app.store.shareCrew(lead));
+      if (out && said && !out.shared) toast(said);
+      last = 0;
+      await check(true);
+      if (redraw) draw();
+    };
+    const share = mine.share;
+    if (share) {
+      const whose = share.lead === meId ? 'your' : `${nameOf(share.lead)}'s`;
+      const said = share.agreed.includes(meId);
+      const waiting = [...team.map((s) => s.id), meId].filter((x) => !share.agreed.includes(x)).map((x) => (x === meId ? 'you' : nameOf(x)));
+      return h('div.stack.tight.crew-share',
+        h('strong', '🤝 Build one game together?'),
+        h('p.small', { translate: 'no' }, `The team would share one project, starting from ${whose} game. Everyone has to say yes.`),
+        !said && share.lead !== meId && h('p.small', 'Your own work on this lesson would be replaced by the shared game.'),
+        h('p.muted.small', { translate: 'no' }, `Waiting for: ${waiting.join(', ')}`),
+        h('div.row.end', h('button.btn.small', { type: 'button', onclick: () => say('', '') }, said ? 'Take it back' : 'No thanks'),
+          !said && h('button.btn.primary.small', { type: 'button', onclick: () => say(share.lead, 'You said yes.') }, 'Yes, share one game')));
+    }
+    const pick = h('select', { 'aria-label': 'Whose game to start from' }, h('option', { value: meId }, 'My game'), team.map((s) => h('option', { value: s.id, translate: 'no' }, `${s.display_name}'s game`)));
+    return h('details.crew-share',
+      h('summary', '🤝 Build one game together'),
+      h('div.stack.tight',
+        h('p.small', 'Your team can share one project. Each person edits a different file, and everyone hands in the same game. Everyone has to say yes.'),
+        h('p.small', 'The others\' own work on this lesson is replaced by the shared game.'),
+        h('div.row', h('label.field.small.grow', h('span', 'Start from'), pick), h('button.btn.primary.small', { type: 'button', onclick: () => say(pick.value, 'Asked your team. Everyone needs to say yes.') }, 'Ask my team'))));
+  }
+
   function open(first) {
     let editing = false;
     modal((close) => {
@@ -127,7 +170,7 @@ export function crewControl(lessonId, me, project = false) {
       const draw = () => {
         const team = mates();
         const crew = team.length ? myRow().crew : null;
-        const room = team.length + 1 < CREW_MAX;
+        const room = team.length + 1 < CREW_MAX && !group;
         const choices = room ? crewChoices(board, meId, lessonId, standingOn) : [];
         const ask = async (s, e) => {
           e.target.disabled = true;
@@ -140,7 +183,7 @@ export function crewControl(lessonId, me, project = false) {
           h('h2', team.length ? ['👥 ', h('span', { translate: 'no' }, crew.name || 'Your team')] : '👥 Team up'),
           mine.ask && !team.length && h('div.crew-row.crew-invite', h('div.grow', h('strong', { translate: 'no' }, mine.ask.name || nameOf(mine.ask.from)), ' asked you to team up.'),
             h('button.btn.primary.small', { type: 'button', onclick: () => { close(); invite(); } }, 'Answer')),
-          h('p', team.length
+          h('p', group ? 'You are building one game together, each on your own computer.' : team.length
             ? 'You each build your own on your own computer. Stuck? Ask your team first.'
             : project
               ? 'This is an open project. Ask a partner or a small group. You each build your own game, share ideas, and playtest for each other.'
@@ -157,7 +200,8 @@ export function crewControl(lessonId, me, project = false) {
               waiting ? h('span.muted.small', 'Asked. Waiting for a yes…') : h('button.btn.primary.small', { type: 'button', onclick: (e) => ask(s, e) }, 'Ask'));
           })),
           !team.length && !choices.length && h('p.muted', 'Nobody else is on this lesson right now. Look again when a classmate starts it.'),
-          team.length > 0 && !room && h('p.muted.small', 'A team is 2 or 3 people, so yours is full.'),
+          team.length > 0 && !room && !group && h('p.muted.small', 'A team is 2 or 3 people, so yours is full.'),
+          team.length > 0 && canShare && sharing(team, draw),
           team.length > 0 && h('p.small', h('a', { href: '#/teams', onclick: close }, '🏆 See the team board')),
           h('div.row.end',
             team.length > 0 && h('button.btn', { type: 'button', onclick: async () => { const ok = await attempt(async () => { await app.store.leaveCrew(); return true; }); if (ok) { await check(true); toast('You left the team.'); draw(); } } }, 'Leave the team'),

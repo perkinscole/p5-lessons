@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crewsOf, crewColors, crewChoices, gatherCrews, crewOn, bannerOf, bannerText, rankTeams, crewName, BANNER_COLORS, BANNER_MARKS } from '../js/game/crew.js';
+import { crewsOf, crewColors, crewChoices, gatherCrews, crewOn, bannerOf, bannerText, rankTeams, crewName, BANNER_COLORS, BANNER_MARKS, SHARE_LESSONS } from '../js/game/crew.js';
 
 const S = (id, crew, works = []) => ({ id, crew: crew ? { id: crew, lesson_id: 't3' } : null, works });
 test('teams: a team stands together where its member furthest back is, side by side', () => {
@@ -44,4 +44,12 @@ test('teams: a banner is always something to draw, and team XP ranks by the aver
   const ranked = rankTeams(board);
   assert.deepEqual(ranked.map((t) => [t.name, t.xp]), [['Fire Foxes', 40], ['Ari + Bea', 30]]);
   assert.equal(crewName([board[0], board[1]]), 'Ari + Bea');
+});
+
+test('teams: a shared project is offered only on a project, and the server agrees which', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { isProject } = await import('../js/curriculum/classroom.js');
+  const server = /const SHARE_LESSONS_ = (\[[^\]]*\]);/.exec(readFileSync(new URL('../gas/Code.gs', import.meta.url), 'utf8'))[1];
+  assert.deepEqual(JSON.parse(server.replace(/'/g, '"')), SHARE_LESSONS);
+  for (const id of SHARE_LESSONS) assert.ok(isProject([id]), id);
 });

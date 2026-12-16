@@ -1691,3 +1691,6 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .team-line.mine { box-shadow: 0 0 0 3px #ffd84a; }
 .team-you { margin-left: 8px; font-size: .7em; vertical-align: middle; }
 @media (max-width: 640px) { .team-line { grid-template-columns: 2em auto minmax(0, 1fr) auto; } .team-bar { display: none; } }
+.crew-share { border: 2px dashed var(--line); border-radius: 6px; padding: 8px 10px; }
+.crew-share summary { cursor: pointer; font-weight: 700; }
+.crew-shared { font-weight: 700; }

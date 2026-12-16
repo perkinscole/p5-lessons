@@ -74,7 +74,9 @@ export function createLocalStore() {
     const crews = db.crews = db.crews || {};
     const c = crews[id];
     delete crews[id];
-    if (c) { const rest = Object.keys(crews).filter((k) => crews[k].id === c.id); if (rest.length === 1) delete crews[rest[0]]; }
+    if (c) { const rest = Object.keys(crews).filter((k) => crews[k].id === c.id); rest.forEach((k) => { delete crews[k].share; }); if (rest.length === 1) delete crews[rest[0]]; }
+    // Leaving the team leaves a shared project the students made.
+    if (c) db.teams = (db.teams || []).map((t) => (t.made_by === 'students' && t.lesson_id === c.lesson_id && t.members.includes(id) ? { ...t, members: t.members.filter((m) => m !== id) } : t)).filter((t) => t.members.length > 1);
   };
   const teamUp = (asker, joiner, lessonId) => {
     const crews = db.crews = db.crews || {};
@@ -258,7 +260,7 @@ export function createLocalStore() {
       const id = readSession().id;
       const c = (db.crews || {})[id];
       const ask = (db.asks || {})[id];
-      return { crew_id: c ? c.id : '', lesson_id: c ? c.lesson_id : '', ask: ask ? { from: ask.from, name: (db.students.find((s) => s.id === ask.from) || {}).display_name || '', lesson_id: ask.lesson_id } : null,
+      return { share: null, shared: !!(c && (db.teams || []).some((t) => t.made_by === 'students' && t.lesson_id === c.lesson_id && t.members.includes(id))), crew_id: c ? c.id : '', lesson_id: c ? c.lesson_id : '', ask: ask ? { from: ask.from, name: (db.students.find((s) => s.id === ask.from) || {}).display_name || '', lesson_id: ask.lesson_id } : null,
         asked: Object.keys(db.asks || {}).filter((k) => db.asks[k].from === id) };
     },
     async nameCrew(name, banner) {
@@ -270,6 +272,24 @@ export function createLocalStore() {
       return next;
     },
     async leaveCrew() { leaveCrew(readSession().id); save(); return true; },
+    async shareCrew(lead) {
+      const id = readSession().id;
+      const crews = db.crews = db.crews || {};
+      const mine = crews[id];
+      if (!mine) throw new Error('You are not on a team.');
+      if (mine.lesson_id !== 'c6') throw new Error('Only a project can be shared.');
+      const ids = Object.keys(crews).filter((k) => crews[k].id === mine.id);
+      if (!lead) { ids.forEach((k) => { delete crews[k].share; }); save(); return { shared: false }; }
+      if (!ids.includes(lead)) throw new Error('Pick someone on your team.');
+      if (ids.some((k) => teamOf(k, mine.lesson_id))) throw new Error('Someone on your team is already in a group for this lesson.');
+      ids.forEach((k) => { if (k === id || crews[k].share === lead) crews[k].share = lead; else delete crews[k].share; });
+      // The demo has nobody at the other computers, so teammates say yes.
+      ids.forEach((k) => { crews[k].share = lead; });
+      ids.forEach((k) => { delete crews[k].share; });
+      db.teams = [...(db.teams || []), { id: uid(), class_id: mine.class_id || (db.students.find((s) => s.id === id) || {}).class_id, lesson_id: mine.lesson_id, members: [lead, ...ids.filter((k) => k !== lead)], driver_id: '', driver_until: 0, blame: {}, started: false, doc_at: '', created_at: now(), holders: {}, made_by: 'students' }];
+      save();
+      return { shared: true };
+    },
     async crewAdmin(classId, act) {
       const crews = db.crews = db.crews || {};
       const inClass = (k) => (db.students.find((s) => s.id === k) || {}).class_id === classId;
@@ -600,9 +620,9 @@ export function createLocalStore() {
       if (opts.beat) { for (const hold of Object.values(team.holders || {})) if (hold.id === sid && hold.until > Date.now()) hold.until = Date.now() + 180000; save(); }
       const lead = db.students.find((s) => s.id === team.members[0]);
       const mine = (db.contributions || []).find((c) => c.team_id === team.id && c.student_id === sid);
-      const view = { id: team.id, lesson_id: lessonId, started: team.started, doc_at: team.doc_at, holders: demoHolders(team), lead_path: lead?.path || null, my_note: mine?.note || '', members: team.members.map((id) => ({ id, display_name: db.students.find((s) => s.id === id)?.display_name || '' })) };
+      const view = { made_by: team.made_by || '', id: team.id, lesson_id: lessonId, started: team.started, doc_at: team.doc_at, holders: demoHolders(team), lead_path: lead?.path || null, my_note: mine?.note || '', members: team.members.map((id) => ({ id, display_name: db.students.find((s) => s.id === id)?.display_name || '' })) };
       if (opts.stamp && opts.stamp === team.doc_at) return { ...view, same: true };
-      const byMember = team.members.map((id) => db.works.find((w) => w.student_id === id && w.lesson_id === lessonId)).find((w) => w?.code);
+      const byMember = (team.made_by === 'students' && !team.started ? team.members.slice(0, 1) : team.members).map((id) => db.works.find((w) => w.student_id === id && w.lesson_id === lessonId)).find((w) => w?.code);
       const prev = !byMember && lead && prevByPath?.[lead.path] && db.works.find((w) => w.student_id === lead.id && w.lesson_id === prevByPath[lead.path]);
       const source = byMember || prev;
       return { ...view, doc: source ? clone({ code: source.code, assets: source.assets || {}, files: source.files || {} }) : null };
