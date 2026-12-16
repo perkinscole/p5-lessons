@@ -1274,3 +1274,15 @@ test('the Arcade champion is the most-liked game once it has a few likes', async
   const { TEACHER_BADGES } = await import('../js/game/rules.js');
   assert.ok(TEACHER_BADGES.some((b) => b.id === 'arcade-champ') && TEACHER_BADGES.some((b) => b.id === 'class-champ'));
 });
+
+test('the editor\'s function list finds every function in every finished game', async () => {
+  const { outlineOf, buildSolution, allLessons } = await import('../js/curriculum/engine.js');
+  const list = outlineOf(['let x = 1;', 'function setup() {', '}', '// function hidden() {', 'async function load (a, b) {}', 'const spin = (n) => {', 'let hop = function (h) {', 'const twice = n => n * 2;', '/* function gone() {', 'function alsoGone() {} */', '  function inner(q){', 'if (function_call(x)) {}', 'function half('].join('\n'));
+  assert.deepEqual(list.map((f) => `${f.name}@${f.line}(${f.params})`), ['setup@2()', 'load@5(a, b)', 'spin@6(n)', 'hop@7(h)', 'twice@8()', 'inner@11(q)', 'half@13()']);
+  assert.deepEqual(outlineOf(''), []);
+  for (const path of ['platformer', 'adventure', 'arcade', 'mind']) {
+    const names = outlineOf(buildSolution('c6', path)).map((f) => f.name);
+    for (const need of ['setup', 'draw', 'playGame', 'resetGame']) assert.ok(names.includes(need), `${path}: ${need} is in the list`);
+  }
+  assert.ok(allLessons().length > 0);
+});

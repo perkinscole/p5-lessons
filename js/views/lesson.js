@@ -1,7 +1,7 @@
 // The workspace: lesson steps on the left, code in the middle, the running game on the right.
 import { h, clear, md, toast, attempt, modal, debounce, confirmBox } from '../ui.js';
 import { app, go, noticeWorks, render } from '../main.js';
-import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode, applyEdit, tilesFor, mixTiles } from '../curriculum/engine.js';
+import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode, applyEdit, tilesFor, mixTiles, outlineOf } from '../curriculum/engine.js';
 import { checksFor } from '../curriculum/checks.js';
 import { explainError, warnings } from '../game/debug.js';
 import { ratingBox, confusingButton, helpBox } from './feedback.js';
@@ -469,6 +469,45 @@ export async function viewLesson(main, id, previewPath) {
         h('h2', 'New code file'), input, h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Cancel'), h('button.btn.primary', { type: 'submit' }, 'Create')));
     });
   }
+  // Jump to a function. The teacher asked for this once games grew long: a list of the functions in
+  // every file of the project, and a press takes the editor there. Made fresh each time it opens.
+  const jumpList = h('div.jump-list');
+  const jumpMenu = h('details.jump-menu', { ontoggle: () => { if (jumpMenu.open) drawJump(); } },
+    h('summary.btn.small', { title: 'See the functions in your code and jump to one' }, 'ƒ Functions'), jumpList);
+  const jumpTo = (name, line) => {
+    jumpMenu.open = false;
+    if (name !== activeFile) openFile(name);
+    const at = line - 1;
+    cm.setCursor({ line: at, ch: 0 });
+    // Put the function near the top of the editor, not at its very bottom edge.
+    cm.scrollTo(null, Math.max(0, cm.charCoords({ line: at, ch: 0 }, 'local').top - 40));
+    const doc = cm.getDoc();
+    doc.addLineClass(at, 'background', 'jump-line');
+    setTimeout(() => doc.removeLineClass(at, 'background', 'jump-line'), 1600);
+    cm.focus();
+  };
+  function drawJump() {
+    const names = [MAIN, ...extraDocs.keys()];
+    const here = cm.getCursor().line + 1;
+    const groups = names.map((name) => ({ name, fns: outlineOf(docFor(name).getValue()) }));
+    const none = groups.every((g) => !g.fns.length);
+    clear(jumpList).append(...[
+      h('button.jump-item.jump-top', { type: 'button', onclick: () => jumpTo(activeFile, 1) }, '⤒ Top of the file'),
+      none && h('p.muted.small', 'No functions yet. A function starts with the word function.'),
+      ...groups.filter((g) => g.fns.length).flatMap((g) => [
+        names.length > 1 && h('p.jump-file', { translate: 'no' }, g.name),
+        ...g.fns.map((f, i) => {
+          const next = g.fns[i + 1];
+          const inside = g.name === activeFile && here >= f.line && (!next || here < next.line);
+          return h('button.jump-item', { type: 'button', class: inside ? 'on' : '', translate: 'no', title: inside ? 'Your cursor is in this function' : null, onclick: () => jumpTo(g.name, f.line) },
+            h('code', `${f.name}(${f.params})`), h('span.jump-line-no', `line ${f.line}`));
+        }),
+      ]),
+    ].filter(Boolean));
+  }
+  const closeJump = (e) => { if (jumpMenu.open && !jumpMenu.contains(e.target)) jumpMenu.open = false; };
+  document.addEventListener('click', closeJump);
+
   function drawFileBar() {
     const names = [MAIN, ...extraDocs.keys()];
     clear(fileBar).append(...[
@@ -482,6 +521,7 @@ export async function viewLesson(main, id, previewPath) {
           markDirty();
           run();
         } }, '×')))),
+      jumpMenu,
       Object.keys(assets).length > 0 && h('div.file-assets', Object.keys(assets).map((name) => h('button.file-asset', { title: `SPRITES.${name}`, 'aria-label': `Image ${name}`, onclick: openPicker }, h('img', { src: assets[name], alt: '' }), name))),
       !locked && h('div.file-actions',
         h('button.btn.small', { onclick: newFileDialog }, '+ Code file'),
@@ -1395,6 +1435,7 @@ export async function viewLesson(main, id, previewPath) {
   const teamTimer = team ? setInterval(() => { if (!document.hidden) pollTeam(); }, 15000) : null;
   app.cleanup = async () => {
     if (stuck) stuck.stop();
+    document.removeEventListener('click', closeJump);
     clearInterval(teamTimer);
     clearInterval(nudgeTimer);
     ['pointerdown', 'keydown', 'wheel'].forEach((ev) => window.removeEventListener(ev, active, true));

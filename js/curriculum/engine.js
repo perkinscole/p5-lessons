@@ -193,6 +193,29 @@ export function placedView(src, step) {
  * code on screen. One list of tiles for each line that has code: a command keeps its "(", a number
  * keeps its comma, and a comment is one tile. Joined with no spaces they spell the line.
  */
+/**
+ * The functions in a file, for the editor's jump list: [{ name, line, params }] with line counted
+ * from 1. Written `function name(...)` or `const name = (...) =>` / `= function`. It reads a line
+ * at a time, so half-typed code still gives a list. A line inside a comment block is left out.
+ */
+export function outlineOf(src) {
+  const out = [];
+  let inBlock = false;
+  String(src || '').split('\n').forEach((raw, i) => {
+    let line = raw;
+    if (inBlock) { const end = line.indexOf('*/'); if (end < 0) return; line = line.slice(end + 2); inBlock = false; }
+    line = line.replace(/\/\*.*?\*\//g, '');
+    const open = line.indexOf('/*');
+    if (open >= 0) { inBlock = true; line = line.slice(0, open); }
+    line = line.replace(/\/\/.*$/, '');
+    const m = /^\s*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)?/.exec(line)
+      || /^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?(?:function\b[^(]*)?\(([^)]*)\)\s*(?:=>|\{)/.exec(line)
+      || /^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?()[A-Za-z_$][\w$]*\s*=>/.exec(line);
+    if (m) out.push({ name: m[1], line: i + 1, params: (m[2] || '').trim() });
+  });
+  return out;
+}
+
 export function tilesFor(code) {
   return String(code || '').split('\n').filter((line) => line.trim()).map((line) => {
     const indent = line.match(/^\s*/)[0];
