@@ -180,6 +180,7 @@ export function createServer({ owner = 'teacher@school.test', bound = true, code
       get: (k) => { const hit = cacheStore.get(k); return hit && hit.until > Date.now() ? hit.value : null; },
       put: (k, v, seconds = 600) => { if (String(v).length > 100000) throw new Error('Argument too large: value'); cacheStore.set(k, { value: String(v), until: Date.now() + seconds * 1000 }); },
       remove: (k) => { cacheStore.delete(k); },
+      removeAll: (keys) => { keys.forEach((k) => cacheStore.delete(k)); },
       getAll: (keys) => Object.fromEntries(keys.map((k) => [k, cacheStore.get(k)]).filter(([, hit]) => hit && hit.until > Date.now()).map(([k, hit]) => [k, hit.value])),
       putAll: (values, seconds = 600) => { for (const [k, v] of Object.entries(values)) cacheStore.set(k, { value: String(v), until: Date.now() + seconds * 1000 }); },
     }) },

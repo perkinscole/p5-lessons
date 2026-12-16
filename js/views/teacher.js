@@ -1,6 +1,7 @@
 // Teacher screens: classes, roster, gradebook, reviewing work, and browsing lessons.
 import { buildClassFile } from '../curriculum/classfile.js';
 import { effortOf, worthALook } from '../curriculum/effort.js';
+import { teamsTab } from './crew.js';
 import { h, clear, toast, attempt, modal, confirmBox, download, md, later, loading } from '../ui.js';
 import { TEACHER_DISPLAY } from '../settings.js';
 import { app, go, render } from '../main.js';
@@ -460,6 +461,7 @@ export async function viewClass(main, classId, tabParam) {
     ['grades', () => (waiting() ? `✅ Grades (${waiting()} to review)` : '✅ Grades'), () => gradebookTab(cls, students, works)],
     ['roster', () => `🧑‍🎓 Roster (${students.length})`, () => rosterTab(cls, students, board, refresh)],
     ['groups', () => '👥 Groups', () => groupsTab(cls, students, refresh)],
+    ['teams', () => '🚩 Teams students pick', () => teamsTab(cls, board, refresh)],
     ['feedback', () => '💬 Feedback', () => feedbackTab(cls, students)],
     ['send', () => '📤 Classroom grades and assignments', () => sendGradesTab(cls, refresh)],
     ['assignments', () => '📚 Classroom work', () => assignmentsTab(cls)],

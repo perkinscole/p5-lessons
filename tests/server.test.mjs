@@ -1646,38 +1646,79 @@ test('the most-liked game makes its maker a champion, who keeps the badge for go
   assert.equal(server.sheets.get('Awards').grid.length, 5);
 });
 
-test('teams students pick: classmates only, three at most, and a team of one ends', () => {
+test('teams students pick: ask and accept, classmates only, three at most, and a team of one ends', () => {
   const { server, teacher, ari, bea, zed, cls, clsB, ids, other } = setup();
   teacher('addStudents', cls.id, ['Cam R, cam@school.test', 'Dee L, dee@school.test']);
   const all = Object.fromEntries(teacher('listStudents', cls.id).map((s) => [s.display_name, s.id]));
   const zedId = other('listStudents', clsB.id)[0].id;
-  const crewOf = (name) => (teacher('classBoard', cls.id).find((s) => s.display_name === name) || {}).crew;
-  denied(() => ari('joinCrew', 't3', zedId));
-  denied(() => zed('joinCrew', 't3', ids[ARI]));
-  denied(() => ari('joinCrew', 't3', ids[ARI]));
-  denied(() => ari('joinCrew', '../x', ids[BEA]));
-  denied(() => teacher('joinCrew', 't3', ids[BEA]));
-  assert.equal(crewOf('Ari M'), null);
-  ari('joinCrew', 't3', ids[BEA]);
-  assert.equal(crewOf('Ari M').lesson_id, 't3');
-  assert.equal(crewOf('Ari M').id, crewOf('Bea T').id);
-  // A third joins the team that is there; a fourth is told it is full.
   const cam = server.as('cam@school.test');
   const dee = server.as('dee@school.test');
-  cam('joinCrew', 't3', ids[ARI]);
+  const crewOf = (name) => (teacher('classBoard', cls.id).find((s) => s.display_name === name) || {}).crew;
+  denied(() => ari('askCrew', 't3', zedId));
+  denied(() => zed('askCrew', 't3', ids[ARI]));
+  denied(() => ari('askCrew', 't3', ids[ARI]));
+  denied(() => ari('askCrew', '../x', ids[BEA]));
+  denied(() => teacher('askCrew', 't3', ids[BEA]));
+  // Asking puts nobody on a team: the classmate has to say yes.
+  assert.deepEqual(bea('myCrew'), { crew_id: '', lesson_id: '', ask: null, asked: [] });
+  assert.deepEqual(ari('askCrew', 't3', ids[BEA]), { asked: true });
+  assert.equal(crewOf('Bea T'), null);
+  assert.deepEqual(bea('myCrew').ask, { from: ids[ARI], name: 'Ari M', lesson_id: 't3' });
+  assert.deepEqual(ari('myCrew').asked, [ids[BEA]]);
+  // One invitation at a time, and saying no leaves both alone.
+  denied(() => cam('askCrew', 't3', ids[BEA]));
+  assert.deepEqual(bea('answerCrew', false), { joined: false });
+  assert.equal(crewOf('Ari M'), null);
+  assert.equal(bea('myCrew').ask, null);
+  assert.deepEqual(ari('myCrew').asked, []);
+  assert.deepEqual(bea('answerCrew', true), { joined: false }, 'nothing to say yes to');
+  // Yes makes the team.
+  ari('askCrew', 't3', ids[BEA]);
+  assert.deepEqual(bea('answerCrew', true), { joined: true });
+  assert.equal(crewOf('Ari M').lesson_id, 't3');
+  assert.equal(crewOf('Ari M').id, crewOf('Bea T').id);
+  assert.equal(bea('myCrew').crew_id, crewOf('Bea T').id);
+  // Asking someone who asked you is a yes. A third joins the team that is there.
+  cam('askCrew', 't3', ids[ARI]);
+  assert.deepEqual(ari('askCrew', 't3', all['Cam R']), { joined: true });
   assert.equal(crewOf('Cam R').id, crewOf('Ari M').id);
-  denied(() => dee('joinCrew', 't3', ids[BEA]));
-  denied(() => bea('joinCrew', 't3', all['Dee L']));
+  // A fourth cannot get in, whoever asks.
+  dee('askCrew', 't3', ids[BEA]);
+  denied(() => bea('answerCrew', true));
   assert.equal(crewOf('Dee L'), null);
+  // A name and banner belong to the whole team; a stranger's markup does not get through.
+  denied(() => dee('nameCrew', 'Loners', 'b1-1-1'));
+  assert.deepEqual(bea('nameCrew', '  <b>Fire</b>   Foxes!!  =2+2', 'b3-1-12'), { name: 'bFireb Foxes!! 22', banner: 'b3-1-12' });
+  assert.deepEqual(bea('nameCrew', 'Fire Foxes', '=HYPERLINK'), { name: 'Fire Foxes', banner: '' });
+  bea('nameCrew', 'Fire Foxes', 'b3-1-12');
+  assert.equal(crewOf('Cam R').name, 'Fire Foxes');
+  assert.equal(crewOf('Ari M').banner, 'b3-1-12');
   // Leaving a team of three leaves a pair; leaving a pair ends the team for both.
   cam('leaveCrew');
   assert.equal(crewOf('Cam R'), null);
   assert.equal(crewOf('Ari M').id, crewOf('Bea T').id);
-  // A team for another lesson replaces the old one, and the partner left alone is let go.
-  ari('joinCrew', 't4', all['Dee L']);
-  assert.equal(crewOf('Ari M').lesson_id, 't4');
-  assert.equal(crewOf('Bea T'), null);
-  dee('leaveCrew');
-  assert.equal(crewOf('Ari M'), null);
+  // The teacher: only their own class; rename, take one out, break up, and switch teams off.
+  denied(() => other('crewAdmin', cls.id, { action: 'all' }));
+  denied(() => ari('crewAdmin', cls.id, { action: 'all' }));
+  denied(() => teacher('crewAdmin', clsB.id, { action: 'all' }));
+  teacher('crewAdmin', cls.id, { action: 'rename', crew_id: crewOf('Ari M').id, name: '' });
+  assert.equal(crewOf('Bea T').name, '');
+  dee('askCrew', 't3', ids[ARI]);
+  ari('answerCrew', true);
+  teacher('crewAdmin', cls.id, { action: 'remove', student_id: all['Dee L'] });
   assert.equal(crewOf('Dee L'), null);
+  assert.ok(crewOf('Ari M'));
+  teacher('crewAdmin', cls.id, { action: 'break', crew_id: crewOf('Ari M').id });
+  assert.equal(crewOf('Ari M'), null);
+  assert.equal(ari('myCrew').crew_id, '');
+  denied(() => other('setTeamsOpen', cls.id, false));
+  teacher('setTeamsOpen', cls.id, false);
+  denied(() => ari('askCrew', 't3', ids[BEA]));
+  assert.equal(ari('session').class.teams, 'off');
+  teacher('setTeamsOpen', cls.id, true);
+  // A team for another lesson replaces the old one.
+  ari('askCrew', 't3', ids[BEA]); bea('answerCrew', true);
+  ari('askCrew', 't4', all['Dee L']); dee('answerCrew', true);
+  assert.equal(crewOf('Ari M').lesson_id, 't4');
+  assert.equal(crewOf('Bea T'), null, 'the partner left alone is let go');
 });

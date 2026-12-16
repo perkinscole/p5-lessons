@@ -69,6 +69,23 @@ function seed() {
 
 export function createLocalStore() {
   let db;
+  // Teams students pick (see askCrew below).
+  const leaveCrew = (id) => {
+    const crews = db.crews = db.crews || {};
+    const c = crews[id];
+    delete crews[id];
+    if (c) { const rest = Object.keys(crews).filter((k) => crews[k].id === c.id); if (rest.length === 1) delete crews[rest[0]]; }
+  };
+  const teamUp = (asker, joiner, lessonId) => {
+    const crews = db.crews = db.crews || {};
+    const on = (id) => (crews[id] && crews[id].lesson_id === lessonId ? crews[id] : null);
+    const size = (id) => Object.values(crews).filter((c) => c.id === id).length;
+    const theirs = on(asker.id); const mine = on(joiner.id);
+    if (theirs && mine && theirs.id === mine.id) return;
+    if (theirs) { if (size(theirs.id) >= 3) throw new Error('That team is full. A team is 2 or 3 people.'); leaveCrew(joiner.id); crews[joiner.id] = { ...theirs }; }
+    else if (mine) { if (size(mine.id) >= 3) throw new Error('Your team is full. A team is 2 or 3 people.'); leaveCrew(asker.id); crews[asker.id] = { ...mine }; }
+    else { const id = uid(); leaveCrew(asker.id); leaveCrew(joiner.id); crews[asker.id] = { id, lesson_id: lessonId, name: '', banner: '' }; crews[joiner.id] = { id, lesson_id: lessonId, name: '', banner: '' }; }
+  };
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (_) { db = null; }
   if (!db) db = seed();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { console.warn('Could not save demo data', e); } };
@@ -211,30 +228,62 @@ export function createLocalStore() {
       const helper = row && row.helper_id ? db.students.find((s) => s.id === row.helper_id) : null;
       return { open: !!row, helper: helper ? helper.display_name : '' };
     },
-    // Teams students pick for themselves: { studentId: { id, lesson_id } }. The same rules as the server.
-    async joinCrew(lessonId, mateId) {
+    // Teams students pick for themselves: db.crews is { studentId: { id, lesson_id, name, banner } } and
+    // db.asks is { studentId: { from, lesson_id, at } }. The same rules as the server.
+    async askCrew(lessonId, mateId) {
       const me = db.students.find((s) => s.id === readSession().id);
       const mate = db.students.find((s) => s.id === mateId);
       if (!me || !mate || mate.id === me.id || mate.class_id !== me.class_id) throw new Error('That student is not in your class.');
+      if ((db.classes.find((c) => c.id === me.class_id) || {}).teams === 'off') throw new Error('Your teacher has turned teams off for now.');
+      const asks = db.asks = db.asks || {};
+      const live = (a) => !!a && Date.now() - a.at < 15 * 60000;
+      if (live(asks[me.id]) && asks[me.id].from === mate.id && asks[me.id].lesson_id === lessonId) { delete asks[me.id]; teamUp(mate, me, lessonId); save(); return { joined: true }; }
+      if (live(asks[mate.id]) && asks[mate.id].from !== me.id) throw new Error(`${mate.display_name} has another invitation to answer first.`);
+      asks[mate.id] = { from: me.id, lesson_id: lessonId, at: Date.now() };
+      save();
+      // The demo has nobody at the other computer, so a classmate says yes after a moment.
+      setTimeout(() => { if (db.asks && db.asks[mate.id] && db.asks[mate.id].from === me.id) { delete db.asks[mate.id]; try { teamUp(me, mate, lessonId); } catch (_) { /* Full. */ } save(); } }, 2500);
+      return { asked: true };
+    },
+    async answerCrew(yes) {
+      const me = db.students.find((s) => s.id === readSession().id);
+      const ask = (db.asks || {})[me.id];
+      if (!ask) return { joined: false };
+      delete db.asks[me.id];
+      if (yes) teamUp(db.students.find((s) => s.id === ask.from), me, ask.lesson_id);
+      save();
+      return { joined: !!yes };
+    },
+    async myCrew() {
+      const id = readSession().id;
+      const c = (db.crews || {})[id];
+      const ask = (db.asks || {})[id];
+      return { crew_id: c ? c.id : '', lesson_id: c ? c.lesson_id : '', ask: ask ? { from: ask.from, name: (db.students.find((s) => s.id === ask.from) || {}).display_name || '', lesson_id: ask.lesson_id } : null,
+        asked: Object.keys(db.asks || {}).filter((k) => db.asks[k].from === id) };
+    },
+    async nameCrew(name, banner) {
+      const c = (db.crews || {})[readSession().id];
+      if (!c) throw new Error('You are not on a team.');
+      const next = { name: String(name || '').replace(/[^\p{L}\p{N} '!&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18), banner: /^b\d-\d-\d{1,2}$/.test(banner || '') ? banner : '' };
+      Object.values(db.crews).filter((x) => x.id === c.id).forEach((x) => Object.assign(x, next));
+      save();
+      return next;
+    },
+    async leaveCrew() { leaveCrew(readSession().id); save(); return true; },
+    async crewAdmin(classId, act) {
       const crews = db.crews = db.crews || {};
-      const at = (id) => (crews[id] && crews[id].lesson_id === lessonId ? crews[id].id : '');
-      const size = (id) => Object.values(crews).filter((c) => c.id === id).length;
-      const leave = (id) => { const c = crews[id]; delete crews[id]; if (c) { const rest = Object.keys(crews).filter((k) => crews[k].id === c.id); if (rest.length === 1) delete crews[rest[0]]; } };
-      const mine = at(me.id); const theirs = at(mate.id);
-      if (mine && mine === theirs) return true;
-      if (theirs) { if (size(theirs) >= 3) throw new Error('That team is full. A team is 2 or 3 people.'); leave(me.id); crews[me.id] = { id: theirs, lesson_id: lessonId }; }
-      else if (mine) { if (size(mine) >= 3) throw new Error('Your team is full. A team is 2 or 3 people.'); leave(mate.id); crews[mate.id] = { id: mine, lesson_id: lessonId }; }
-      else { const id = uid(); leave(me.id); leave(mate.id); crews[me.id] = { id, lesson_id: lessonId }; crews[mate.id] = { id, lesson_id: lessonId }; }
+      const inClass = (k) => (db.students.find((s) => s.id === k) || {}).class_id === classId;
+      if (act.action === 'remove') leaveCrew(act.student_id);
+      else if (act.action === 'rename') Object.values(crews).filter((x) => x.id === act.crew_id).forEach((x) => { x.name = String(act.name || '').slice(0, 18); });
+      else Object.keys(crews).filter((k) => inClass(k) && (act.action === 'all' || crews[k].id === act.crew_id)).forEach((k) => delete crews[k]);
       save();
       return true;
     },
-    async leaveCrew() {
-      const crews = db.crews = db.crews || {};
-      const c = crews[readSession().id];
-      delete crews[readSession().id];
-      if (c) { const rest = Object.keys(crews).filter((k) => crews[k].id === c.id); if (rest.length === 1) delete crews[rest[0]]; }
+    async setTeamsOpen(id, open) {
+      const c = db.classes.find((x) => x.id === id);
+      c.teams = open ? '' : 'off';
       save();
-      return true;
+      return !!open;
     },
     async helpBoard() {
       const me = db.students.find((s) => s.id === readSession().id);
@@ -532,7 +581,7 @@ export function createLocalStore() {
 
     classBoard: async (classId) => db.students.filter((s) => s.class_id === classId).sort((a, b) => a.display_name.localeCompare(b.display_name)).map((s) => ({
       id: s.id, display_name: s.display_name, avatar: clone(s.avatar), path: s.path, game_name: s.game_name, wizard: !!(s.extras && s.extras.wizard), crew: (db.crews || {})[s.id] || null,
-      works: db.works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, status: w.status, step_at: w.step_at || 0, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
+      works: db.works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, status: w.status, step_at: w.step_at || 0, checks_passed: w.checks_passed || 0, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
       awards: db.awards.filter((a) => a.student_id === s.id).map((a) => ({ badge_id: a.badge_id, note: a.note, created_at: a.created_at })),
       sprites_shared: db.sprites.filter((sp) => sp.student_id === s.id && sp.published).length,
       rated: (db.ratings || []).filter((r) => r.student_id === s.id).length,

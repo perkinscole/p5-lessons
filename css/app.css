@@ -1635,7 +1635,6 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .pj-world3d .pj-person.past-due:not(.needs-help) span { border-color: #ff8a93; box-shadow: 0 0 0 max(1px, calc(var(--ph) * .02)) var(--due-late); }
 .pj-other.past-due:not(.needs-help) { border-color: var(--due-late); background: var(--due-late-bg); }
 /* Teams students picked: a dot in the team's colour on each name, here and on the class display. */
-.pj-person.in-crew span::before { content: ''; display: inline-block; width: .7em; height: .7em; margin-right: .3em; border-radius: 50%; background: var(--crew); border: 1px solid #fff; vertical-align: -.05em; }
 .pj-world3d .pj-person.in-crew:not(.needs-help) span { border-color: var(--crew); }
 .crew-btn.on { border-color: var(--crew, var(--line)); box-shadow: inset 0 -4px 0 var(--crew, transparent); }
 .crew-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -1643,3 +1642,40 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .crew-row img { height: 40px; image-rendering: pixelated; }
 .crew-row .grow { flex: 1; min-width: 0; }
 .crew-mine { border-left: 8px solid var(--crew, var(--line)); }
+/* A team's banner: a little flag on a pole, in the team's colour and pattern, with its emblem. */
+.banner { --bw: 2.2em; position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--bw); height: calc(var(--bw) * .72); margin-left: calc(var(--bw) * .12); background: var(--bc); border: 2px solid #17122e; border-left-width: calc(var(--bw) * .1); clip-path: polygon(0 0, 100% 0, 86% 50%, 100% 100%, 0 100%); vertical-align: middle; flex: none; }
+.banner > i { font-style: normal; font-weight: 400; font-size: calc(var(--bw) * .4); line-height: 1; filter: drop-shadow(0 0 1px #fff); }
+.banner-stripe { background: linear-gradient(var(--bc) 0 34%, #fff 34% 66%, var(--bc) 66%); }
+.banner-split { background: linear-gradient(90deg, var(--bc) 0 50%, #17122e 50%); }
+.banner-chevron { background: linear-gradient(135deg, #fff 0 22%, var(--bc) 22% 78%, #fff 78%); }
+.banner.tiny { --bw: 1.25em; border-width: 1px; border-left-width: 2px; margin: 0 .25em 0 0; vertical-align: -.12em; }
+.pj-person .banner.tiny { --bw: 1.5em; clip-path: none; border: 1px solid #fff; border-radius: 2px; }
+.pj-person .banner.tiny > i { font-size: calc(var(--bw) * .52); filter: none; }
+.pj-teams { display: flex; flex-wrap: wrap; align-items: center; gap: .6vh 1.4vh; font-size: 1.9vh; }
+.pj-team { display: inline-flex; align-items: center; gap: .5vh; font-weight: 700; padding: .2vh 1vh .2vh .4vh; border: 2px solid var(--bc); border-radius: 999px; background: var(--card); }
+.banner.big { --bw: 5rem; }
+.banner.flag { --bw: 3.2em; }
+.crew-btn .banner.tiny { --bw: 1.5em; }
+.crew-btn.asked { animation: alert-pulse 1.4s ease-in-out infinite; border-color: var(--accent, #c8432b); }
+.crew-invite { border-color: var(--accent, #c8432b); }
+.crew-standard { align-items: center; gap: 14px; }
+.banner-edit { border: 2px solid var(--line); padding: 10px; border-radius: 6px; }
+.banner-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.banner-pick { min-width: 40px; height: 40px; padding: 2px 6px; background: var(--card); border: 2px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 1.2rem; display: inline-flex; align-items: center; justify-content: center; }
+.banner-pick.on { border-color: var(--ink); box-shadow: 0 0 0 3px #ffd84a; }
+.banner-pick .banner.tiny { --bw: 1.8rem; margin: 0; }
+.banner-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #17122e; }
+.team-card { border-left: 8px solid var(--bc); }
+.team-board { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.2vh; overflow: auto; flex: 1; min-height: 0; align-content: start; font-size: 2.4vh; }
+.team-line { display: grid; grid-template-columns: 2em auto minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 1.4vh; padding: .8vh 1.4vh; border: 2px solid var(--line); border-left: 1.2vh solid var(--bc); background: var(--card); border-radius: 6px; }
+.team-place { font-size: 1.4em; text-align: center; }
+.team-line:first-child .team-place::before { content: '🏆 '; font-size: .7em; }
+.team-who { display: grid; min-width: 0; }
+.team-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-mates { display: flex; flex-wrap: wrap; gap: 0 1.2vh; font-size: .7em; }
+.team-mates span { display: inline-flex; align-items: center; gap: .4vh; }
+.team-mates img { height: 2.6vh; image-rendering: pixelated; }
+.team-bar { height: 1.8vh; background: var(--paper-2); border: 2px solid var(--line); border-radius: 999px; overflow: hidden; }
+.team-bar i { display: block; height: 1.8vh; background: var(--bc); }
+.team-xp { white-space: nowrap; }
+.pj-world3d .pj-person.in-crew span { white-space: nowrap; max-width: none; display: inline-flex; align-items: center; }

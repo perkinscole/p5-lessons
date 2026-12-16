@@ -15,7 +15,8 @@ import { lessonSlots } from '../curriculum/classroom.js';
 import { helpCard } from './feedback.js';
 import { chime } from '../celebrate.js';
 import { classDue, dueInfo, pastDue } from '../curriculum/due.js';
-import { crewColors, crewOn, gatherCrews } from '../game/crew.js';
+import { crewColors, crewOn, gatherCrews, bannerOf, rankTeams } from '../game/crew.js';
+import { bannerEl, teamBoard } from './crew.js';
 
 // Students with an open "I'm stuck" request, so their character can wave on the display.
 let needsHelp = new Set();
@@ -200,13 +201,18 @@ const tintCrews = (board, lessonOf) => {
   const colors = crewColors(board);
   crewTint = new Map(board.filter((s) => s.crew && colors.has(s.crew.id) && crewOn(s, lessonOf(s))).map((s) => [s.id, colors.get(s.crew.id)]));
 };
+/** The teams on the trail right now, each named under its banner. */
+const teamsStrip = (board) => {
+  const here = rankTeams(board).filter((t) => t.members.some((s) => crewTint.has(s.id)));
+  return here.length ? h('div.pj-teams', h('strong', 'Teams:'), here.map((t) => h('span.pj-team', { style: `--bc:${t.banner.hex}`, translate: 'no' }, bannerEl(t.banner, '.tiny'), t.name))) : null;
+};
 const personChip = (s, stop, place) => {
   const asking = needsHelp.has(s.id);
   const late = lateOnes.has(s.id);
   return h('div.pj-person', { translate: 'no', 'data-id': s.id, 'data-stop': String(stop), 'data-place': String(place), class: `${asking ? 'needs-help' : ''} ${late ? 'past-due' : ''} ${crewTint.has(s.id) ? 'in-crew' : ''}`, title: late ? `${s.display_name}. ${lateTitle(s)}` : s.display_name, style: `${s.path ? `--road:${PATHS[s.path].color};` : ''}${crewTint.has(s.id) ? `--crew:${crewTint.get(s.id)}` : ''}` || null },
     // The size is given up front, so the layout is right before the picture has loaded.
     h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 3, { hand: asking }), width: 72, height: 48, alt: '' }),
-    h('span', late ? '⏰ ' : '', s.display_name),
+    h('span', crewTint.has(s.id) && bannerEl(bannerOf(s.crew), '.tiny'), late ? '⏰ ' : '', s.display_name),
     h('i.pj-lead', { hidden: true, 'aria-hidden': 'true' }),
     asking && h('b.pj-hand', { 'aria-label': 'asked for help' }, '✋'));
 };
@@ -293,6 +299,7 @@ function focusPanel(board, numbers, focus) {
     dueStrip(board),
     focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
     raceWorld(stops, at, busiest, `focus${numbers.join('.')}`),
+    teamsStrip(board),
     others.length > 0 && h('div.pj-others', h('strong', 'On other lessons:'),
       others.map(({ s, n }) => h('span.pj-other', { class: `${needsHelp.has(s.id) ? 'needs-help' : ''} ${lateOnes.has(s.id) ? 'past-due' : ''}`, title: lateOnes.has(s.id) ? lateTitle(s) : null }, h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), lateOnes.has(s.id) ? '⏰ ' : '', `${s.display_name} · ${n ? `Lesson ${n}` : getLesson(standingOn(s)).title}`))),
   );
@@ -342,6 +349,7 @@ function racePanel(board, lessons, focus, picked) {
     // with the finish at the top. The land is painted on the canvas, and the signs and characters
     // are placed over it by settle().
     raceWorld(stops, at, busiest, main.id),
+    teamsStrip(board),
     others.length > 0 && h('div.pj-others', h('strong', 'On other lessons:'),
       others.map((s) => h('span.pj-other', { class: `${needsHelp.has(s.id) ? 'needs-help' : ''} ${lateOnes.has(s.id) ? 'past-due' : ''}`, title: lateOnes.has(s.id) ? lateTitle(s) : null }, h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), lateOnes.has(s.id) ? '⏰ ' : '', `${s.display_name} · ${where(s)}`))),
   );
@@ -477,6 +485,9 @@ export async function viewProject(main, classId) {
     );
   }
 
+  // The team board takes the trail's place: every team under its banner, ranked by team XP.
+  let showTeams = false;
+  const teamsButton = h('button.btn.small', { hidden: true, onclick: () => { showTeams = !showTeams; draw(); } });
   const marksButton = h('button.btn.small', { hidden: true, title: 'Show or hide the clock on the name of each student who is past due', onclick: () => {
     try { localStorage.setItem(MARKS, marksOn() ? 'off' : 'on'); } catch (_) { toast('This browser would not keep that choice.'); }
     draw();
@@ -492,8 +503,11 @@ export async function viewProject(main, classId) {
     const picked = !!plan.lesson && !!getLesson(plan.lesson);
     const lessons = picked ? [found.find((l) => l.id === plan.lesson) || { id: plan.lesson, n: 0 }, ...found.filter((l) => l.id !== plan.lesson)] : found;
     const custom = plan.focus.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+    teamsButton.textContent = showTeams ? '🗺️ Back to the trail' : '🏆 Team board';
+    teamsButton.hidden = !showTeams && !board.some((s) => s.crew);
     clear(panels).append(
-      (plan.lessons || []).length ? focusPanel(board, plan.lessons, custom) : racePanel(board, lessons, custom, picked),
+      showTeams ? h('section.pj-panel.pj-race-panel', h('div.pj-race-head', h('h2', '🏆 Team board'), h('span.pj-sub', 'Team XP: what a team has earned on its lesson, shared between its members')), teamBoard(board))
+        : (plan.lessons || []).length ? focusPanel(board, plan.lessons, custom) : racePanel(board, lessons, custom, picked),
       questionPanel(lessons),
       h('section.pj-panel.pj-feed-panel', h('h2', 'Recent achievements'), achievements(board)),
       standardsPanel(lessons),
@@ -558,6 +572,7 @@ export async function viewProject(main, classId) {
       h('div.pj-controls',
         h('button.btn.small', { onclick: setup }, 'Set up today'),
         h('button.btn.small', { title: 'Play the help doorbell, to test the sound on this computer', 'aria-label': 'Test the help doorbell', onclick: () => chime('doorbell') }, '🔔'),
+        teamsButton,
         marksButton,
         h('button.btn.small', { onclick: fullScreen }, 'Full screen'),
         h('button.btn.small', { onclick: () => go(`/class/${classId}`) }, 'Exit')),

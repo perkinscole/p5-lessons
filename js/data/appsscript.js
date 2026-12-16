@@ -32,7 +32,7 @@ const FRESH_MS = 15000;
 const cache = new Map();
 let generation = 0;
 // Checked every few seconds, so they skip the cache both ways: never reused, and never clearing it.
-const LIVE = new Set(['helpRequests', 'myHelp', 'helpBoard', 'translate']);
+const LIVE = new Set(['helpRequests', 'myHelp', 'helpBoard', 'translate', 'myCrew']);
 const ONCE = new Set(['saveWork']);
 // Student view: a teacher's calls are run on the server as their pretend student.
 let preview = false;
@@ -69,7 +69,7 @@ const METHODS = [
   'submitDiagnostic', 'diagnosticResults', 'setDiagnostic',
   'listClasses', 'createClass', 'deleteClass', 'getClass', 'listStudents', 'addStudents', 'removeStudent', 'setStudentPath',
   'classBoard', 'classDue', 'updateProfile', 'myWorks', 'saveWork', 'submitWork', 'setShared', 'classWork', 'waitingWork', 'getWorkFull', 'saveGrade',
-  'getClassPlan', 'saveClassPlan', 'listGoogleCourses', 'importCourses', 'syncRosters', 'overdueList', 'sendOverdue', 'arcadeAll', 'arcadeGame', 'likeGame', 'joinCrew', 'leaveCrew', 'classroomWork', 'classAlerts', 'alertSummary', 'getPace', 'savePace', 'getDigest', 'setDigest', 'giveAward', 'setStudentExtras', 'giveXP', 'helpBoard', 'offerHelp', 'arcade', 'teacherUnshare', 'listSprites', 'mySprites', 'listSongs', 'mySongs', 'saveSong', 'deleteSong', 'teamFor', 'takeKeyboard', 'passKeyboard', 'listTeams', 'saveTeams', 'gradeSyncStatus', 'pushGrades', 'createAssignments', 'updateAssignments', 'setMusicOpen', 'setWorld', 'worldState', 'worldEnter', 'worldRun', 'worldGhosts', 'rateLesson', 'lessonRatings', 'flagStep', 'myFlags', 'askHelp', 'cancelHelp', 'myHelp', 'helpRequests', 'markHelped', 'saveSprite', 'deleteSprite', 'dataInfo', 'backupNow', 'dataSwitch', 'dataCombine', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'previewReset',
+  'getClassPlan', 'saveClassPlan', 'listGoogleCourses', 'importCourses', 'syncRosters', 'overdueList', 'sendOverdue', 'arcadeAll', 'arcadeGame', 'likeGame', 'askCrew', 'answerCrew', 'leaveCrew', 'nameCrew', 'myCrew', 'crewAdmin', 'setTeamsOpen', 'classroomWork', 'classAlerts', 'alertSummary', 'getPace', 'savePace', 'getDigest', 'setDigest', 'giveAward', 'setStudentExtras', 'giveXP', 'helpBoard', 'offerHelp', 'arcade', 'teacherUnshare', 'listSprites', 'mySprites', 'listSongs', 'mySongs', 'saveSong', 'deleteSong', 'teamFor', 'takeKeyboard', 'passKeyboard', 'listTeams', 'saveTeams', 'gradeSyncStatus', 'pushGrades', 'createAssignments', 'updateAssignments', 'setMusicOpen', 'setWorld', 'worldState', 'worldEnter', 'worldRun', 'worldGhosts', 'rateLesson', 'lessonRatings', 'flagStep', 'myFlags', 'askHelp', 'cancelHelp', 'myHelp', 'helpRequests', 'markHelped', 'saveSprite', 'deleteSprite', 'dataInfo', 'backupNow', 'dataSwitch', 'dataCombine', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'previewReset',
 ];
 
 // ml5 is about 4 MB and only changes when the app is redeployed, so each device keeps its own copy.

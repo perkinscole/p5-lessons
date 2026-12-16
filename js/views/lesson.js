@@ -1166,7 +1166,7 @@ export async function viewLesson(main, id, previewPath) {
     return info && info.kind !== 'later' ? h('span.due-tag', { class: `due-${info.kind}` }, info.label) : null;
   };
   // Team up: not for a group the teacher made (they share one project already) or Student view.
-  const crew = isStudent && !team && !app.session.preview && !approved ? crewControl(id, me, isProject([id])) : null;
+  const crew = isStudent && !team && !app.session.preview && !approved && me.cls.teams !== 'off' ? crewControl(id, me, isProject([id])) : null;
   const head = h('header.lesson-head');
   const drawHead = () => {
     const stage = stageOf(id);

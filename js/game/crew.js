@@ -2,8 +2,49 @@
 // tests can check it. A team is two or three classmates on the same lesson, each on their own
 // computer with their own work. The class display stands a team together.
 
+import { XP } from './rules.js';
+
 export const CREW_MAX = 3;
-const COLORS = ['#ff5d8f', '#33c1ff', '#ffb020', '#7bd651', '#b98cff', '#ff7a3d', '#2fd6b5', '#f5e663'];
+// A team's banner (its standard): a colour, a pattern and an emblem, kept as 'b<colour>-<pattern>-<emblem>'.
+// The emblems are plain symbols, never a real team's or a character's.
+export const BANNER_COLORS = ['#ff5d8f', '#33c1ff', '#ffb020', '#7bd651', '#b98cff', '#ff7a3d', '#2fd6b5', '#f5e663'];
+export const BANNER_PATTERNS = ['plain', 'stripe', 'split', 'chevron'];
+export const BANNER_MARKS = ['⭐', '⚡', '🔥', '🌙', '🍀', '🚀', '🐉', '👾', '🎯', '💎', '🦊', '🐙', '🌵', '🧊', '🎲', '🪐'];
+const COLORS = BANNER_COLORS;
+export const NAME_MAX = 18;
+
+/** A team's banner as numbers. A team that has not made one gets one from its id, so it is never blank. */
+export function bannerOf(crew) {
+  const m = /^b(\d)-(\d)-(\d{1,2})$/.exec((crew && crew.banner) || '');
+  let seed = 0;
+  for (const ch of String((crew && crew.id) || '')) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+  const pick = (n, len, shift) => (m ? Number(n) : (seed >>> shift)) % len;
+  const color = pick(m && m[1], BANNER_COLORS.length, 0);
+  return { color, hex: BANNER_COLORS[color], pattern: pick(m && m[2], BANNER_PATTERNS.length, 5), mark: pick(m && m[3], BANNER_MARKS.length, 9), made: !!m };
+}
+export const bannerText = (b) => `b${b.color}-${b.pattern}-${b.mark}`;
+/** What to call a team: its own name, or its members' names. */
+export const crewName = (members) => (members[0] && members[0].crew && members[0].crew.name) || members.map((s) => String(s.display_name).split(' ')[0]).join(' + ');
+
+/** XP one student has earned on one lesson: steps passed, handing it in and stretch goals. Never a grade. */
+export function lessonXP(student, lessonId) {
+  const w = (student.works || []).find((x) => x.lesson_id === lessonId);
+  if (!w) return 0;
+  let xp = Math.min(w.checks_passed || 0, 12) * XP.step;
+  if (w.status !== 'in_progress') xp += (w.auto_ok ? XP.submit : XP.submitUnchecked) + Math.min(w.stretch_done || 0, 3) * XP.stretch;
+  return xp;
+}
+/**
+ * Teams ranked by team XP: what its members have earned on the team's lesson, averaged, so a pair
+ * and a trio compare fairly. A tie keeps the order of names.
+ */
+export function rankTeams(board) {
+  return [...crewsOf(board).entries()].map(([id, members]) => {
+    const lesson_id = members[0].crew.lesson_id;
+    const each = members.map((s) => lessonXP(s, lesson_id));
+    return { id, lesson_id, members, name: crewName(members), banner: bannerOf(members[0].crew), each, xp: Math.round(each.reduce((a, b) => a + b, 0) / members.length) };
+  }).sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
+}
 
 /** A student's team for this lesson, or '' when they have none or it is for another lesson. */
 export const crewOn = (student, lessonId) => (student && student.crew && student.crew.lesson_id === lessonId ? student.crew.id : '');
@@ -20,10 +61,9 @@ export function crewsOf(board) {
   return out;
 }
 
-/** A colour for each team, the same on every screen: teams are numbered in the order of their ids. */
+/** Each team's colour: its banner's. */
 export function crewColors(board) {
-  const ids = [...crewsOf(board).keys()].sort();
-  return new Map(ids.map((id, i) => [id, COLORS[i % COLORS.length]]));
+  return new Map([...crewsOf(board).entries()].map(([id, members]) => [id, COLORS[bannerOf(members[0].crew).color]]));
 }
 
 /** Classmates a student could team up with on a lesson: on it now, not handed in, and not in a full team. */
