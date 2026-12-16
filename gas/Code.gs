@@ -131,7 +131,7 @@ function route_(me, routes, method, args) {
   }
 }
 
-const TEACHER_READS = new Set(['overdueList', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
+const TEACHER_READS = new Set(['overdueList', 'classDue', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
   'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'arcadeAll', 'arcadeGame', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
 const BOARD_WRITES = new Set(['updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
@@ -214,6 +214,7 @@ function wrote_(name, row, removed) {
     if (removed || !row || !row.email) whoEpoch_(true);
     else whoForget_(row.email);
   }
+  if (name === 'GradeSync') { try { CacheService.getScriptCache().remove(`due:${sheetId_}`); } catch (_) { /* It lapses in a few minutes. */ } }
   if (name === 'Teams') { try { CacheService.getScriptCache().remove(`teams_none:${sheetId_}`); } catch (_) { /* It lapses by itself. */ } }
 }
 
@@ -756,6 +757,25 @@ function buildBoard_(classId) {
     // How many lessons they rated (not what they said): rating earns a little XP.
     rated: ratings.filter((r) => r.student_id === s.id).length,
   }));
+}
+
+// Due dates for every class, by lesson number, as the teacher set them on the Assignments screen.
+// Students ask for this on every page, so the small GradeSync tab is read once and shared for a few
+// minutes; any write to GradeSync forgets it (wrote_). Only dates: never who has handed in what.
+function classDue_(me, classId) {
+  canViewClass_(me, classId);
+  let all = null;
+  const key = `due:${sheetId_}`;
+  try { const hit = CacheService.getScriptCache().get(key); if (hit) all = JSON.parse(hit); } catch (_) { /* Read it fresh. */ }
+  if (!all) {
+    all = {};
+    rows_('GradeSync').forEach((g) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(g.due || ''))) return;
+      (all[g.class_id] = all[g.class_id] || {})[g.lesson_id] = String(g.due);
+    });
+    try { const text = JSON.stringify(all); if (text.length < 90000) CacheService.getScriptCache().put(key, text, 300); } catch (_) { /* Only a shortcut. */ }
+  }
+  return all[classId] || {};
 }
 
 function arcade_(me, classId) {
@@ -2067,6 +2087,7 @@ const TEACHER_ROUTES = {
     update_('Students', { ...s, path: path || null });
   }),
   classBoard: classBoard_,
+  classDue: classDue_,
   // Work waiting for review in every class this teacher owns, for the Classes page. Three reads in
   // all, however many classes there are: asking classWork for each of ten classes made the page
   // wait on thirty or more reads and it stopped starting in time.
@@ -2885,6 +2906,7 @@ const STUDENT_ROUTES = {
   worldGhosts: worldGhosts_,
   libraryPart: libraryPart_,
   classBoard: classBoard_,
+  classDue: classDue_,
   arcade: arcade_,
   arcadeAll: arcadeAll_,
   arcadeGame: arcadeGame_,

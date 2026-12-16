@@ -541,6 +541,11 @@ test('named assignments are made ahead, and grades go to them scaled to their po
   // Made before anyone has been graded, with the teacher's name, points, and due date.
   const made = t('createAssignments', r.class_id, [item, { ...L6, title: 'Unit 2: First Fork', points: 12, due: '' }], { publish: true });
   assert.equal(made.created, 2);
+  // Due dates reach the class display and the class's own students, and nobody else. Dates only.
+  assert.deepEqual(t('classDue', r.class_id), { L1: '2030-01-15' });
+  assert.deepEqual(s('classDue', r.class_id), { L1: '2030-01-15' });
+  denied(() => s('classDue', 'another-class'));
+  denied(() => server.as(OTHER)('classDue', r.class_id));
   assert.equal(data.created[0].title, 'Hello, Canvas');
   assert.equal(data.created[0].state, 'PUBLISHED');
   assert.equal(data.created[0].maxPoints, 100);
@@ -1392,7 +1397,10 @@ test('Classroom assignments: descriptions, the topic, and bringing old ones up t
   assert.equal(partly.updated, 1);
   assert.match(partly.failed[0], /It Moves!/);
   // Each assignment can be given its own points and due date after it is made.
+  const dueBefore = t('classDue', r.class_id).L1;
   const own = t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 25, due: '2030-05-01' }]);
+  assert.notEqual(dueBefore, '2030-05-01');
+  assert.equal(t('classDue', r.class_id).L1, '2030-05-01', 'a changed date is not hidden by the remembered one');
   assert.equal(own.updated, 1);
   assert.equal(data.created[0].maxPoints, 25);
   assert.equal(data.created[0].description, 'Again.', 'the description was left alone');

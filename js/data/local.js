@@ -389,6 +389,11 @@ export function createLocalStore() {
       });
     },
     // The demo has no due dates in Classroom, so it shows one made-up reminder to try the screen with.
+    async classDue(classId) {
+      const out = {};
+      Object.entries(db.gradeSync || {}).forEach(([k, g]) => { const [c, key] = k.split('/'); if (c === classId && /^\d{4}-\d{2}-\d{2}$/.test(g.due || '')) out[key] = g.due; });
+      return out;
+    },
     async overdueList(classId) {
       const mates = db.students.filter((s) => s.class_id === classId).slice(0, 2);
       const sent = db.reminded || {};

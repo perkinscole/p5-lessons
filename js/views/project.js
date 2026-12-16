@@ -14,6 +14,7 @@ import { standingOn } from './map.js';
 import { lessonSlots } from '../curriculum/classroom.js';
 import { helpCard } from './feedback.js';
 import { chime } from '../celebrate.js';
+import { classDue, dueInfo } from '../curriculum/due.js';
 
 // Students with an open "I'm stuck" request, so their character can wave on the display.
 let needsHelp = new Set();
@@ -224,12 +225,31 @@ function raceWorld(stops, at, busiest, lessonId) {
  * lessons and one lesson's steps no longer show most of the room. Lessons are numbered as in the
  * gradebook, so one stretch covers the same lesson on every road.
  */
+// Due dates from the Assignments screen. The strip shows what is due and how many still have to hand
+// it in: red is past due, orange today, blue the next week. Names open only on a press, so the
+// projector shows counts and the teacher can still see who.
+let dueDates = {};
+const dueTag = (info) => (info && info.kind !== 'later' ? h('span.due-tag', { class: `due-${info.kind}` }, info.label) : null);
+const dueOfLesson = (id) => { const slot = lessonSlots.all.find((x) => x.ids.includes(id)); return slot ? dueInfo(dueDates[slot.key]) : null; };
+function dueStrip(board) {
+  const rows = classDue(dueDates, board);
+  if (!rows.length) return null;
+  return h('div.pj-due', h('strong', '⏰ Due dates'), rows.map((r) => h('button.pj-due-row', {
+    class: `due-${r.info.kind}`, type: 'button', title: r.left.length ? 'See who still has to hand it in' : 'Everyone has handed it in',
+    onclick: () => modal((close) => h('div.stack',
+      h('h2', `Lesson ${r.slot.n}: ${r.slot.title}`),
+      h('p', h('span.due-tag', { class: `due-${r.info.kind}` }, r.info.label)),
+      r.left.length ? [h('p.muted', `${r.left.length} still to hand it in:`), h('ul.due-names', { translate: 'no' }, r.left.map((s) => h('li', s.display_name)))] : h('p', 'Everyone has handed it in.'),
+      h('div.row.end', h('button.btn.primary', { onclick: close }, 'Done')))),
+  }, h('b', `${r.slot.n} · ${r.slot.title}`), h('span.due-tag', r.info.label), h('span.pj-due-left', r.left.length ? `${r.left.length} to hand in` : '✓ all in'))));
+}
+
 function focusPanel(board, numbers, focus) {
   const slots = lessonSlots().filter((x) => numbers.includes(x.n));
   const first = slots[0].n; const last = slots[slots.length - 1].n;
   const stops = [
     { key: 'start', mark: '▶', label: 'Earlier lessons' },
-    ...slots.map((x, i) => ({ key: i, mark: String(x.n), label: x.title })),
+    ...slots.map((x, i) => { const d = dueInfo(dueDates[x.key]); return { key: i, mark: String(x.n), label: d && d.kind !== 'later' ? `${x.title} · ${d.label}` : x.title }; }),
     { key: 'finish', mark: '🏁', label: 'Further on' },
   ];
   const at = new Map(stops.map((st) => [st.key, []]));
@@ -250,6 +270,7 @@ function focusPanel(board, numbers, focus) {
     h('div.pj-race-head',
       h('h2', `Today: ${range}`),
       h('span.pj-sub', `${here} on these lessons · ${at.get('start').length} earlier · ${at.get('finish').length} further on`)),
+    dueStrip(board),
     focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
     raceWorld(stops, at, busiest, `focus${numbers.join('.')}`),
     others.length > 0 && h('div.pj-others', h('strong', 'On other lessons:'),
@@ -289,8 +310,9 @@ function racePanel(board, lessons, focus, picked) {
   };
   return h('section.pj-panel.pj-race-panel',
     h('div.pj-race-head',
-      h('h2', `Today: ${lesson.title}`),
+      h('h2', `Today: ${lesson.title}`, ' ', dueTag(dueOfLesson(main.id))),
       h('span.pj-sub', `${working} working · ${at.get('finish').length} submitted · ${at.get('start').length} not started`)),
+    dueStrip(board),
     focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
     // The race is a little block world seen at an angle: a staircase of terraces, one for each step,
     // with the finish at the top. The land is painted on the canvas, and the signs and characters
@@ -370,7 +392,8 @@ function openSetup(plan, lessons, onSave) {
 }
 
 export async function viewProject(main, classId) {
-  const [cls, firstBoard, savedPlan] = await Promise.all([app.store.getClass(classId), app.store.classBoard(classId), app.store.getClassPlan(classId)]);
+  const [cls, firstBoard, savedPlan, due] = await Promise.all([app.store.getClass(classId), app.store.classBoard(classId), app.store.getClassPlan(classId), app.store.classDue(classId).catch(() => ({}))]);
+  dueDates = due || {};
   if (!cls) throw new Error('That class was not found.');
   let board = firstBoard;
   let plan = currentPlan(savedPlan);

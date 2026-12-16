@@ -1617,3 +1617,18 @@ canvas.pj-world { position: absolute; inset: 0; width: 100%; height: 100%; z-ind
 .arcade-score { margin: 0; }
 .arcade-rate { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .arcade-like.on { background: #1d8f58; color: #fff; border-color: #0f5a36; }
+
+/* Due dates: red is past due, orange is due today, blue is due in the next week. */
+:root { --due-late: #c81e2b; --due-late-bg: #ffd9dc; --due-today: #b84f08; --due-today-bg: #ffe4c4; --due-soon: #1d5fd1; --due-soon-bg: #dbe8ff; }
+[data-theme="dark"] { --due-late-bg: #5a141a; --due-today-bg: #5a3208; --due-soon-bg: #17336b; }
+.due-late { --dc: var(--due-late); --db: var(--due-late-bg); } .due-today { --dc: var(--due-today); --db: var(--due-today-bg); } .due-soon { --dc: var(--due-soon); --db: var(--due-soon-bg); } .due-later { --dc: #64748b; --db: transparent; }
+.due-tag { display: inline-block; vertical-align: middle; background: var(--dc, #64748b); color: #fff; font: 800 .8rem var(--font-body); padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+h1 .due-tag, h2 .due-tag { font-size: .5em; }
+.due-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-left: 6px solid var(--dc); background: var(--db); color: inherit; text-decoration: none; border-radius: 4px; }
+a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
+.due-names { margin: 0; padding-left: 1.2em; columns: 2; }
+.pj-due { display: flex; flex-wrap: wrap; align-items: center; gap: .8vh 1vh; font-size: 1.9vh; }
+.pj-due-row { display: inline-flex; align-items: center; gap: .8vh; padding: .4vh 1vh; border: 0; border-left: .7vh solid var(--dc); background: var(--db); color: inherit; font: inherit; border-radius: 4px; cursor: pointer; max-width: 100%; }
+.pj-due-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pj-due-row .due-tag { font-size: 1.6vh; }
+.pj-due-left { white-space: nowrap; font-weight: 700; }

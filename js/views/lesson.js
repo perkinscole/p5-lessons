@@ -22,6 +22,7 @@ import { openSoundPicker, openMusicMaker } from './sounds.js';
 import { reviewFor } from '../curriculum/review.js';
 import { onSettings, getSettings, readButton, speak, stopSpeaking } from '../settings.js';
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
+import { dueFor } from '../curriculum/due.js';
 
 /**
  * Makes what matters in an instruction stand out. A button it names looks like that button. Code is
@@ -1157,13 +1158,18 @@ export async function viewLesson(main, id, previewPath) {
     return menu;
   };
 
+  // The lesson's due date, until it is handed in. Students asked what was due only after it was late.
+  const dueNote = () => {
+    const info = !preview && me && dueFor(me.due, id, [...me.works.filter((w) => w.lesson_id !== id), { lesson_id: id, status: work ? work.status : '' }]);
+    return info && info.kind !== 'later' ? h('span.due-tag', { class: `due-${info.kind}` }, info.label) : null;
+  };
   const head = h('header.lesson-head');
   const drawHead = () => {
     const stage = stageOf(id);
     clear(head).append(
       h('div.lesson-title',
         h('p.eyebrow', stage.name, lesson.path ? ` · ${PATHS[lesson.path].road}` : '', isBeyond(id) ? ' · Extra challenge' : '', ` · ${lesson.mins} minutes`),
-        h('h1', lesson.title),
+        h('h1', lesson.title, ' ', dueNote()),
         // Standards sit behind Key ideas for students. A teacher previewing keeps them in view.
         preview && standardChips(id, stdPanel),
       ),

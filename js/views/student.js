@@ -2,12 +2,13 @@ import { h, clear, toast, attempt, modal } from '../ui.js';
 import { readButton, getSettings } from '../settings.js';
 import { app, go, refreshSession, render } from '../main.js';
 import { getLesson } from '../curriculum/engine.js';
-import { PATHS, PATH_IDS, currentLesson, coreSequence, isBeyond, stageOf, needsPathChoice, SIDE_TRAILS } from '../curriculum/graph.js';
+import { PATHS, PATH_IDS, currentLesson, coreSequence, sequence, isBeyond, stageOf, needsPathChoice, SIDE_TRAILS } from '../curriculum/graph.js';
 import { statsFor, RANKS, BADGES, TEACHER_BADGES, badgeById, isDone } from '../game/rules.js';
 import { SLOTS, avatarURL, defaultAvatar, isUnlocked, unlockLabel, unlockables, rarityOf, RARITY_NAMES, titleOf, auraColor } from '../game/avatar.js';
 import { installSynth } from '../game/synth.js';
 import { chime, sparkle, pop, celebrateNew } from '../celebrate.js';
 import { wizardCard } from './feedback.js';
+import { myDue } from '../curriculum/due.js';
 
 // Sound effects for the character maker. The Display setting "Play sound" turns them off.
 const sfxSynth = installSynth({}, {});
@@ -40,13 +41,15 @@ export class SessionEnded extends Error {}
 export async function loadMe(withCode = []) {
   // Start everything at once using the class we already know, so it all travels as one trip.
   const known = app.session?.class?.id;
-  const [, works, knownBoard] = await Promise.all([refreshSession(), app.store.myWorks(withCode), known ? app.store.classBoard(known) : null]);
+  // Due dates ride along in the same trip. A page still opens if they cannot be read.
+  const [, works, knownBoard, knownDue] = await Promise.all([refreshSession(), app.store.myWorks(withCode), known ? app.store.classBoard(known) : null, known ? app.store.classDue(known).catch(() => ({})) : null]);
   if (app.session?.role !== 'student') throw new SessionEnded();
   const { student, class: cls } = app.session;
   const board = known === cls.id ? knownBoard : await app.store.classBoard(cls.id);
   const row = board.find((b) => b.id === student.id) || { works: [], awards: [] };
   const done = new Set(works.filter(isDone).map((w) => w.lesson_id));
-  return { student, cls, works, board, row, done, stats: statsFor({ ...row, path: student.path }) };
+  const due = (known === cls.id ? knownDue : await app.store.classDue(cls.id).catch(() => ({}))) || {};
+  return { student, cls, works, board, row, done, due, stats: statsFor({ ...row, path: student.path }) };
 }
 
 export function xpBar(stats) {
@@ -58,6 +61,22 @@ export function badgeChip(id, note) {
   const b = badgeById(id);
   if (!b) return null;
   return h('div.badge', { title: note ? `${b.desc}. ${note}` : b.desc }, h('span.badge-icon', b.icon), h('span', b.name));
+}
+
+/**
+ * What is due, for the student's own work: at most three, the most urgent first. A lesson they can
+ * open is a link. Nothing shows when nothing dated is left to hand in.
+ */
+export function dueCard(me) {
+  const order = me.student.path ? sequence(me.student.path) : [];
+  const rows = myDue(me.due, me.works, order);
+  if (!rows.length) return null;
+  const open = currentLesson(me.student.path, me.done);
+  return h('section.card.stack.due-card', h('h2', '⏰ Due dates'), rows.map((r) => {
+    const can = r.lesson && (r.lesson === open || me.works.some((w) => w.lesson_id === r.lesson));
+    const name = [h('strong', `Lesson ${r.slot.n}`), ' ', h('span', { translate: 'no' }, r.lesson ? getLesson(r.lesson).title : r.slot.title)];
+    return h(can ? 'a.due-row' : 'div.due-row', { class: `due-${r.info.kind}`, href: can ? `#/lesson/${r.lesson}` : null }, h('span.due-name', name), h('span.due-tag', r.info.label));
+  }));
 }
 
 export async function viewHome() {
@@ -105,6 +124,7 @@ export async function viewHome() {
       ),
     ),
     nextCard,
+    dueCard(me),
     app.session.student.extras && app.session.student.extras.wizard && !app.session.preview && wizardCard(),
     cls.world_mode && h('a.card.quest-card', { href: '#/quest' }, h('strong', '🗺️ Trail Quest'), h('span', cls.world_mode === 'free' ? 'Open now. Play as your character!' : 'Spend the play time your lessons earned.'), h('span.btn.small', 'Play')),
     cls.world_mode && h('a.card.quest-card', { href: '#/hopper' }, h('strong', '🏔️ Peak Hopper'), h('span', 'Jump from platform to platform, as high as you can.'), h('span.btn.small', 'Play')),
