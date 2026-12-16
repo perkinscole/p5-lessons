@@ -10,6 +10,7 @@ import { getLesson } from '../curriculum/engine.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { crewsOf, crewChoices, crewOn, CREW_MAX, bannerOf, bannerText, rankTeams, BANNER_COLORS, BANNER_PATTERNS, BANNER_MARKS, NAME_MAX } from '../game/crew.js';
 import { standingOn } from './map.js';
+import { loadMe } from './student.js';
 
 const ASKED = 'pixeltrail.teamask';
 
@@ -157,6 +158,7 @@ export function crewControl(lessonId, me, project = false) {
           })),
           !team.length && !choices.length && h('p.muted', 'Nobody else is on this lesson right now. Look again when a classmate starts it.'),
           team.length > 0 && !room && h('p.muted.small', 'A team is 2 or 3 people, so yours is full.'),
+          team.length > 0 && h('p.small', h('a', { href: '#/teams', onclick: close }, '🏆 See the team board')),
           h('div.row.end',
             team.length > 0 && h('button.btn', { type: 'button', onclick: async () => { const ok = await attempt(async () => { await app.store.leaveCrew(); return true; }); if (ok) { await check(true); toast('You left the team.'); draw(); } } }, 'Leave the team'),
             h('button.btn.primary', { type: 'button', onclick: close }, team.length ? 'Done' : first ? 'Work on my own' : 'Close'))].filter(Boolean));
@@ -191,17 +193,26 @@ export function crewControl(lessonId, me, project = false) {
 }
 
 /** The team board for the class display: every team ranked by team XP, under its banner. */
-export function teamBoard(board) {
+export function teamBoard(board, meId = '') {
   const teams = rankTeams(board);
-  if (!teams.length) return h('p.pj-empty', 'No teams yet. Students make one with 👥 Team up in a lesson.');
+  if (!teams.length) return h('p.pj-empty', meId ? 'No teams yet. Make one with 👥 Team up at the top of a lesson.' : 'No teams yet. Students make one with 👥 Team up in a lesson.');
   const top = Math.max(1, ...teams.map((t) => t.xp));
-  return h('ol.team-board', teams.map((t, i) => h('li.team-line', { style: `--bc:${t.banner.hex}` },
+  const mine = (t) => !!meId && t.members.some((s) => s.id === meId);
+  return h('ol.team-board', teams.map((t, i) => h('li.team-line', { class: mine(t) ? 'mine' : '', style: `--bc:${t.banner.hex}` },
     h('b.team-place', String(i + 1)),
     bannerEl(t.banner, '.flag'),
-    h('div.team-who', h('strong', { translate: 'no' }, t.name),
+    h('div.team-who', h('strong', h('span', { translate: 'no' }, t.name), mine(t) && h('span.tag.team-you', 'Your team')),
       h('span.team-mates', { translate: 'no' }, t.members.map((s) => h('span', h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 2), alt: '' }), s.display_name)))),
     h('div.team-bar', h('i', { style: `width:${Math.round((t.xp / top) * 100)}%` })),
     h('b.team-xp', { translate: 'no' }, `${t.xp} XP`))));
+}
+
+/** The student's page: their class's teams ranked by team XP, with their own marked. */
+export async function viewTeams() {
+  const me = await loadMe();
+  return h('div.stack.team-page',
+    h('div', h('h1', '🏆 Team board'), h('p.muted', 'Team XP is what a team has earned on its lesson, shared between its members. Steps, handing in and stretch goals all count.')),
+    teamBoard(me.board, me.student.id));
 }
 
 /** The teacher's part of the class page: every team, with ways to rename it, take someone out or end it. */

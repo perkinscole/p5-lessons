@@ -1163,7 +1163,7 @@ export async function viewLesson(main, id, previewPath) {
   // The lesson's due date, until it is handed in. Students asked what was due only after it was late.
   const dueNote = () => {
     const info = !preview && me && dueFor(me.due, id, [...me.works.filter((w) => w.lesson_id !== id), { lesson_id: id, status: work ? work.status : '' }]);
-    return info && info.kind !== 'later' ? h('span.due-tag', { class: `due-${info.kind}` }, info.label) : null;
+    return info ? h('p.lesson-due', { class: `due-${info.kind}` }, h('span.due-tag', `⏰ ${info.label}`), info.kind === 'late' && h('span.lesson-due-note', 'This is overdue. Finish it and hand it in.')) : null;
   };
   // Team up: not for a group the teacher made (they share one project already) or Student view.
   const crew = isStudent && !team && !app.session.preview && !approved && me.cls.teams !== 'off' ? crewControl(id, me, isProject([id])) : null;
@@ -1173,7 +1173,8 @@ export async function viewLesson(main, id, previewPath) {
     clear(head).append(
       h('div.lesson-title',
         h('p.eyebrow', stage.name, lesson.path ? ` · ${PATHS[lesson.path].road}` : '', isBeyond(id) ? ' · Extra challenge' : '', ` · ${lesson.mins} minutes`),
-        h('h1', lesson.title, ' ', dueNote()),
+        h('h1', lesson.title),
+        dueNote(),
         // Standards sit behind Key ideas for students. A teacher previewing keeps them in view.
         preview && standardChips(id, stdPanel),
       ),

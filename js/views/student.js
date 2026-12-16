@@ -125,6 +125,7 @@ export async function viewHome() {
     ),
     nextCard,
     dueCard(me),
+    me.board.some((s) => s.crew) && h('a.card.quest-card', { href: '#/teams' }, h('strong', '🏆 Team board'), h('span', row.crew ? 'See where your team stands.' : 'See the teams in your class.'), h('span.btn.small', 'Open')),
     app.session.student.extras && app.session.student.extras.wizard && !app.session.preview && wizardCard(),
     cls.world_mode && h('a.card.quest-card', { href: '#/quest' }, h('strong', '🗺️ Trail Quest'), h('span', cls.world_mode === 'free' ? 'Open now. Play as your character!' : 'Spend the play time your lessons earned.'), h('span.btn.small', 'Play')),
     cls.world_mode && h('a.card.quest-card', { href: '#/hopper' }, h('strong', '🏔️ Peak Hopper'), h('span', 'Jump from platform to platform, as high as you can.'), h('span.btn.small', 'Play')),

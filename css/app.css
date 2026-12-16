@@ -1679,3 +1679,15 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .team-bar i { display: block; height: 1.8vh; background: var(--bc); }
 .team-xp { white-space: nowrap; }
 .pj-world3d .pj-person.in-crew span { white-space: nowrap; max-width: none; display: inline-flex; align-items: center; }
+/* A lesson's due date under its name, and the students' own team board page. */
+.lesson-due { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 0; }
+.lesson-due .due-tag { font-size: .9rem; padding: 3px 12px; }
+.lesson-due.due-later .due-tag { background: none; color: inherit; border: 2px solid var(--line); }
+.lesson-due-note { font-weight: 700; color: var(--due-late); }
+[data-theme="dark"] .lesson-due-note { color: #ff9aa2; }
+.team-page .team-board { font-size: 1.1rem; gap: 10px; overflow: visible; }
+.team-page .team-line { gap: 12px; padding: 10px 14px; border-left-width: 10px; }
+.team-page .team-mates { gap: 0 12px; } .team-page .team-mates img { height: 22px; } .team-page .team-bar, .team-page .team-bar i { height: 14px; }
+.team-line.mine { box-shadow: 0 0 0 3px #ffd84a; }
+.team-you { margin-left: 8px; font-size: .7em; vertical-align: middle; }
+@media (max-width: 640px) { .team-line { grid-template-columns: 2em auto minmax(0, 1fr) auto; } .team-bar { display: none; } }

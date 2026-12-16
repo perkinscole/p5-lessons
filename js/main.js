@@ -23,6 +23,7 @@ import { viewQuest } from './views/quest.js';
 import { viewHopper } from './views/hopper.js';
 import { viewCheats } from './views/cheats.js';
 import { viewCards } from './views/cards.js';
+import { viewTeams } from './views/crew.js';
 import { applySettings, openSettings, takeTeacherDisplay } from './settings.js';
 import { initLanguage } from './translate.js';
 import { lessonForStop } from './curriculum/classroom.js';
@@ -41,7 +42,7 @@ export const go = (hash) => { location.hash = hash; };
 
 const STUDENT_ROUTES = [
   [/^\/$/, viewHome], [/^\/road$/, viewChooseRoad], [/^\/map$/, viewMap], [/^\/character$/, viewCharacter], [/^\/standards$/, viewStandards],
-  [/^\/lesson\/(\w+)$/, viewLesson], [/^\/sprites$/, viewSprites], [/^\/sounds$/, viewSounds], [/^\/arcade$/, viewArcade], [/^\/quest$/, viewQuest], [/^\/hopper$/, viewHopper], [/^\/cheats$/, viewCheats], [/^\/cards$/, viewCards],
+  [/^\/lesson\/(\w+)$/, viewLesson], [/^\/sprites$/, viewSprites], [/^\/sounds$/, viewSounds], [/^\/arcade$/, viewArcade], [/^\/quest$/, viewQuest], [/^\/hopper$/, viewHopper], [/^\/cheats$/, viewCheats], [/^\/cards$/, viewCards], [/^\/teams$/, viewTeams],
 ];
 const TEACHER_ROUTES = [
   [/^\/project\/([\w-]+)$/, viewProject],
@@ -80,6 +81,7 @@ function topbar() {
         s.class?.music_open && { href: '/sounds', label: '🎵 Music Maker', tool: 'music' },
         { href: '/cheats', label: '📒 Cheat sheet', tool: 'cheats' },
         { href: '/cards', label: '🃏 Code cards', tool: 'cards' },
+        s.class?.teams !== 'off' && { href: '/teams', label: '🏆 Team board' },
         { href: '/character', label: '🧍 My character' },
         { href: '/standards', label: '📋 Standards' },
       ]),
