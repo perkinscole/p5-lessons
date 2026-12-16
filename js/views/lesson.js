@@ -24,7 +24,7 @@ import { onSettings, getSettings, readButton, speak, stopSpeaking } from '../set
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { dueFor } from '../curriculum/due.js';
 import { crewControl } from './crew.js';
-import { isProject } from '../curriculum/classroom.js';
+import { isProject, lessonSlots } from '../curriculum/classroom.js';
 
 /**
  * Makes what matters in an instruction stand out. A button it names looks like that button. Code is
@@ -184,6 +184,7 @@ export async function viewLesson(main, id, previewPath) {
   let team = null;
   let myFlags = new Map(); // steps and questions this student marked as confusing
   let helpOpen = false;
+  let doneLink = ''; // this lesson's assignment page in Google Classroom
   let path = previewPath || lesson.path || 'platformer';
   let code;
   let assets = {};
@@ -192,10 +193,14 @@ export async function viewLesson(main, id, previewPath) {
   if (isStudent) {
     let flagList;
     let helpNow;
+    let links;
     // This page uses the code of this lesson and of the one it continues from, on any road.
     const needCode = [...new Set([id, ...PATH_IDS.map((p) => previousGameLesson(id, p))].filter(Boolean))];
-    [me, team, flagList, helpNow] = await Promise.all([loadMe(needCode), app.store.teamFor(id, Object.fromEntries(PATH_IDS.map((p) => [p, previousGameLesson(id, p)])), {}),
-      app.store.myFlags(id).catch(() => []), app.store.myHelp().catch(() => ({ open: false }))]);
+    [me, team, flagList, helpNow, links] = await Promise.all([loadMe(needCode), app.store.teamFor(id, Object.fromEntries(PATH_IDS.map((p) => [p, previousGameLesson(id, p)])), {}),
+      app.store.myFlags(id).catch(() => []), app.store.myHelp().catch(() => ({ open: false })),
+      // This lesson's assignment in Google Classroom, if there is one, for the Mark as done button.
+      app.session?.class?.id && !app.session.preview ? app.store.classLinks(app.session.class.id).catch(() => ({})) : {}]);
+    doneLink = (links || {})[(lessonSlots.all.find((x) => x.ids.includes(id)) || {}).key] || '';
     myFlags = new Map(flagList.map((f) => [f.target, f.reason]));
     helpOpen = !!helpNow.open;
     path = me.student.path;
@@ -762,6 +767,13 @@ export async function viewLesson(main, id, previewPath) {
 
   // Take handed-in work back. The teacher asked for this so a student can change their code without
   // the teacher grading it half-changed. Only while it is still waiting to be looked at.
+  // Only the student's own Google account can mark an assignment done in Classroom, so the app
+  // cannot do it for them. Once work is handed in here, this opens the assignment there to press
+  // Mark as done, which is what stops Classroom calling it missing.
+  const markDone = (big) => (isStudent && doneLink && work && (work.status === 'submitted' || work.status === 'approved')
+    ? h(big ? 'div.mark-done' : 'span', big && h('p.small', 'Last thing: tell Google Classroom you are done, so it does not say Missing.'),
+      h('a.btn.mark-done-btn', { href: doneLink, target: '_blank', rel: 'noopener noreferrer', title: 'Opens this assignment in Google Classroom. Press Mark as done there.' }, '✅ Mark as done in Classroom ↗'))
+    : null);
   const unsubmit = async () => {
     // Approved work can be taken back too (the teacher found students could not improve it), but
     // it has to be handed in and looked at again, so ask first.
@@ -1226,6 +1238,7 @@ export async function viewLesson(main, id, previewPath) {
     modal((close) => h('div.stack.celebrate',
       h('p.eyebrow', 'Lesson submitted'),
       gained,
+      markDone(true),
       rankedUp && h('p.rankup', `You are now a ${after.rank.name}!`),
       newBadges.length > 0 && h('div.stack', h('h3', 'New badge!'), h('div.badges', newBadges.map((b) => badgeChip(b)))),
       detour && h('div.detour-offer',
@@ -1329,6 +1342,7 @@ export async function viewLesson(main, id, previewPath) {
       h('div.row.lesson-actions',
         status,
         // Handed in and still waiting: say so here, with the way to take it back, since the last card is a long way off.
+        markDone(false),
         isStudent && locked && h('button.btn.unsubmit-btn', { type: 'button', title: 'Take this lesson back so you can change your code. It leaves your teacher\'s list until you submit again.', onclick: unsubmit }, '↩ Unsubmit'),
         crew && crew.el,
         preview && h('select.path-pick', { 'aria-label': 'Road to preview', onchange: (e) => go(`/lesson/${id}/${e.target.value}`) }, Object.values(PATHS).map((p) => h('option', { value: p.id, selected: p.id === path }, p.road))),

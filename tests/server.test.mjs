@@ -1814,3 +1814,51 @@ test('a student can take back work they handed in, and only their own', () => {
   teacher('saveGrade', again.id, { scores: {}, total: 0, max_total: 12, feedback: 'Fix the sun.', status: 'returned' });
   denied(() => ari('unsubmitWork', 't1'));
 });
+
+test('a past-due placeholder fills only an empty grade, and the real grade replaces it later', () => {
+  const data = classroomData();
+  const server = createServer({ owner: OWNER, classroom: data });
+  const t = server.as(OWNER);
+  t('listClasses');
+  server.sheets.get('Teachers').appendRow([OTHER, 'Other', '2026-01-01']);
+  const [r] = t('importCourses', ['c1']);
+  const cid = r.class_id;
+  const ava = server.as('ava@school.test');
+  const ben = server.as('ben@school.test');
+  const L1 = { key: 'L1', ids: ['t1'] };
+  const L2 = { key: 'L2', ids: ['t3'] };
+  t('createAssignments', cid, [{ ...L1, title: 'Hello, Canvas', points: 12, due: '2020-01-15' }, { ...L2, title: 'It Moves!', points: 12, due: '2099-01-15' }], { publish: true });
+  data.madeSubs = { c1: [{ id: 'subA', userId: 'g1', courseWorkId: 'made-1' }, { id: 'subB', userId: 'g2', courseWorkId: 'made-1' }, { id: 'subC', userId: 'g3', courseWorkId: 'made-1' }] };
+  const ids = Object.fromEntries(t('listStudents', cid).map((s) => [s.display_name, s.id]));
+  // Ava handed it in, so only Ben and Cy are past due. The lesson due in 2099 is not counted.
+  ava('submitWork', 't1', { code: 'x', assets: {}, auto_ok: true });
+  ben('saveWork', 't1', { code: 'x', assets: {} });
+  denied(() => ava('placeholderList', cid, [L1]));
+  denied(() => server.as(OTHER)('sendPlaceholders', cid, [L1], [ids['Ben T']], {}));
+  const list = t('placeholderList', cid, [L1, L2]);
+  assert.deepEqual(list.students.map((s) => s.display_name), ['Ben T', 'Cy', 'No E'].filter((n) => ids[n]));
+  assert.deepEqual(list.students[0].lessons, [{ key: 'L1', title: 'Hello, Canvas', due: '2020-01-15', value: 6, points: 12 }]);
+  // Only the students the teacher ticked, and nothing is returned unless asked.
+  const first = t('sendPlaceholders', cid, [L1, L2], [ids['Ben T']], { percent: 50 });
+  assert.deepEqual([first.sent, first.returned], [1, 0]);
+  assert.deepEqual(data.patched[0], { courseId: 'c1', workId: 'made-1', subId: 'subB', draftGrade: 6, assignedGrade: 6 });
+  assert.equal((data.returnedSubs || []).length, 0);
+  // A second press does not send it again; Cy, returned this time, is told.
+  assert.deepEqual(t('placeholderList', cid, [L1]).students.map((s) => s.display_name).includes('Ben T'), false);
+  const second = t('sendPlaceholders', cid, [L1], [ids['Ben T'], ids.Cy], { percent: 50, giveBack: true });
+  assert.deepEqual([second.sent, second.returned], [1, 1]);
+  assert.equal(data.returnedSubs[0].subId, 'subC');
+  // Ben hands it in and it is approved: the ordinary send replaces the placeholder and returns it.
+  const w = ben('submitWork', 't1', { code: 'y', assets: {}, auto_ok: true });
+  t('saveGrade', w.id, { scores: {}, total: 9, max_total: 12, feedback: '', status: 'approved' });
+  const real = t('pushGrades', cid, [L1]);
+  assert.deepEqual([real.sent, real.returned], [1, 1]);
+  assert.deepEqual(data.patched.at(-1), { courseId: 'c1', workId: 'made-1', subId: 'subB', draftGrade: 9, assignedGrade: 9 });
+  // Ben unsubmits approved work after the date: his real grade is never replaced by a placeholder.
+  ben('unsubmitWork', 't1');
+  assert.equal(t('placeholderList', cid, [L1]).students.some((s) => s.display_name === 'Ben T'), false);
+  assert.equal(t('sendPlaceholders', cid, [L1], [ids['Ben T']], {}).sent, 0);
+  // The assignment's Classroom page is given to its own class's students, for Mark as done.
+  assert.match(ava('classLinks', cid).L1, /^https:\/\/classroom\.google\.com\//);
+  denied(() => server.as(STRANGER)('classLinks', cid));
+});

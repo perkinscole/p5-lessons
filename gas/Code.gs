@@ -132,7 +132,7 @@ function route_(me, routes, method, args) {
   }
 }
 
-const TEACHER_READS = new Set(['overdueList', 'classDue', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
+const TEACHER_READS = new Set(['overdueList', 'placeholderList', 'classLinks', 'classDue', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
   'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'arcadeAll', 'arcadeGame', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
 const BOARD_WRITES = new Set(['unsubmitWork', 'shareCrew', 'answerCrew', 'leaveCrew', 'nameCrew', 'updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
@@ -215,6 +215,7 @@ function wrote_(name, row, removed) {
     if (removed || !row || !row.email) whoEpoch_(true);
     else whoForget_(row.email);
   }
+  if (name === 'GradeSync') { try { CacheService.getScriptCache().remove(`links:${sheetId_}`); } catch (_) { /* It lapses. */ } }
   if (name === 'GradeSync') { try { CacheService.getScriptCache().remove(`due:${sheetId_}`); } catch (_) { /* It lapses in a few minutes. */ } }
   if (name === 'Teams') { try { CacheService.getScriptCache().remove(`teams_none:${sheetId_}`); } catch (_) { /* It lapses by itself. */ } }
 }
@@ -2095,6 +2096,102 @@ function overdueList_(me, classId, slots) {
   };
 }
 
+// A placeholder grade for work that is past due and not handed in. The teacher asked for 50% to
+// stand in Classroom until the work is turned in and reviewed. It only ever fills an empty grade:
+// a student who has had any grade sent for that assignment is left alone, so a real grade is never
+// replaced by a placeholder (a student who unsubmits approved work keeps what was sent). When the
+// work is later approved, the ordinary send replaces it, because the value differs from what was
+// sent. Classroom works out "Missing" by itself; an app cannot set it. Nothing here runs on a timer.
+const placeholderValue_ = (points, percent) => Math.round((Number(points) || 100) * percent) / 100;
+const percent_ = (p) => Math.max(0, Math.min(100, Math.round(Number(p === undefined || p === null || p === '' ? 50 : p)) || 0));
+function placeholderPlan_(classId, slots, percent) {
+  const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
+  return overdueFor_(classId, slots).map((x) => ({
+    student: x.student,
+    lessons: x.lessons.map((l) => {
+      const sync = syncs.find((g) => g.lesson_id === l.key);
+      return { ...l, sync, value: placeholderValue_(sync.points, percent), points: Number(sync.points) || 100 };
+    }).filter((l) => (l.sync.sent || {})[x.student.id] === undefined),
+  })).filter((x) => x.lessons.length);
+}
+function placeholderList_(me, classId, slots, percent) {
+  ownerOnly_(me);
+  ownedClass_(me, classId);
+  if (!linkFor_(classId)) throw new Error('Import this course from Google Classroom first.');
+  const pct = percent_(percent);
+  return { percent: pct, students: placeholderPlan_(classId, slots, pct).map((x) => ({ id: x.student.id, display_name: x.student.display_name, in_classroom: !!x.student.google_id, lessons: x.lessons.map((l) => ({ key: l.key, title: l.title, due: l.due, value: l.value, points: l.points })) })) };
+}
+function sendPlaceholders_(me, classId, slots, studentIds, opts) {
+  ownerOnly_(me);
+  ownedClass_(me, classId);
+  const link = linkFor_(classId);
+  if (!link) throw new Error('Import this course from Google Classroom first.');
+  const o = opts || {};
+  const pct = percent_(o.percent);
+  const chosen = new Set((Array.isArray(studentIds) ? studentIds : []).map(String));
+  const plan = placeholderPlan_(classId, slots, pct).filter((x) => chosen.has(x.student.id));
+  const out = { sent: 0, returned: 0, skipped: [], failed: [] };
+  const byKey = new Map();
+  plan.forEach((x) => x.lessons.forEach((l) => { if (!byKey.has(l.key)) byKey.set(l.key, { sync: l.sync, value: l.value, who: [] }); byKey.get(l.key).who.push(x.student); }));
+  byKey.forEach(({ sync, value, who }, key) => {
+    let subs;
+    try {
+      subs = allPages_((t) => Classroom.Courses.CourseWork.StudentSubmissions.list(link.course_id, sync.coursework_id, pageOpts_(t)), 'studentSubmissions');
+    } catch (e) {
+      out.failed.push(`${sync.title}: ${text_(e && e.message, 160)}`);
+      return;
+    }
+    const sent = {};
+    const back = {};
+    who.forEach((student) => {
+      if (!student.google_id) { out.skipped.push(`${student.display_name}: not imported from Classroom`); return; }
+      const sub = subs.find((x) => String(x.userId) === String(student.google_id));
+      if (!sub) { out.skipped.push(`${student.display_name}: not in "${sync.title}"`); return; }
+      try {
+        Classroom.Courses.CourseWork.StudentSubmissions.patch(
+          { draftGrade: value, assignedGrade: value }, link.course_id, sync.coursework_id, sub.id, { updateMask: 'draftGrade,assignedGrade' });
+        sent[student.id] = value;
+        out.sent++;
+      } catch (e) {
+        out.failed.push(`${student.display_name}: ${text_(e && e.message, 160)}`);
+        return;
+      }
+      if (!o.giveBack) return;
+      try {
+        Classroom.Courses.CourseWork.StudentSubmissions.return({}, link.course_id, sync.coursework_id, sub.id);
+        back[student.id] = value;
+        out.returned++;
+      } catch (e) {
+        out.failed.push(`${student.display_name}: the grade was set but not returned (${text_(e && e.message, 120)})`);
+      }
+    });
+    if (!Object.keys(sent).length) return;
+    withLock_(() => {
+      const current = rows_('GradeSync').find((g) => g.class_id === classId && g.lesson_id === key);
+      if (current) update_('GradeSync', { ...current, sent: { ...(current.sent || {}), ...sent }, returned: { ...(current.returned || {}), ...back }, pushed_at: now_() });
+    });
+  });
+  return out;
+}
+
+// Each assignment's page in Classroom, by lesson number, for the student's "Mark as done" button.
+// Only this app's own assignments, and only links that really are Classroom's.
+function classLinks_(me, classId) {
+  canViewClass_(me, classId);
+  const key = `links:${sheetId_}`;
+  let all = null;
+  try { const hit = CacheService.getScriptCache().get(key); if (hit) all = JSON.parse(hit); } catch (_) { /* Read it fresh. */ }
+  if (!all) {
+    all = {};
+    rows_('GradeSync').forEach((g) => {
+      if (!/^https:\/\/classroom\.google\.com\//.test(String(g.link || ''))) return;
+      (all[g.class_id] = all[g.class_id] || {})[g.lesson_id] = String(g.link);
+    });
+    try { const text = JSON.stringify(all); if (text.length < 90000) CacheService.getScriptCache().put(key, text, 300); } catch (_) { /* Only a shortcut. */ }
+  }
+  return all[classId] || {};
+}
+
 function sendOverdue_(me, classId, slots, studentIds, note) {
   ownerOnly_(me);
   const cls = ownedClass_(me, classId);
@@ -2192,6 +2289,8 @@ const TEACHER_ROUTES = {
   gradeSyncStatus: gradeSyncStatus_,
   overdueList: overdueList_,
   sendOverdue: sendOverdue_,
+  placeholderList: placeholderList_,
+  sendPlaceholders: sendPlaceholders_,
   pushGrades: pushGrades_,
   createAssignments: createAssignments_,
   updateAssignments: updateAssignments_,
@@ -2334,6 +2433,7 @@ const TEACHER_ROUTES = {
   }),
   classBoard: classBoard_,
   classDue: classDue_,
+  classLinks: classLinks_,
   // Work waiting for review in every class this teacher owns, for the Classes page. Three reads in
   // all, however many classes there are: asking classWork for each of ten classes made the page
   // wait on thirty or more reads and it stopped starting in time.
@@ -3162,6 +3262,7 @@ const STUDENT_ROUTES = {
   libraryPart: libraryPart_,
   classBoard: classBoard_,
   classDue: classDue_,
+  classLinks: classLinks_,
   arcade: arcade_,
   arcadeAll: arcadeAll_,
   arcadeGame: arcadeGame_,

@@ -427,12 +427,14 @@ export async function sendGradesTab(cls, reload) {
 
   // Reminders for work past its due date. Nothing is sent until the teacher has seen who gets one.
   const remind = h('button.btn', { type: 'button', onclick: () => openReminders(cls, slots) }, '📧 Email students who are past due');
+  const hold = h('button.btn', { type: 'button', onclick: () => openPlaceholders(cls, slots) }, '⏳ Give past-due work a placeholder grade');
 
   return h('div.stack',
     h('section.card.stack',
-      h('h2', 'Remind students'),
+      h('h2', 'Past-due work'),
       h('p.muted.small', 'Finds students who have not submitted an assignment by its due date. You choose who gets an email before anything is sent.'),
-      h('div.row', remind)),
+      h('div.row', remind, hold),
+      h('p.muted.small', 'A placeholder (50% unless you change it) stands in Classroom for work not handed in by its due date, until the work is handed in and you have reviewed it.')),
     h('section.card.stack',
       h('h2', 'Send grades to Classroom'),
       h('p', waiting ? `${waiting} approved grade${waiting === 1 ? '' : 's'} not in Classroom yet.` : 'Everything approved is already in Classroom.'),
@@ -481,6 +483,62 @@ export async function sendGradesTab(cls, reload) {
 }
 
 /** Who is past due, with a tick for each, an optional note, and one button that sends. */
+/**
+ * A placeholder grade for work that is past due and not handed in. The teacher sees who would get
+ * it and ticks them before anything goes to Classroom. It only ever fills an empty grade, and the
+ * real grade replaces it when the work is approved and grades are sent.
+ */
+function openPlaceholders(cls, slots) {
+  const sent = slots.map(({ key, ids }) => ({ key, ids }));
+  modal((close) => {
+    const body = h('div.stack', loading());
+    (async () => {
+      const data = await attempt(() => app.store.placeholderList(cls.id, sent, 50));
+      clear(body);
+      if (!data) { body.append(h('p', 'The list could not be loaded. Nothing was sent.')); return; }
+      if (!data.students.length) { body.append(h('p', 'Nobody needs a placeholder. Only assignments past their due date, with nothing handed in and no grade sent yet, are counted.'), h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
+      const picks = data.students.map((s) => ({ s, box: h('input', { type: 'checkbox', checked: s.in_classroom, disabled: !s.in_classroom }) }));
+      const percent = h('input', { type: 'number', min: '0', max: '100', step: '5', value: '50', 'aria-label': 'Percent of the points' });
+      const giveBack = h('input', { type: 'checkbox', checked: true });
+      const results = h('div.stack.tight');
+      const pct = () => Math.max(0, Math.min(100, Math.round(Number(percent.value) || 0)));
+      const worth = (l) => Math.round(l.points * pct()) / 100;
+      const list = h('ul.remind-list');
+      const count = () => picks.filter((p) => p.box.checked).length;
+      const send = h('button.btn.primary', { type: 'button', onclick: async () => {
+        const ids = picks.filter((p) => p.box.checked).map((p) => p.s.id);
+        if (!ids.length) { toast('Choose at least one student.', 'error'); return; }
+        send.disabled = true;
+        send.textContent = 'Sending...';
+        const out = await attempt(() => app.store.sendPlaceholders(cls.id, sent, ids, { percent: pct(), giveBack: giveBack.checked }));
+        if (!out) { label(); return; }
+        picks.forEach((p) => { if (p.box.checked) { p.box.checked = false; p.box.disabled = true; } });
+        send.textContent = 'Sent';
+        clear(results).append(h('p.ok-note', `${out.sent} placeholder grade${out.sent === 1 ? '' : 's'} set${giveBack.checked ? `, ${out.returned} returned to students` : ''}.`), ...[...out.skipped, ...out.failed].map((x) => h('p.warn.small', { translate: 'no' }, x)));
+      } });
+      const label = () => { const n = count(); send.textContent = `Give ${pct()}% to ${n} student${n === 1 ? '' : 's'}`; send.disabled = !n; };
+      const draw = () => {
+        clear(list).append(...picks.map(({ s, box }) => h('li', h('label.check', box, h('span', h('strong', { translate: 'no' }, s.display_name), ' ',
+          h('span.muted.small', { translate: 'no' }, s.lessons.map((l) => `${l.title}: ${worth(l)} of ${l.points}`).join(' · ')), !s.in_classroom && h('span.tag', 'Not in Classroom'))))));
+        label();
+      };
+      picks.forEach((p) => p.box.addEventListener('change', label));
+      percent.addEventListener('input', draw);
+      draw();
+      body.append(
+        h('h2', 'Past-due placeholder grades'),
+        h('p', 'These students have nothing handed in for an assignment whose due date has passed, and no grade in Classroom yet. The real grade replaces the placeholder when you approve their work and send grades.'),
+        h('div.row', h('label.field.small', h('span', 'Percent of the points'), percent)),
+        list,
+        h('label.check', giveBack, h('span', 'Return it, so students see the grade in Classroom. They are notified, and it cannot be undone from here.')),
+        h('p.muted.small', 'Classroom shows work as Missing by itself once it is past due and not turned in. An app cannot set or clear that.'),
+        results,
+        h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Close'), send));
+    })();
+    return body;
+  });
+}
+
 function openReminders(cls, slots) {
   const sent = slots.map(({ key, ids }) => ({ key, ids }));
   modal((close) => {

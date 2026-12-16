@@ -84,7 +84,7 @@ function fakeClassroom(data) {
         create: (body, courseId) => {
           data.created = data.created || [];
           if (!body.title || !body.maxPoints) throw new Error('title and maxPoints are required');
-          const work = { ...body, id: `made-${data.created.length + 1}`, courseId, alternateLink: 'https://classroom.test/a' };
+          const work = { ...body, id: `made-${data.created.length + 1}`, courseId, alternateLink: `https://classroom.google.com/c/${courseId}/a/made-${data.created.length + 1}/details` };
           data.created.push(work);
           return work;
         },

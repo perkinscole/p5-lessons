@@ -25,7 +25,7 @@ const { call, once, direct } = createQueue(send, {
 });
 
 // Reads that are safe to reuse for a few seconds. Anything else might change data, so it clears them.
-const READS = new Set(['session', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classDue', 'myWorks', 'classWork', 'waitingWork', 'getClassPlan',
+const READS = new Set(['session', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classDue', 'classLinks', 'placeholderList', 'myWorks', 'classWork', 'waitingWork', 'getClassPlan',
   'classroomWork', 'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'arcadeAll', 'arcadeGame', 'listSprites', 'mySprites', 'listSongs', 'mySongs',
   'listTeams', 'gradeSyncStatus', 'worldState', 'worldGhosts', 'lessonRatings', 'dataInfo', 'bugReports', 'diagnosticResults']);
 const FRESH_MS = 15000;
@@ -69,7 +69,7 @@ const METHODS = [
   'submitDiagnostic', 'diagnosticResults', 'setDiagnostic',
   'listClasses', 'createClass', 'deleteClass', 'getClass', 'listStudents', 'addStudents', 'removeStudent', 'setStudentPath',
   'classBoard', 'classDue', 'updateProfile', 'myWorks', 'saveWork', 'submitWork', 'unsubmitWork', 'setShared', 'classWork', 'waitingWork', 'getWorkFull', 'saveGrade',
-  'getClassPlan', 'saveClassPlan', 'listGoogleCourses', 'importCourses', 'syncRosters', 'overdueList', 'sendOverdue', 'arcadeAll', 'arcadeGame', 'likeGame', 'askCrew', 'answerCrew', 'leaveCrew', 'nameCrew', 'shareCrew', 'myCrew', 'crewAdmin', 'setTeamsOpen', 'classroomWork', 'classAlerts', 'alertSummary', 'getPace', 'savePace', 'getDigest', 'setDigest', 'giveAward', 'setStudentExtras', 'giveXP', 'helpBoard', 'offerHelp', 'arcade', 'teacherUnshare', 'listSprites', 'mySprites', 'listSongs', 'mySongs', 'saveSong', 'deleteSong', 'teamFor', 'takeKeyboard', 'passKeyboard', 'listTeams', 'saveTeams', 'gradeSyncStatus', 'pushGrades', 'createAssignments', 'updateAssignments', 'setMusicOpen', 'setWorld', 'worldState', 'worldEnter', 'worldRun', 'worldGhosts', 'rateLesson', 'lessonRatings', 'flagStep', 'myFlags', 'askHelp', 'cancelHelp', 'myHelp', 'helpRequests', 'markHelped', 'saveSprite', 'deleteSprite', 'dataInfo', 'backupNow', 'dataSwitch', 'dataCombine', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'previewReset',
+  'getClassPlan', 'saveClassPlan', 'listGoogleCourses', 'importCourses', 'syncRosters', 'overdueList', 'sendOverdue', 'placeholderList', 'sendPlaceholders', 'classLinks', 'arcadeAll', 'arcadeGame', 'likeGame', 'askCrew', 'answerCrew', 'leaveCrew', 'nameCrew', 'shareCrew', 'myCrew', 'crewAdmin', 'setTeamsOpen', 'classroomWork', 'classAlerts', 'alertSummary', 'getPace', 'savePace', 'getDigest', 'setDigest', 'giveAward', 'setStudentExtras', 'giveXP', 'helpBoard', 'offerHelp', 'arcade', 'teacherUnshare', 'listSprites', 'mySprites', 'listSongs', 'mySongs', 'saveSong', 'deleteSong', 'teamFor', 'takeKeyboard', 'passKeyboard', 'listTeams', 'saveTeams', 'gradeSyncStatus', 'pushGrades', 'createAssignments', 'updateAssignments', 'setMusicOpen', 'setWorld', 'worldState', 'worldEnter', 'worldRun', 'worldGhosts', 'rateLesson', 'lessonRatings', 'flagStep', 'myFlags', 'askHelp', 'cancelHelp', 'myHelp', 'helpRequests', 'markHelped', 'saveSprite', 'deleteSprite', 'dataInfo', 'backupNow', 'dataSwitch', 'dataCombine', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'previewReset',
 ];
 
 // ml5 is about 4 MB and only changes when the app is redeployed, so each device keeps its own copy.

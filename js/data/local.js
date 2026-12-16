@@ -488,6 +488,23 @@ export function createLocalStore() {
       Object.entries(db.gradeSync || {}).forEach(([k, g]) => { const [c, key] = k.split('/'); if (c === classId && /^\d{4}-\d{2}-\d{2}$/.test(g.due || '')) out[key] = g.due; });
       return out;
     },
+    async classLinks(classId) {
+      const out = {};
+      Object.entries(db.gradeSync || {}).forEach(([k, g]) => { const [c, key] = k.split('/'); if (c === classId && g.link) out[key] = g.link; });
+      return out;
+    },
+    // The demo has no real Classroom, so it shows one made-up past-due student to try the screen with.
+    async placeholderList(classId, slots, percent) {
+      const mates = db.students.filter((s) => s.class_id === classId).slice(0, 2);
+      const done = db.placeheld || {};
+      return { percent: percent === undefined ? 50 : percent, students: mates.filter((s) => !done[s.id]).map((s) => ({ id: s.id, display_name: s.display_name, in_classroom: true, lessons: [{ key: 'L1', title: 'Hello, Canvas', due: '2026-01-05', value: 6, points: 12 }] })) };
+    },
+    async sendPlaceholders(classId, slots, ids, opts) {
+      db.placeheld = db.placeheld || {};
+      ids.forEach((id) => { db.placeheld[id] = true; });
+      save();
+      return { sent: ids.length, returned: opts && opts.giveBack ? ids.length : 0, skipped: [], failed: [] };
+    },
     async overdueList(classId) {
       const mates = db.students.filter((s) => s.class_id === classId).slice(0, 2);
       const sent = db.reminded || {};

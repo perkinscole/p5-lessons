@@ -1721,3 +1721,6 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded { cursor: pointer; opacity: .75; }
 .CodeMirror-foldgutter-open:hover, .CodeMirror-foldgutter-folded:hover { opacity: 1; }
 .CodeMirror-foldmarker { font: 700 .8rem var(--font-code); color: #2b2350; background: #ffd84a; border-radius: 3px; padding: 0 5px; text-shadow: none; cursor: pointer; }
+.mark-done { border: 2px solid var(--line); border-radius: 6px; padding: 8px 12px; background: var(--paper-2); }
+.mark-done p { margin: 0 0 6px; }
+.mark-done-btn { white-space: nowrap; }
