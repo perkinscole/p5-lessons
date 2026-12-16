@@ -56,7 +56,7 @@ const SCHEMA = {
   Teams: ['id', 'class_id', 'lesson_id', 'members', 'driver_id', 'driver_until', 'blame', 'started', 'doc_at', 'created_at', 'holders', 'made_by'],
   Contributions: ['team_id', 'lesson_id', 'student_id', 'saves', 'added', 'removed', 'last_at', 'note'],
   // lesson_id holds a lesson number like L6. Roads share numbers, so one assignment covers every road.
-  GradeSync: ['class_id', 'lesson_id', 'coursework_id', 'link', 'due', 'pushed_at', 'sent', 'title', 'points'],
+  GradeSync: ['class_id', 'lesson_id', 'coursework_id', 'link', 'due', 'pushed_at', 'sent', 'title', 'points', 'returned'],
   // One row for each student's like of a classmate's Arcade game: stars is 5 for a like, 0 once taken back.
   ArcadeVotes: ['student_id', 'work_id', 'stars', 'at'],
   // One row each time a student is emailed about work past its due date, so nobody is mailed twice a day.
@@ -72,7 +72,7 @@ const SCHEMA = {
 };
 const NUMBERS = new Set(['best_floor', 'hop_level', 'hop_score', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
 const BOOLEANS = new Set(['run_free', 'auto_ok', 'shared', 'published', 'started', 'music_open']);
-const OBJECTS = new Set(['answers', 'extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent']);
+const OBJECTS = new Set(['answers', 'extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent', 'returned']);
 const PATHS = ['platformer', 'adventure', 'arcade', 'mind'];
 const ML5_PARTS = 0; // Set by the build: how many ML5_n files it made.
 
@@ -1900,7 +1900,13 @@ function updateAssignments_(me, classId, items, opts) {
   return out;
 }
 
-/** Send every approved grade that changed since the last send, to the assignments already made. */
+/**
+ * Send every approved grade that changed since the last send, to the assignments already made, and
+ * return the work so the student sees the grade. The teacher asked for the return: a grade that is
+ * only set stays with the teacher in Classroom until they press Return there. `returned` (the last
+ * GradeSync column) remembers the grade each student's work was returned with, so work graded
+ * before this existed is returned the next time grades are sent, and nothing is returned twice.
+ */
 function pushGrades_(me, classId, slots) {
   ownerOnly_(me);
   ownedClass_(me, classId);
@@ -1908,14 +1914,16 @@ function pushGrades_(me, classId, slots) {
   if (!link) throw new Error('Import this course from Google Classroom first.');
   const approved = approvedFor_(classId);
   const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
-  const out = { sent: 0, assignments: 0, skipped: [], failed: [] };
+  const out = { sent: 0, returned: 0, assignments: 0, skipped: [], failed: [] };
   cleanSlots_(slots).forEach((slot) => {
     const sync = syncs.find((g) => g.lesson_id === slot.key);
     if (!sync) return;
     const points = Number(sync.points) || 100;
     const sent = {};
+    const back = {};
     const before = sync.sent || {};
-    const todo = slotGrades_(approved, slot, points).filter((g) => before[g.student.id] !== g.value);
+    const given = sync.returned || {};
+    const todo = slotGrades_(approved, slot, points).filter((g) => before[g.student.id] !== g.value || given[g.student.id] !== g.value);
     if (!todo.length) return;
     out.assignments++;
     let subs;
@@ -1930,18 +1938,30 @@ function pushGrades_(me, classId, slots) {
       if (!student.google_id) { out.skipped.push(`${student.display_name}: not imported from Classroom`); return; }
       const sub = subs.find((x) => String(x.userId) === String(student.google_id));
       if (!sub) { out.skipped.push(`${student.display_name}: not in "${sync.title}"`); return; }
+      if (before[student.id] !== value) {
+        try {
+          Classroom.Courses.CourseWork.StudentSubmissions.patch(
+            { draftGrade: value, assignedGrade: value }, link.course_id, sync.coursework_id, sub.id, { updateMask: 'draftGrade,assignedGrade' });
+          sent[student.id] = value;
+          out.sent++;
+        } catch (e) {
+          out.failed.push(`${student.display_name}: ${text_(e && e.message, 160)}`);
+          return;
+        }
+      }
+      // Return it, so the grade reaches the student. A return that fails leaves the grade in place
+      // and is tried again at the next send.
       try {
-        Classroom.Courses.CourseWork.StudentSubmissions.patch(
-          { draftGrade: value, assignedGrade: value }, link.course_id, sync.coursework_id, sub.id, { updateMask: 'draftGrade,assignedGrade' });
-        sent[student.id] = value;
-        out.sent++;
+        Classroom.Courses.CourseWork.StudentSubmissions.return({}, link.course_id, sync.coursework_id, sub.id);
+        back[student.id] = value;
+        out.returned++;
       } catch (e) {
-        out.failed.push(`${student.display_name}: ${text_(e && e.message, 160)}`);
+        out.failed.push(`${student.display_name}: the grade was sent but the work was not returned (${text_(e && e.message, 120)})`);
       }
     });
     withLock_(() => {
       const current = rows_('GradeSync').find((g) => g.class_id === classId && g.lesson_id === slot.key);
-      if (current) update_('GradeSync', { ...current, sent: { ...(current.sent || {}), ...sent }, pushed_at: now_() });
+      if (current) update_('GradeSync', { ...current, sent: { ...(current.sent || {}), ...sent }, returned: { ...(current.returned || {}), ...back }, pushed_at: now_() });
     });
   });
   return out;

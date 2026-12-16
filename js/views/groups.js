@@ -379,7 +379,7 @@ export async function sendGradesTab(cls, reload) {
     const r = await attempt(() => app.store.pushGrades(cls.id, slots.filter((x) => status.get(x.key).synced).map(({ key, ids }) => ({ key, ids }))));
     send.textContent = 'Send grades';
     if (!r) { send.disabled = false; return; }
-    toast(`Sent ${r.sent} grade${r.sent === 1 ? '' : 's'} to ${r.assignments} assignment${r.assignments === 1 ? '' : 's'}.`);
+    toast(`Sent ${r.sent} grade${r.sent === 1 ? '' : 's'} to ${r.assignments} assignment${r.assignments === 1 ? '' : 's'}, and returned ${r.returned || 0} to students.`);
     clear(sendOut).append(...[...r.skipped, ...r.failed].map((x) => h('p.warn.small', x)));
     if (!r.skipped.length && !r.failed.length) reload();
   } }, waiting ? `Send ${waiting} grade${waiting === 1 ? '' : 's'}` : 'Send grades');
@@ -397,6 +397,7 @@ export async function sendGradesTab(cls, reload) {
       h('p', waiting ? `${waiting} approved grade${waiting === 1 ? '' : 's'} not in Classroom yet.` : 'Everything approved is already in Classroom.'),
       unmade > 0 && h('p.muted.small', `${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet. Create ${unmade === 1 ? 'it' : 'them'} below first.`),
       h('div.row', send), sendOut,
+      h('p.muted.small', 'Sending a grade also returns the work in Classroom, so the student sees it. Work graded before will be returned the next time you press Send grades.'),
       h('p.muted.small', 'Only approved work is sent. Rubric scores are scaled to each assignment\'s points: 9 of 12 sends 9 on a 12-point lesson and 18.8 on a 25-point project.')),
     h('section.card.stack',
       h('h2', 'Classroom assignments'),

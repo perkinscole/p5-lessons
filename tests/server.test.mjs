@@ -575,20 +575,33 @@ test('named assignments are made ahead, and grades go to them scaled to their po
   const w2 = s('submitWork', 'a1', { code: 'b', assets: {} });
   t('saveGrade', w2.id, { scores: {}, total: 12, max_total: 12, feedback: '', status: 'approved' });
   assert.equal(t('gradeSyncStatus', r.class_id, [L1, L6]).items[0].waiting, 1);
+  // A return that fails leaves the grade sent, says so, and is tried again at the next send.
+  data.failReturn = true;
   const out = t('pushGrades', r.class_id, [L1, L6]);
   assert.equal(out.sent, 2);
+  assert.equal(out.returned, 0);
+  assert.equal(out.failed.length, 2);
+  assert.match(out.failed[0], /sent but the work was not returned/);
+  data.failReturn = false;
+  const again = t('pushGrades', r.class_id, [L1, L6]);
+  assert.deepEqual([again.sent, again.returned], [0, 2], 'the grade is not sent twice; the work is returned');
+  assert.deepEqual(data.returnedSubs[0], { courseId: 'c1', workId: 'made-1', subId: 'sub1' });
+  assert.equal(data.patched.length, 2);
   assert.deepEqual(data.patched[0], { courseId: 'c1', workId: 'made-1', subId: 'sub1', draftGrade: 75, assignedGrade: 75 });
   assert.equal(data.patched[1].draftGrade, 12, 'a road lesson counts toward its lesson number');
   assert.equal(JSON.stringify(data.created).includes('SECRET'), false, 'feedback stays private');
   status = t('gradeSyncStatus', r.class_id, [L1, L6]);
   assert.equal(status.items[0].waiting + status.items[1].waiting, 0);
-  assert.equal(t('pushGrades', r.class_id, [L1, L6]).sent, 0, 'nothing changed, nothing sent');
+  const quiet = t('pushGrades', r.class_id, [L1, L6]);
+  assert.deepEqual([quiet.sent, quiet.returned], [0, 0], 'nothing changed, nothing sent or returned');
+  assert.equal(data.returnedSubs.length, 2);
 
   // A changed grade goes again, to the same assignment.
   t('saveGrade', w.id, { scores: {}, total: 12, max_total: 12, feedback: '', status: 'approved' });
   t('pushGrades', r.class_id, [L1, L6]);
   assert.equal(data.created.length, 3);
   assert.equal(data.patched[2].assignedGrade, 100);
+  assert.equal(data.returnedSubs.length, 3, 'a changed grade is returned again');
 });
 
 test('song rules: only real notes, owner edits, class sees published, teacher can remove', () => {

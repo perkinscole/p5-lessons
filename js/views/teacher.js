@@ -84,7 +84,7 @@ function gradingCard(classes) {
   }, 0);
   const out = h('div.stack.tight');
   const send = app.store.hasClassroom && h('button.btn', { type: 'button', onclick: async () => {
-    const sure = await confirmBox('Send approved grades to Classroom for every class?', 'Only approved work is sent, to assignments that already exist in Classroom. Classes that are not linked are skipped.', 'Send');
+    const sure = await confirmBox('Send approved grades to Classroom for every class?', 'Only approved work is sent, to assignments that already exist in Classroom, and the work is returned so students see the grade. Classes that are not linked are skipped.', 'Send');
     if (!sure) return;
     send.disabled = true;
     clear(out);
@@ -98,9 +98,9 @@ function gradingCard(classes) {
         if (!st.linked) { line.textContent = `${c.name}: not linked to Google Classroom.`; continue; }
         const made = new Set(st.items.filter((i) => i.synced).map((i) => i.key));
         const unmade = st.items.filter((i) => !i.synced && i.approved).length;
-        const r = made.size ? await app.store.pushGrades(c.id, slots.filter((x) => made.has(x.key))) : { sent: 0, assignments: 0, skipped: [], failed: [] };
+        const r = made.size ? await app.store.pushGrades(c.id, slots.filter((x) => made.has(x.key))) : { sent: 0, returned: 0, assignments: 0, skipped: [], failed: [] };
         const notes = [...r.skipped, ...r.failed];
-        line.textContent = `${c.name}: sent ${r.sent} grade${r.sent === 1 ? '' : 's'}${unmade ? `. ${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet` : ''}${notes.length ? `. ${notes.slice(0, 3).join(' ')}` : ''}.`;
+        line.textContent = `${c.name}: sent ${r.sent} grade${r.sent === 1 ? '' : 's'}, returned ${r.returned || 0}${unmade ? `. ${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet` : ''}${notes.length ? `. ${notes.slice(0, 3).join(' ')}` : ''}.`;
         if (notes.length || unmade) line.className = 'small warn';
       } catch (e) {
         line.textContent = `${c.name}: ${(e && e.message) || 'Classroom did not answer.'}`;

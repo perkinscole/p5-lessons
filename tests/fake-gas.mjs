@@ -107,6 +107,13 @@ function fakeClassroom(data) {
             data.patched.push({ courseId, workId, subId, ...body });
             return body;
           },
+          return: (body, courseId, workId, subId) => {
+            if (!(data.created || []).some((w) => w.id === workId)) throw new Error('ProjectPermissionDenied');
+            if (data.failReturn) throw new Error('Return failed');
+            data.returnedSubs = data.returnedSubs || [];
+            data.returnedSubs.push({ courseId, workId, subId });
+            return {};
+          },
         },
       },
     },
