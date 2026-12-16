@@ -1634,3 +1634,12 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .pj-due-left { white-space: nowrap; font-weight: 700; }
 .pj-world3d .pj-person.past-due:not(.needs-help) span { border-color: #ff8a93; box-shadow: 0 0 0 max(1px, calc(var(--ph) * .02)) var(--due-late); }
 .pj-other.past-due:not(.needs-help) { border-color: var(--due-late); background: var(--due-late-bg); }
+/* Teams students picked: a dot in the team's colour on each name, here and on the class display. */
+.pj-person.in-crew span::before { content: ''; display: inline-block; width: .7em; height: .7em; margin-right: .3em; border-radius: 50%; background: var(--crew); border: 1px solid #fff; vertical-align: -.05em; }
+.pj-world3d .pj-person.in-crew:not(.needs-help) span { border-color: var(--crew); }
+.crew-btn.on { border-color: var(--crew, var(--line)); box-shadow: inset 0 -4px 0 var(--crew, transparent); }
+.crew-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.crew-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 2px solid var(--line); border-radius: 6px; background: var(--card); }
+.crew-row img { height: 40px; image-rendering: pixelated; }
+.crew-row .grow { flex: 1; min-width: 0; }
+.crew-mine { border-left: 8px solid var(--crew, var(--line)); }

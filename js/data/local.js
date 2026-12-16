@@ -211,6 +211,31 @@ export function createLocalStore() {
       const helper = row && row.helper_id ? db.students.find((s) => s.id === row.helper_id) : null;
       return { open: !!row, helper: helper ? helper.display_name : '' };
     },
+    // Teams students pick for themselves: { studentId: { id, lesson_id } }. The same rules as the server.
+    async joinCrew(lessonId, mateId) {
+      const me = db.students.find((s) => s.id === readSession().id);
+      const mate = db.students.find((s) => s.id === mateId);
+      if (!me || !mate || mate.id === me.id || mate.class_id !== me.class_id) throw new Error('That student is not in your class.');
+      const crews = db.crews = db.crews || {};
+      const at = (id) => (crews[id] && crews[id].lesson_id === lessonId ? crews[id].id : '');
+      const size = (id) => Object.values(crews).filter((c) => c.id === id).length;
+      const leave = (id) => { const c = crews[id]; delete crews[id]; if (c) { const rest = Object.keys(crews).filter((k) => crews[k].id === c.id); if (rest.length === 1) delete crews[rest[0]]; } };
+      const mine = at(me.id); const theirs = at(mate.id);
+      if (mine && mine === theirs) return true;
+      if (theirs) { if (size(theirs) >= 3) throw new Error('That team is full. A team is 2 or 3 people.'); leave(me.id); crews[me.id] = { id: theirs, lesson_id: lessonId }; }
+      else if (mine) { if (size(mine) >= 3) throw new Error('Your team is full. A team is 2 or 3 people.'); leave(mate.id); crews[mate.id] = { id: mine, lesson_id: lessonId }; }
+      else { const id = uid(); leave(me.id); leave(mate.id); crews[me.id] = { id, lesson_id: lessonId }; crews[mate.id] = { id, lesson_id: lessonId }; }
+      save();
+      return true;
+    },
+    async leaveCrew() {
+      const crews = db.crews = db.crews || {};
+      const c = crews[readSession().id];
+      delete crews[readSession().id];
+      if (c) { const rest = Object.keys(crews).filter((k) => crews[k].id === c.id); if (rest.length === 1) delete crews[rest[0]]; }
+      save();
+      return true;
+    },
     async helpBoard() {
       const me = db.students.find((s) => s.id === readSession().id);
       if (!me || !(me.extras && me.extras.wizard)) return [];
@@ -506,7 +531,7 @@ export function createLocalStore() {
     },
 
     classBoard: async (classId) => db.students.filter((s) => s.class_id === classId).sort((a, b) => a.display_name.localeCompare(b.display_name)).map((s) => ({
-      id: s.id, display_name: s.display_name, avatar: clone(s.avatar), path: s.path, game_name: s.game_name, wizard: !!(s.extras && s.extras.wizard),
+      id: s.id, display_name: s.display_name, avatar: clone(s.avatar), path: s.path, game_name: s.game_name, wizard: !!(s.extras && s.extras.wizard), crew: (db.crews || {})[s.id] || null,
       works: db.works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, status: w.status, step_at: w.step_at || 0, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
       awards: db.awards.filter((a) => a.student_id === s.id).map((a) => ({ badge_id: a.badge_id, note: a.note, created_at: a.created_at })),
       sprites_shared: db.sprites.filter((sp) => sp.student_id === s.id && sp.published).length,

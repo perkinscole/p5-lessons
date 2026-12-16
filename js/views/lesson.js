@@ -23,6 +23,8 @@ import { reviewFor } from '../curriculum/review.js';
 import { onSettings, getSettings, readButton, speak, stopSpeaking } from '../settings.js';
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { dueFor } from '../curriculum/due.js';
+import { crewControl } from './crew.js';
+import { isProject } from '../curriculum/classroom.js';
 
 /**
  * Makes what matters in an instruction stand out. A button it names looks like that button. Code is
@@ -1163,6 +1165,8 @@ export async function viewLesson(main, id, previewPath) {
     const info = !preview && me && dueFor(me.due, id, [...me.works.filter((w) => w.lesson_id !== id), { lesson_id: id, status: work ? work.status : '' }]);
     return info && info.kind !== 'later' ? h('span.due-tag', { class: `due-${info.kind}` }, info.label) : null;
   };
+  // Team up: not for a group the teacher made (they share one project already) or Student view.
+  const crew = isStudent && !team && !app.session.preview && !approved ? crewControl(id, me, isProject([id])) : null;
   const head = h('header.lesson-head');
   const drawHead = () => {
     const stage = stageOf(id);
@@ -1175,6 +1179,7 @@ export async function viewLesson(main, id, previewPath) {
       ),
       h('div.row.lesson-actions',
         status,
+        crew && crew.el,
         preview && h('select.path-pick', { 'aria-label': 'Road to preview', onchange: (e) => go(`/lesson/${id}/${e.target.value}`) }, Object.values(PATHS).map((p) => h('option', { value: p.id, selected: p.id === path }, p.road))),
         preview && h('button.btn', { class: previewSupport ? 'primary' : '', title: 'See this lesson as a student in supported mode does', onclick: () => { previewSupport = !previewSupport; render(); } }, previewSupport ? '🧩 Supported view: on' : '🧩 Supported view'),
         preview && h('a.btn', { href: `#/materials/${id}/${path}`, title: 'Slides, a worksheet and a checklist for this lesson' }, '🖨 Materials'),
@@ -1187,6 +1192,8 @@ export async function viewLesson(main, id, previewPath) {
   };
 
   drawHead();
+  // At the start of a lesson, and on a project whenever it opens, ask once who they will team up with.
+  if (crew && (isProject([id]) || !work)) setTimeout(() => { if (document.body.contains(head)) crew.offer(); }, 900);
   drawStep();
 
   // A nudge for a student who has stopped. Nothing is sent anywhere: it only draws the eye to the

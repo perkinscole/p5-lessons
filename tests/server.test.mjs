@@ -1645,3 +1645,39 @@ test('the most-liked game makes its maker a champion, who keeps the badge for go
   assert.deepEqual(badges(), ['arcade-champ', 'class-champ']);
   assert.equal(server.sheets.get('Awards').grid.length, 5);
 });
+
+test('teams students pick: classmates only, three at most, and a team of one ends', () => {
+  const { server, teacher, ari, bea, zed, cls, clsB, ids, other } = setup();
+  teacher('addStudents', cls.id, ['Cam R, cam@school.test', 'Dee L, dee@school.test']);
+  const all = Object.fromEntries(teacher('listStudents', cls.id).map((s) => [s.display_name, s.id]));
+  const zedId = other('listStudents', clsB.id)[0].id;
+  const crewOf = (name) => (teacher('classBoard', cls.id).find((s) => s.display_name === name) || {}).crew;
+  denied(() => ari('joinCrew', 't3', zedId));
+  denied(() => zed('joinCrew', 't3', ids[ARI]));
+  denied(() => ari('joinCrew', 't3', ids[ARI]));
+  denied(() => ari('joinCrew', '../x', ids[BEA]));
+  denied(() => teacher('joinCrew', 't3', ids[BEA]));
+  assert.equal(crewOf('Ari M'), null);
+  ari('joinCrew', 't3', ids[BEA]);
+  assert.equal(crewOf('Ari M').lesson_id, 't3');
+  assert.equal(crewOf('Ari M').id, crewOf('Bea T').id);
+  // A third joins the team that is there; a fourth is told it is full.
+  const cam = server.as('cam@school.test');
+  const dee = server.as('dee@school.test');
+  cam('joinCrew', 't3', ids[ARI]);
+  assert.equal(crewOf('Cam R').id, crewOf('Ari M').id);
+  denied(() => dee('joinCrew', 't3', ids[BEA]));
+  denied(() => bea('joinCrew', 't3', all['Dee L']));
+  assert.equal(crewOf('Dee L'), null);
+  // Leaving a team of three leaves a pair; leaving a pair ends the team for both.
+  cam('leaveCrew');
+  assert.equal(crewOf('Cam R'), null);
+  assert.equal(crewOf('Ari M').id, crewOf('Bea T').id);
+  // A team for another lesson replaces the old one, and the partner left alone is let go.
+  ari('joinCrew', 't4', all['Dee L']);
+  assert.equal(crewOf('Ari M').lesson_id, 't4');
+  assert.equal(crewOf('Bea T'), null);
+  dee('leaveCrew');
+  assert.equal(crewOf('Ari M'), null);
+  assert.equal(crewOf('Dee L'), null);
+});

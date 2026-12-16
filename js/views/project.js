@@ -15,6 +15,7 @@ import { lessonSlots } from '../curriculum/classroom.js';
 import { helpCard } from './feedback.js';
 import { chime } from '../celebrate.js';
 import { classDue, dueInfo, pastDue } from '../curriculum/due.js';
+import { crewColors, crewOn, gatherCrews } from '../game/crew.js';
 
 // Students with an open "I'm stuck" request, so their character can wave on the display.
 let needsHelp = new Set();
@@ -192,10 +193,17 @@ let lateOnes = new Map();
 const MARKS = 'pixeltrail.duemarks';
 const marksOn = () => { try { return localStorage.getItem(MARKS) !== 'off'; } catch (_) { return true; } };
 const lateTitle = (s) => `Past due: ${lateOnes.get(s.id).map((x) => `Lesson ${x.n}`).join(', ')}`;
+// Teams students picked: a student in one has a dot in the team's colour on their name tag, and
+// teammates stand together (gatherCrews). `crewTint` is student id to colour, set by each panel.
+let crewTint = new Map();
+const tintCrews = (board, lessonOf) => {
+  const colors = crewColors(board);
+  crewTint = new Map(board.filter((s) => s.crew && colors.has(s.crew.id) && crewOn(s, lessonOf(s))).map((s) => [s.id, colors.get(s.crew.id)]));
+};
 const personChip = (s, stop, place) => {
   const asking = needsHelp.has(s.id);
   const late = lateOnes.has(s.id);
-  return h('div.pj-person', { translate: 'no', 'data-id': s.id, 'data-stop': String(stop), 'data-place': String(place), class: `${asking ? 'needs-help' : ''} ${late ? 'past-due' : ''}`, title: late ? `${s.display_name}. ${lateTitle(s)}` : s.display_name, style: s.path ? `--road:${PATHS[s.path].color}` : null },
+  return h('div.pj-person', { translate: 'no', 'data-id': s.id, 'data-stop': String(stop), 'data-place': String(place), class: `${asking ? 'needs-help' : ''} ${late ? 'past-due' : ''} ${crewTint.has(s.id) ? 'in-crew' : ''}`, title: late ? `${s.display_name}. ${lateTitle(s)}` : s.display_name, style: `${s.path ? `--road:${PATHS[s.path].color};` : ''}${crewTint.has(s.id) ? `--crew:${crewTint.get(s.id)}` : ''}` || null },
     // The size is given up front, so the layout is right before the picture has loaded.
     h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 3, { hand: asking }), width: 72, height: 48, alt: '' }),
     h('span', late ? '⏰ ' : '', s.display_name),
@@ -274,6 +282,9 @@ function focusPanel(board, numbers, focus) {
   }
   const here = slots.reduce((a, _, i) => a + at.get(i).length, 0);
   const busiest = Math.max(...slots.map((_, i) => at.get(i).length));
+  // Teammates are on the same lesson already, so here they only need to stand side by side.
+  tintCrews(board, standingOn);
+  gatherCrews(at, (s) => (crewTint.has(s.id) ? s.crew.id : ''), ['start', 'finish']);
   const range = slots.length === 1 ? `Lesson ${first}` : slots.length === last - first + 1 ? `Lessons ${first} to ${last}` : `Lessons ${slots.map((x) => x.n).join(', ')}`;
   return h('section.pj-panel.pj-race-panel',
     h('div.pj-race-head',
@@ -311,6 +322,10 @@ function racePanel(board, lessons, focus, picked) {
     else others.push(s);
   }
   const working = lesson.steps.reduce((a, _, i) => a + at.get(i).length, 0);
+  const notStarted = at.get('start').length;
+  // Counted first, then teams gather: a team stands at the step of its member furthest back.
+  tintCrews(board, () => main.id);
+  gatherCrews(at, (s) => (crewTint.has(s.id) ? s.crew.id : ''), ['finish']);
   const busiest = Math.max(...lesson.steps.map((_, i) => at.get(i).length));
   const where = (s) => {
     const id = standingOn(s);
@@ -320,7 +335,7 @@ function racePanel(board, lessons, focus, picked) {
   return h('section.pj-panel.pj-race-panel',
     h('div.pj-race-head',
       h('h2', `Today: ${lesson.title}`, ' ', dueTag(dueOfLesson(main.id))),
-      h('span.pj-sub', `${working} working · ${at.get('finish').length} submitted · ${at.get('start').length} not started`)),
+      h('span.pj-sub', `${working} working · ${at.get('finish').length} submitted · ${notStarted} not started`)),
     dueStrip(board),
     focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
     // The race is a little block world seen at an angle: a staircase of terraces, one for each step,
