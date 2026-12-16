@@ -1768,3 +1768,28 @@ test('a team can choose to share one project: everyone agrees first, and leaving
   ari('leaveCrew');
   assert.equal(ari('teamFor', 'c6', prev, {}).members.length, 2);
 });
+
+test('a student can take back work that is still waiting, and only their own', () => {
+  const { teacher, ari, bea, cls, beaWork } = setup();
+  const statusOf = (who, lesson) => who('myWorks', [lesson]).find((w) => w.lesson_id === lesson);
+  denied(() => ari('unsubmitWork', 't1'));          // only saved, never handed in
+  denied(() => bea('unsubmitWork', 't1'));          // approved: the teacher reopens that
+  denied(() => teacher('unsubmitWork', 't1'));
+  denied(() => ari('unsubmitWork', '../x'));
+  ari('submitWork', 't1', { code: 'ARI CODE', assets: {}, reflection: 'I drew a sun.', auto_ok: true, checks_passed: 5 });
+  assert.equal(teacher('waitingWork').length, 1);
+  assert.deepEqual(ari('unsubmitWork', 't1'), { lesson_id: 't1', status: 'in_progress' });
+  const mine = statusOf(ari, 't1');
+  assert.equal(mine.status, 'in_progress');
+  assert.equal(mine.code, 'ARI CODE', 'the code and the reflection are kept');
+  assert.equal(mine.reflection, 'I drew a sun.');
+  assert.equal(teacher('waitingWork').length, 0, 'it leaves the teacher\'s list');
+  assert.equal(teacher('classBoard', cls.id).find((s) => s.display_name === 'Ari M').works.find((w) => w.lesson_id === 't1').status, 'in_progress');
+  denied(() => ari('unsubmitWork', 't1'));
+  assert.equal(statusOf(bea, 't1').status, 'approved');
+  assert.ok(beaWork.id);
+  // Work sent back is already the student's to change.
+  const again = ari('submitWork', 't1', { code: 'ARI CODE 2', assets: {}, reflection: 'x', auto_ok: true });
+  teacher('saveGrade', again.id, { scores: {}, total: 0, max_total: 12, feedback: 'Fix the sun.', status: 'returned' });
+  denied(() => ari('unsubmitWork', 't1'));
+});

@@ -135,7 +135,7 @@ function route_(me, routes, method, args) {
 const TEACHER_READS = new Set(['overdueList', 'classDue', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
   'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'arcadeAll', 'arcadeGame', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
-const BOARD_WRITES = new Set(['shareCrew', 'answerCrew', 'leaveCrew', 'nameCrew', 'updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
+const BOARD_WRITES = new Set(['unsubmitWork', 'shareCrew', 'answerCrew', 'leaveCrew', 'nameCrew', 'updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
 
 /** Several calls in one trip, since each trip costs about a second. Each still goes through route_. */
 function runBatch_(me, routes, calls) {
@@ -3177,6 +3177,15 @@ const STUDENT_ROUTES = {
   myWorks: myWorks_,
   saveWork: (me, lessonId, patch) => saveMyWork_(me, lessonId, patch),
   submitWork: (me, lessonId, patch) => saveMyWork_(me, lessonId, patch, { status: 'submitted', submitted_at: now_() }),
+  // Take handed-in work back, so it leaves the teacher's queue while the student changes it. Only
+  // work still waiting: once it is approved the teacher reopens it, and work sent back is already theirs.
+  unsubmitWork: (me, lessonId) => withLock_(() => {
+    if (!/^[a-z]\d{1,2}$/.test(String(lessonId))) throw new Error('Unknown lesson.');
+    const row = myWorkRow_(me.student.id, String(lessonId));
+    if (!row || row.status !== 'submitted') throw new Error('Only work that is waiting for your teacher can be taken back.');
+    update_('Works', { ...row, status: 'in_progress', submitted_at: null, updated_at: now_() });
+    return { lesson_id: String(lessonId), status: 'in_progress' };
+  }),
   setShared: (me, lessonId, shared) => withLock_(() => {
     const row = myWorkRow_(me.student.id, lessonId);
     if (!row) throw new Error('Save your lesson first.');

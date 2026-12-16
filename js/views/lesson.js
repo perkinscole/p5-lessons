@@ -637,6 +637,18 @@ export async function viewLesson(main, id, previewPath) {
         h('button.btn.primary.step-next', { onclick: () => { stepIndex++; drawStep(); } }, 'Next: reflect and submit')));
   };
 
+  // Take handed-in work back. The teacher asked for this so a student can change their code without
+  // the teacher grading it half-changed. Only while it is still waiting to be looked at.
+  const unsubmit = async () => {
+    const out = await attempt(() => app.store.unsubmitWork(id));
+    if (!out) return;
+    work = { ...work, status: 'in_progress', submitted_at: null };
+    status.textContent = 'All saved';
+    toast('Unsubmitted. Change your code, then submit again.');
+    drawHead();
+    drawDots();
+    drawStep();
+  };
   const finishPane = () => {
     const c = checkSummary(lesson, allCode());
     return h('div.stack',
@@ -647,6 +659,9 @@ export async function viewLesson(main, id, previewPath) {
       team && h('label.field', h('span', 'What did each person in your group do?'), contribution),
       !preview && c.passed < c.total && h('p.warn', `${c.passed} of ${c.total} steps done.`),
       !preview && work && isDone(work) && !submitting && h('p.submitted-note', '✓ Submitted. Your teacher can see it.'),
+      !preview && work && work.status === 'submitted' && !submitting && h('div.unsubmit',
+        h('button.btn', { type: 'button', onclick: unsubmit }, '↩ Unsubmit to change my code'),
+        h('span.muted.small', 'It leaves your teacher\'s list until you submit again.')),
       !preview && submitNote && h('p.warn', { translate: 'no' }, submitNote),
       !preview && !approved && h('button.btn.primary.big', { onclick: submit, disabled: submitting }, submitting ? 'Submitting… please wait' : work && isDone(work) ? 'Submit again' : 'Submit lesson'),
     );
@@ -1048,6 +1063,7 @@ export async function viewLesson(main, id, previewPath) {
     dirty = false;
     status.textContent = 'Submitted';
     status.classList.remove('bad');
+    drawHead();
     // The answer already says what was saved, so nothing more is asked of the server here. At the
     // end of class everyone submits together, and three more requests each was what made it slow.
     const swap = (list) => [...(list || []).filter((w) => w.lesson_id !== id), saved];
@@ -1180,6 +1196,8 @@ export async function viewLesson(main, id, previewPath) {
       ),
       h('div.row.lesson-actions',
         status,
+        // Handed in and still waiting: say so here, with the way to take it back, since the last card is a long way off.
+        isStudent && work && work.status === 'submitted' && h('button.btn.unsubmit-btn', { type: 'button', title: 'Take this lesson back so you can change your code. It leaves your teacher\'s list until you submit again.', onclick: unsubmit }, '↩ Unsubmit'),
         crew && crew.el,
         preview && h('select.path-pick', { 'aria-label': 'Road to preview', onchange: (e) => go(`/lesson/${id}/${e.target.value}`) }, Object.values(PATHS).map((p) => h('option', { value: p.id, selected: p.id === path }, p.road))),
         preview && h('button.btn', { class: previewSupport ? 'primary' : '', title: 'See this lesson as a student in supported mode does', onclick: () => { previewSupport = !previewSupport; render(); } }, previewSupport ? '🧩 Supported view: on' : '🧩 Supported view'),

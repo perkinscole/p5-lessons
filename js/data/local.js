@@ -794,6 +794,12 @@ export function createLocalStore() {
     async submitWork(lessonId, patch) {
       return this.saveWork(lessonId, { ...patch, status: 'submitted', submitted_at: now() });
     },
+    async unsubmitWork(lessonId) {
+      const w = db.works.find((x) => x.student_id === readSession().id && x.lesson_id === lessonId);
+      if (!w || w.status !== 'submitted') throw new Error('Only work that is waiting for your teacher can be taken back.');
+      w.status = 'in_progress'; w.submitted_at = null; save();
+      return { lesson_id: lessonId, status: 'in_progress' };
+    },
     async setShared(lessonId, shared) {
       const w = db.works.find((x) => x.student_id === readSession().id && x.lesson_id === lessonId);
       if (w) { w.shared = shared; save(); }
