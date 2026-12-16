@@ -15,7 +15,7 @@ import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { mapView, legend, leaderboard } from './map.js';
 import { makeEditor } from './lesson.js';
 import { openImport, openSync, assignmentsTab, keepingUpTab } from './classroom.js';
-import { groupsTab, sendGradesTab, teamPanel } from './groups.js';
+import { groupsTab, sendGradesTab, teamPanel, allGradesButton } from './groups.js';
 import { feedbackTab, helpCard, stalledCard } from './feedback.js';
 import { bugsCard } from './bugs.js';
 import { growthTab } from './diagnostic.js';
@@ -82,34 +82,8 @@ function gradingCard(classes) {
       : h('p.muted', 'All caught up in every class.'),
     total > 0 ? h('div.row', h('button.btn.primary', { type: 'button', onclick: start }, `Review all ${total}`)) : '');
   }, 0);
-  const out = h('div.stack.tight');
-  const send = app.store.hasClassroom && h('button.btn', { type: 'button', onclick: async () => {
-    const sure = await confirmBox('Send approved grades to Classroom for every class?', 'Only approved work is sent, to assignments that already exist in Classroom, and the work is returned so students see the grade. Classes that are not linked are skipped.', 'Send');
-    if (!sure) return;
-    send.disabled = true;
-    clear(out);
-    const slots = lessonSlots.all.map(({ key, ids }) => ({ key, ids }));
-    // One class at a time: each is several calls to Classroom, and they share one account's limits.
-    for (const c of classes) {
-      const line = h('p.small', { translate: 'no' }, `${c.name}: sending…`);
-      out.append(line);
-      try {
-        const st = await app.store.gradeSyncStatus(c.id, slots);
-        if (!st.linked) { line.textContent = `${c.name}: not linked to Google Classroom.`; continue; }
-        const made = new Set(st.items.filter((i) => i.synced).map((i) => i.key));
-        const unmade = st.items.filter((i) => !i.synced && i.approved).length;
-        const r = made.size ? await app.store.pushGrades(c.id, slots.filter((x) => made.has(x.key))) : { sent: 0, returned: 0, assignments: 0, skipped: [], failed: [] };
-        const notes = [...r.skipped, ...r.failed];
-        line.textContent = `${c.name}: sent ${r.sent} grade${r.sent === 1 ? '' : 's'}, returned ${r.returned || 0}${unmade ? `. ${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet` : ''}${notes.length ? `. ${notes.slice(0, 3).join(' ')}` : ''}.`;
-        if (notes.length || unmade) line.className = 'small warn';
-      } catch (e) {
-        line.textContent = `${c.name}: ${(e && e.message) || 'Classroom did not answer.'}`;
-        line.className = 'small warn';
-      }
-    }
-    send.disabled = false;
-  } }, '📤 Send grades for all classes');
-  return h('section.card.stack', head, body, send && h('div.row', send), out);
+  const all = app.store.hasClassroom ? allGradesButton(() => classes) : null;
+  return h('section.card.stack', head, body, all && h('div.row', all.button), all && all.out);
 }
 
 /** Where the app keeps its data, with backups and the tools to get it back. Only the owner sees it. */
