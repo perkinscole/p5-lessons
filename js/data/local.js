@@ -796,7 +796,7 @@ export function createLocalStore() {
     },
     async unsubmitWork(lessonId) {
       const w = db.works.find((x) => x.student_id === readSession().id && x.lesson_id === lessonId);
-      if (!w || w.status !== 'submitted') throw new Error('Only work that is waiting for your teacher can be taken back.');
+      if (!w || (w.status !== 'submitted' && w.status !== 'approved')) throw new Error('Only work you have handed in can be taken back.');
       w.status = 'in_progress'; w.submitted_at = null; save();
       return { lesson_id: lessonId, status: 'in_progress' };
     },

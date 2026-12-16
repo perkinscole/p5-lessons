@@ -242,12 +242,15 @@ export async function viewLesson(main, id, previewPath) {
 
   const approved = isStudent && work?.status === 'approved';
   // main.js reads this: a lesson locked as approved is opened again if the teacher sends it back.
-  app.openLesson = { id, locked: approved };
+  // Handed-in work is read only until the student unsubmits it. The teacher asked for this so what
+  // they grade is what was handed in. `locked` also turns on when the student submits on this page.
+  let locked = isStudent && (work?.status === 'approved' || work?.status === 'submitted');
+  app.openLesson = { id, locked };
   // Group projects: each file has its own keyboard, so group members can work at the same time in
   // different files. holders says who is editing each file right now.
   let holders = (team && team.holders) || {};
   const iHold = (name) => !!team && holders[name] === me.student.id;
-  const canEdit = (name) => !approved && (!team || iHold(name));
+  const canEdit = (name) => !locked && (!team || iHold(name));
   let driving = !!team && Object.values(holders).includes(me.student.id);
   let readOnly = !canEdit('sketch.js');
   let applyingRemote = false;
@@ -302,7 +305,7 @@ export async function viewLesson(main, id, previewPath) {
   let stretchDone = work?.stretch_done || 0;
   let dirty = false;
   const stdPanel = standardsPanel(id, preview);
-  const status = h('span.save-state', { 'aria-live': 'polite' }, preview ? 'Teacher preview: nothing is saved' : approved ? 'Approved: read only' : 'All saved');
+  const status = h('span.save-state', { 'aria-live': 'polite' }, preview ? 'Teacher preview: nothing is saved' : approved ? 'Approved: read only' : locked ? 'Submitted: read only' : 'All saved');
 
   // Run panel -----------------------------------------------------------------------------------
   const consoleBox = h('div.console', { 'aria-live': 'polite' }, h('span.muted', 'Press Run to see your code work.'));
@@ -367,7 +370,7 @@ export async function viewLesson(main, id, previewPath) {
   }
   const fileBar = h('div.file-bar');
   const teamBar = h('div.team-bar', { 'aria-live': 'polite' });
-  const contribution = h('textarea', { rows: 2, value: team?.my_note || '', readOnly: approved, oninput: () => markDirty(), 'aria-label': 'What each person in your group did', placeholder: 'I wrote... My partner...' });
+  const contribution = h('textarea', { rows: 2, value: team?.my_note || '', readOnly: locked, oninput: () => markDirty(), 'aria-label': 'What each person in your group did', placeholder: 'I wrote... My partner...' });
   const codePatch = (src) => (team && !driving ? {} : { code: src, assets, files: extraFiles() });
   const teamPatch = () => (team ? { contribution: contribution.value } : {});
   function openFile(name) {
@@ -394,7 +397,7 @@ export async function viewLesson(main, id, previewPath) {
     if (team) { saveSoon.cancel(); persist(); }
   }
   async function addUploads(list) {
-    if (approved) return;
+    if (locked) return;
     for (const file of list) {
       if (/\.js$/i.test(file.name)) {
         if (file.size > 100000) { toast(`${file.name} is too long to add.`, 'error'); continue; }
@@ -480,7 +483,7 @@ export async function viewLesson(main, id, previewPath) {
           run();
         } }, '×')))),
       Object.keys(assets).length > 0 && h('div.file-assets', Object.keys(assets).map((name) => h('button.file-asset', { title: `SPRITES.${name}`, 'aria-label': `Image ${name}`, onclick: openPicker }, h('img', { src: assets[name], alt: '' }), name))),
-      !approved && h('div.file-actions',
+      !locked && h('div.file-actions',
         h('button.btn.small', { onclick: newFileDialog }, '+ Code file'),
         h('button.btn.small', { onclick: () => fileInput.click() }, '+ Images or files')),
       fileInput,
@@ -488,7 +491,7 @@ export async function viewLesson(main, id, previewPath) {
   }
 
   const persist = async () => {
-    if (preview || approved) return;
+    if (preview || locked) return;
     const src = mainCode();
     const c = checkSummary(lesson, allCode());
     try {
@@ -513,7 +516,7 @@ export async function viewLesson(main, id, previewPath) {
   // Groups save more often, so partners see each other's work sooner.
   const saveSoon = debounce(persist, team ? Math.min(10000, app.store.saveDelay || 1500) : (app.store.saveDelay || 1500));
   const markDirty = () => {
-    if (preview || approved || applyingRemote) return;
+    if (preview || locked || applyingRemote) return;
     dirty = true;
     status.textContent = 'Not saved yet';
     saveSoon();
@@ -522,7 +525,7 @@ export async function viewLesson(main, id, previewPath) {
   // Steps ---------------------------------------------------------------------------------------
   const stepBox = h('div.step-body');
   const dots = h('ol.step-dots');
-  const reflect = h('textarea', { rows: 3, value: work?.reflection || '', readOnly: approved, oninput: markDirty, 'aria-label': 'Your reflection' });
+  const reflect = h('textarea', { rows: 3, value: work?.reflection || '', readOnly: locked, oninput: markDirty, 'aria-label': 'Your reflection' });
   const progress = () => lesson.steps.map((s) => stepPasses(s, allCode()));
 
   const drawDots = () => {
@@ -620,7 +623,7 @@ export async function viewLesson(main, id, previewPath) {
 
   const stretchPane = () => {
     const boxes = lesson.stretch.map((g, i) => h('label.check', h('input', {
-      type: 'checkbox', checked: i < stretchDone, disabled: approved,
+      type: 'checkbox', checked: i < stretchDone, disabled: locked,
       onchange: (e) => { stretchDone += e.target.checked ? 1 : -1; stretchDone = Math.max(0, Math.min(3, stretchDone)); markDirty(); },
     }), md(g)));
     // A hint and some code to start from, closed until asked for, so a goal is still tried first.
@@ -640,14 +643,15 @@ export async function viewLesson(main, id, previewPath) {
   // Take handed-in work back. The teacher asked for this so a student can change their code without
   // the teacher grading it half-changed. Only while it is still waiting to be looked at.
   const unsubmit = async () => {
+    // Approved work can be taken back too (the teacher found students could not improve it), but
+    // it has to be handed in and looked at again, so ask first.
+    if (work.status === 'approved' && !(await confirmBox('Unsubmit approved work?', 'Your teacher already approved this. If you unsubmit, you will need to submit it again, and your teacher will look at it again.', 'Unsubmit'))) return;
     const out = await attempt(() => app.store.unsubmitWork(id));
     if (!out) return;
-    work = { ...work, status: 'in_progress', submitted_at: null };
-    status.textContent = 'All saved';
     toast('Unsubmitted. Change your code, then submit again.');
-    drawHead();
-    drawDots();
-    drawStep();
+    // The page was opened read only, so open it again to edit.
+    app.openLesson = null;
+    render();
   };
   const finishPane = () => {
     const c = checkSummary(lesson, allCode());
@@ -659,11 +663,11 @@ export async function viewLesson(main, id, previewPath) {
       team && h('label.field', h('span', 'What did each person in your group do?'), contribution),
       !preview && c.passed < c.total && h('p.warn', `${c.passed} of ${c.total} steps done.`),
       !preview && work && isDone(work) && !submitting && h('p.submitted-note', '✓ Submitted. Your teacher can see it.'),
-      !preview && work && work.status === 'submitted' && !submitting && h('div.unsubmit',
+      !preview && locked && !submitting && h('div.unsubmit',
         h('button.btn', { type: 'button', onclick: unsubmit }, '↩ Unsubmit to change my code'),
-        h('span.muted.small', 'It leaves your teacher\'s list until you submit again.')),
+        h('span.muted.small', work.status === 'approved' ? 'Your teacher will look at it again when you submit.' : 'Your code is locked while it is handed in.')),
       !preview && submitNote && h('p.warn', { translate: 'no' }, submitNote),
-      !preview && !approved && h('button.btn.primary.big', { onclick: submit, disabled: submitting }, submitting ? 'Submitting… please wait' : work && isDone(work) ? 'Submit again' : 'Submit lesson'),
+      !preview && !locked && h('button.btn.primary.big', { onclick: submit, disabled: submitting }, submitting ? 'Submitting… please wait' : work && isDone(work) ? 'Submit again' : 'Submit lesson'),
     );
   };
 
@@ -765,7 +769,7 @@ export async function viewLesson(main, id, previewPath) {
   }
   /** Start type-along for this step, once, if it is the kind of step it suits. */
   function maybeTypeAlong(n, step) {
-    if (!TYPE_ALONG.has(id) || !isStudent || approved || useTiles || typedSteps.has(n) || !canEdit(MAIN) || pending(flow[stepIndex])) return;
+    if (!TYPE_ALONG.has(id) || !isStudent || locked || useTiles || typedSteps.has(n) || !canEdit(MAIN) || pending(flow[stepIndex])) return;
     if (typeof step.code !== 'string' || step.reveal || step.skeleton) return;
     const place = placeOf(step);
     if (!place || place.how === 'replace') return;
@@ -890,7 +894,7 @@ export async function viewLesson(main, id, previewPath) {
       !wait && !passing && useTiles && canEdit(MAIN) && typeof s.code === 'string' && s.at && (!s.reveal || support) && !s.skeleton && tileBuilder(s),
       !wait && !passing && support && canEdit(MAIN) && (s.code !== undefined || s.edits) && !s.skeleton && (s.at || s.edits)
         && h('button.btn.add-for-me', { type: 'button', onclick: () => addStepCode(s) }, '✨ Add it for me'),
-      s.provides && !approved && h('button.btn.primary', { disabled: extraDocs.has(s.provides.name), onclick: () => addProvided(s.provides) }, extraDocs.has(s.provides.name) ? `${s.provides.name} added ✓` : 'Add the finished file'),
+      s.provides && !locked && h('button.btn.primary', { disabled: extraDocs.has(s.provides.name), onclick: () => addProvided(s.provides) }, extraDocs.has(s.provides.name) ? `${s.provides.name} added ✓` : 'Add the finished file'),
       s.provides && h('details.hint', h('summary', 'Peek inside'), snippet(s.provides.code)),
       s.action === 'sprites' && h('button.btn.primary', { onclick: openPicker }, 'Open Sprites'),
       s.action === 'cards' && h('button.btn.primary', { onclick: openCards }, '🃏 Open Code cards'),
@@ -927,7 +931,7 @@ export async function viewLesson(main, id, previewPath) {
   // The teacher opens and closes the Music Maker for the class. A step that teaches it always can.
   const musicAllowed = () => !isStudent || !!app.session?.class?.music_open;
   const openMusic = () => openMusicMaker({
-    onAdd: approved ? null : (fileName, code, variable) => {
+    onAdd: locked ? null : (fileName, code, variable) => {
       if (extraDocs.has(fileName)) extraDocs.get(fileName).setValue(code);
       else extraDocs.set(fileName, window.CodeMirror.Doc(code, 'javascript'));
       drawFileBar();
@@ -946,8 +950,8 @@ export async function viewLesson(main, id, previewPath) {
     clear(teamBar).append(...[
       h('span', h('strong', 'Group: '), team.members.map((m) => m.display_name).join(', ')),
       h('span.team-turn', iHold(activeFile) ? `You're editing ${activeFile}.` : who ? `${memberName(who)} is editing ${activeFile}. Pick another file, or make a new one.` : `Nobody is editing ${activeFile}.`),
-      !approved && iHold(activeFile) && h('button.btn.small', { type: 'button', onclick: () => passTurn(activeFile) }, `Let go of ${activeFile}`),
-      !approved && !who && h('button.btn.small.primary', { type: 'button', onclick: () => takeTurn(activeFile) }, `Edit ${activeFile}`),
+      !locked && iHold(activeFile) && h('button.btn.small', { type: 'button', onclick: () => passTurn(activeFile) }, `Let go of ${activeFile}`),
+      !locked && !who && h('button.btn.small.primary', { type: 'button', onclick: () => takeTurn(activeFile) }, `Edit ${activeFile}`),
       busy.length > 0 && h('span.muted.small', busy.join(' · ')),
     ].filter(Boolean));
   }
@@ -1061,9 +1065,16 @@ export async function viewLesson(main, id, previewPath) {
     if (!saved) { if (stepIndex >= flow.length) drawStep(); return; }
     work = saved;
     dirty = false;
-    status.textContent = 'Submitted';
+    status.textContent = 'Submitted: read only';
     status.classList.remove('bad');
+    // Lock it now: the code is read only until they unsubmit.
+    locked = true;
+    app.openLesson = { id, locked };
+    cm.setOption('readOnly', true);
+    reflect.readOnly = true;
+    contribution.readOnly = true;
     drawHead();
+    drawFileBar();
     // The answer already says what was saved, so nothing more is asked of the server here. At the
     // end of class everyone submits together, and three more requests each was what made it slow.
     const swap = (list) => [...(list || []).filter((w) => w.lesson_id !== id), saved];
@@ -1197,7 +1208,7 @@ export async function viewLesson(main, id, previewPath) {
       h('div.row.lesson-actions',
         status,
         // Handed in and still waiting: say so here, with the way to take it back, since the last card is a long way off.
-        isStudent && work && work.status === 'submitted' && h('button.btn.unsubmit-btn', { type: 'button', title: 'Take this lesson back so you can change your code. It leaves your teacher\'s list until you submit again.', onclick: unsubmit }, '↩ Unsubmit'),
+        isStudent && locked && h('button.btn.unsubmit-btn', { type: 'button', title: 'Take this lesson back so you can change your code. It leaves your teacher\'s list until you submit again.', onclick: unsubmit }, '↩ Unsubmit'),
         crew && crew.el,
         preview && h('select.path-pick', { 'aria-label': 'Road to preview', onchange: (e) => go(`/lesson/${id}/${e.target.value}`) }, Object.values(PATHS).map((p) => h('option', { value: p.id, selected: p.id === path }, p.road))),
         preview && h('button.btn', { class: previewSupport ? 'primary' : '', title: 'See this lesson as a student in supported mode does', onclick: () => { previewSupport = !previewSupport; render(); } }, previewSupport ? '🧩 Supported view: on' : '🧩 Supported view'),
@@ -1253,7 +1264,7 @@ export async function viewLesson(main, id, previewPath) {
     if (fresh.length && !applyingRemote) {
       chime('step');
       // Each finished step pays a little XP straight away, so there is a reason to do the next one.
-      if (isStudent && !approved) {
+      if (isStudent && !locked) {
         gainXP(stepBox.querySelector('.step-check') || stepBox, fresh.length * XP.step);
         saveSoon();
       }

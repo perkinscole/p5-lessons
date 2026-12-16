@@ -3177,12 +3177,13 @@ const STUDENT_ROUTES = {
   myWorks: myWorks_,
   saveWork: (me, lessonId, patch) => saveMyWork_(me, lessonId, patch),
   submitWork: (me, lessonId, patch) => saveMyWork_(me, lessonId, patch, { status: 'submitted', submitted_at: now_() }),
-  // Take handed-in work back, so it leaves the teacher's queue while the student changes it. Only
-  // work still waiting: once it is approved the teacher reopens it, and work sent back is already theirs.
+  // Take handed-in work back, so it leaves the teacher's queue while the student changes it: work
+  // still waiting, or approved work the student wants to improve (its grade is kept until it is
+  // looked at again). Work sent back is already theirs to change.
   unsubmitWork: (me, lessonId) => withLock_(() => {
     if (!/^[a-z]\d{1,2}$/.test(String(lessonId))) throw new Error('Unknown lesson.');
     const row = myWorkRow_(me.student.id, String(lessonId));
-    if (!row || row.status !== 'submitted') throw new Error('Only work that is waiting for your teacher can be taken back.');
+    if (!row || (row.status !== 'submitted' && row.status !== 'approved')) throw new Error('Only work you have handed in can be taken back.');
     update_('Works', { ...row, status: 'in_progress', submitted_at: null, updated_at: now_() });
     return { lesson_id: String(lessonId), status: 'in_progress' };
   }),
