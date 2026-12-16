@@ -1918,7 +1918,7 @@ function pushGrades_(me, classId, slots) {
   if (!link) throw new Error('Import this course from Google Classroom first.');
   const approved = approvedFor_(classId);
   const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
-  const out = { sent: 0, returned: 0, assignments: 0, skipped: [], failed: [] };
+  const out = { sent: 0, returned: 0, corrected: 0, checked: 0, assignments: 0, skipped: [], failed: [] };
   cleanSlots_(slots).forEach((slot) => {
     const sync = syncs.find((g) => g.lesson_id === slot.key);
     if (!sync) return;
@@ -1927,9 +1927,12 @@ function pushGrades_(me, classId, slots) {
     const back = {};
     const before = sync.sent || {};
     const given = sync.returned || {};
-    const todo = slotGrades_(approved, slot, points).filter((g) => before[g.student.id] !== g.value || given[g.student.id] !== g.value);
+    // Every approved grade is checked against what Classroom really holds, not against what this
+    // app remembers sending: the teacher asked that the two be kept the same, and a grade changed
+    // or cleared in Classroom, or a send that half failed, would otherwise never be noticed.
+    const todo = slotGrades_(approved, slot, points);
     if (!todo.length) return;
-    out.assignments++;
+    let touched = false;
     let subs;
     try {
       subs = allPages_((t) => Classroom.Courses.CourseWork.StudentSubmissions.list(link.course_id, sync.coursework_id, pageOpts_(t)), 'studentSubmissions');
@@ -1942,17 +1945,28 @@ function pushGrades_(me, classId, slots) {
       if (!student.google_id) { out.skipped.push(`${student.display_name}: not imported from Classroom`); return; }
       const sub = subs.find((x) => String(x.userId) === String(student.google_id));
       if (!sub) { out.skipped.push(`${student.display_name}: not in "${sync.title}"`); return; }
-      if (before[student.id] !== value) {
+      const same = (n) => typeof n === 'number' && Math.abs(n - value) < 0.005;
+      const gradeOk = same(sub.assignedGrade);
+      // Already there and already returned: nothing to do, and nobody is notified again.
+      if (gradeOk && sub.state === 'RETURNED') {
+        if (before[student.id] !== value) sent[student.id] = value;
+        if (given[student.id] !== value) back[student.id] = value;
+        return;
+      }
+      touched = true;
+      if (!gradeOk) {
         try {
           Classroom.Courses.CourseWork.StudentSubmissions.patch(
             { draftGrade: value, assignedGrade: value }, link.course_id, sync.coursework_id, sub.id, { updateMask: 'draftGrade,assignedGrade' });
           sent[student.id] = value;
           out.sent++;
+          // This app had sent this grade before, yet Classroom held something else.
+          if (before[student.id] === value) out.corrected++;
         } catch (e) {
           out.failed.push(`${student.display_name}: ${text_(e && e.message, 160)}`);
           return;
         }
-      }
+      } else if (before[student.id] !== value) sent[student.id] = value;
       // Return it, so the grade reaches the student. A return that fails leaves the grade in place
       // and is tried again at the next send.
       try {
@@ -1963,6 +1977,9 @@ function pushGrades_(me, classId, slots) {
         out.failed.push(`${student.display_name}: the grade was sent but the work was not returned (${text_(e && e.message, 120)})`);
       }
     });
+    if (touched) out.assignments++;
+    out.checked += todo.length;
+    if (!Object.keys(sent).length && !Object.keys(back).length) return;
     withLock_(() => {
       const current = rows_('GradeSync').find((g) => g.class_id === classId && g.lesson_id === slot.key);
       if (current) update_('GradeSync', { ...current, sent: { ...(current.sent || {}), ...sent }, returned: { ...(current.returned || {}), ...back }, pushed_at: now_() });

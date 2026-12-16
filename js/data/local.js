@@ -746,10 +746,11 @@ export function createLocalStore() {
       return out;
     },
     async pushGrades(classId, slots) {
-      const out = { sent: 0, returned: 0, assignments: 0, skipped: [], failed: [] };
+      const out = { sent: 0, returned: 0, checked: 0, corrected: 0, assignments: 0, skipped: [], failed: [] };
       for (const slot of slots) {
         const sync = (db.gradeSync || {})[`${classId}/${slot.key}`];
         if (!sync) continue;
+        out.checked += demoSlotGrades(classId, slot, sync.points).length;
         const todo = demoSlotGrades(classId, slot, sync.points).filter((g) => sync.sent[g.id] !== g.value);
         if (todo.length) out.assignments++;
         for (const g of todo) { sync.sent[g.id] = g.value; out.sent++; out.returned++; }

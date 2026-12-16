@@ -15,7 +15,7 @@ import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { mapView, legend, leaderboard } from './map.js';
 import { makeEditor } from './lesson.js';
 import { openImport, openSync, assignmentsTab, keepingUpTab } from './classroom.js';
-import { groupsTab, sendGradesTab, teamPanel, allGradesButton, pastDueAll } from './groups.js';
+import { groupsTab, sendGradesTab, teamPanel, allGradesButton, pastDueAll, autoSendOn } from './groups.js';
 import { feedbackTab, helpCard, stalledCard } from './feedback.js';
 import { bugsCard } from './bugs.js';
 import { growthTab } from './diagnostic.js';
@@ -694,7 +694,21 @@ export async function viewReview(main, workId) {
     graded.add(w.id);
     toast(status === 'approved' ? 'Approved. +50 XP for the student.' : 'Sent back with your feedback.');
     location.hash = nextHref;
-    later(() => app.store.saveGrade(w.id, grade), `The grade for ${name} did not save. Open it and grade it again.`, () => { graded.delete(w.id); ahead.delete(w.id); });
+    later(async () => {
+      await app.store.saveGrade(w.id, grade);
+      // With "send as soon as I approve" on, this lesson's grades go to Classroom now. A class that
+      // is not linked, or a lesson with no assignment, just has nothing to send.
+      if (status !== 'approved' || !autoSendOn() || !app.store.hasClassroom) return;
+      const slot = lessonSlots.all.find((x) => x.ids.includes(w.lesson_id));
+      if (!slot) return;
+      try {
+        const r = await app.store.pushGrades(w.student.class_id, [{ key: slot.key, ids: slot.ids }]);
+        const notes = [...r.skipped, ...r.failed];
+        if (notes.length) toast(`${name}: saved, but not all of it reached Classroom. ${notes[0]}`, 'error');
+      } catch (e) {
+        if (!/Import this course/.test(String(e && e.message))) toast(`${name}: saved here, but Classroom could not be reached. Press Send grades later.`, 'error');
+      }
+    }, `The grade for ${name} did not save. Open it and grade it again.`, () => { graded.delete(w.id); ahead.delete(w.id); });
   };
 
   // Comments worked out from this piece of work: the steps its code has not passed, and a missing reflection.

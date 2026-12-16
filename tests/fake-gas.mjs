@@ -105,6 +105,9 @@ function fakeClassroom(data) {
             if (!opts.updateMask.includes('draftGrade') || !opts.updateMask.includes('assignedGrade')) throw new Error('bad mask');
             data.patched = data.patched || [];
             data.patched.push({ courseId, workId, subId, ...body });
+            // Like the real thing, the grade is then what a later list reports.
+            const held = ((data.madeSubs || {})[courseId] || []).find((x) => x.id === subId);
+            if (held) Object.assign(held, body);
             return body;
           },
           return: (body, courseId, workId, subId) => {
@@ -112,6 +115,8 @@ function fakeClassroom(data) {
             if (data.failReturn) throw new Error('Return failed');
             data.returnedSubs = data.returnedSubs || [];
             data.returnedSubs.push({ courseId, workId, subId });
+            const held = ((data.madeSubs || {})[courseId] || []).find((x) => x.id === subId);
+            if (held) held.state = 'RETURNED';
             return {};
           },
         },

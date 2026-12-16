@@ -602,6 +602,16 @@ test('named assignments are made ahead, and grades go to them scaled to their po
   assert.equal(data.created.length, 3);
   assert.equal(data.patched[2].assignedGrade, 100);
   assert.equal(data.returnedSubs.length, 3, 'a changed grade is returned again');
+
+  // Kept the same as Classroom really is. A grade changed there is put right, work a student
+  // turned in again is returned again, and when nothing differs nothing is touched.
+  data.madeSubs.c1[0].assignedGrade = 3;
+  data.madeSubs.c1[1].state = 'TURNED_IN';
+  const fix = t('pushGrades', r.class_id, [L1, L6]);
+  assert.deepEqual([fix.sent, fix.corrected, fix.returned, fix.checked], [1, 1, 2, 2]);
+  assert.equal(data.madeSubs.c1[0].assignedGrade, 100);
+  const calm = t('pushGrades', r.class_id, [L1, L6]);
+  assert.deepEqual([calm.sent, calm.corrected, calm.returned, calm.checked, calm.assignments], [0, 0, 0, 2, 0]);
 });
 
 test('song rules: only real notes, owner edits, class sees published, teacher can remove', () => {

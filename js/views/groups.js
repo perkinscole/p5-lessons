@@ -110,6 +110,19 @@ export { lessonSlots };
  * each class's own Send grades card, because the teacher looked for it where grades are sent.
  * `getClasses` gives the teacher's classes, or a promise of them.
  */
+// Send each grade to Classroom the moment it is approved. Off unless the teacher turns it on, since
+// it returns work to students without a second press. Kept in this browser.
+const AUTO_SEND = 'pixeltrail.autosend';
+export const autoSendOn = () => { try { return localStorage.getItem(AUTO_SEND) === 'on'; } catch (_) { return false; } };
+/** What one send did, in a sentence. */
+export const sendSummary = (r) => {
+  const n = r.checked || 0;
+  if (!n) return 'No approved grades to send yet.';
+  const did = r.sent || r.returned ? `Sent ${r.sent}, returned ${r.returned || 0}.` : 'They all match already.';
+  const fixed = r.corrected ? ` ${r.corrected} had been changed in Classroom and ${r.corrected === 1 ? 'was' : 'were'} put back.` : '';
+  return `Checked ${n} grade${n === 1 ? '' : 's'} against Classroom. ${did}${fixed}`;
+};
+
 export function allGradesButton(getClasses) {
   const out = h('div.stack.tight');
   const send = h('button.btn', { type: 'button', onclick: async () => {
@@ -129,9 +142,9 @@ export function allGradesButton(getClasses) {
         if (!st.linked) { line.textContent = `${c.name}: not linked to Google Classroom.`; continue; }
         const made = new Set(st.items.filter((i) => i.synced).map((i) => i.key));
         const unmade = st.items.filter((i) => !i.synced && i.approved).length;
-        const r = made.size ? await app.store.pushGrades(c.id, slots.filter((x) => made.has(x.key))) : { sent: 0, returned: 0, assignments: 0, skipped: [], failed: [] };
+        const r = made.size ? await app.store.pushGrades(c.id, slots.filter((x) => made.has(x.key))) : { sent: 0, returned: 0, checked: 0, corrected: 0, assignments: 0, skipped: [], failed: [] };
         const notes = [...r.skipped, ...r.failed];
-        line.textContent = `${c.name}: sent ${r.sent} grade${r.sent === 1 ? '' : 's'}, returned ${r.returned || 0}${unmade ? `. ${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet` : ''}${notes.length ? `. ${notes.slice(0, 3).join(' ')}` : ''}.`;
+        line.textContent = `${c.name}: ${sendSummary(r).replace(/\.$/, '')}${unmade ? `. ${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet` : ''}${notes.length ? `. ${notes.slice(0, 3).join(' ')}` : ''}.`;
         if (notes.length || unmade) line.className = 'small warn';
       } catch (e) {
         line.textContent = `${c.name}: ${(e && e.message) || 'Classroom did not answer.'}`;
@@ -420,7 +433,7 @@ export async function sendGradesTab(cls, reload) {
     send.textContent = 'Send grades';
     send.disabled = false;
     if (!r) return;
-    toast(`Sent ${r.sent} grade${r.sent === 1 ? '' : 's'} to ${r.assignments} assignment${r.assignments === 1 ? '' : 's'}, and returned ${r.returned || 0} to students.`);
+    toast(sendSummary(r));
     clear(sendOut).append(...[...r.skipped, ...r.failed].map((x) => h('p.warn.small', x)));
     if (!r.skipped.length && !r.failed.length) reload();
   } }, waiting ? `Send ${waiting} grade${waiting === 1 ? '' : 's'}` : 'Send grades');
@@ -441,6 +454,9 @@ export async function sendGradesTab(cls, reload) {
       h('p', waiting ? `${waiting} approved grade${waiting === 1 ? '' : 's'} not in Classroom yet.` : 'Everything approved is already in Classroom.'),
       unmade > 0 && h('p.muted.small', `${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet. Create ${unmade === 1 ? 'it' : 'them'} below first.`),
       h('div.row', send, all.button), sendOut, all.out,
+      h('label.check', h('input', { type: 'checkbox', checked: autoSendOn(), onchange: (e) => { try { localStorage.setItem(AUTO_SEND, e.target.checked ? 'on' : 'off'); } catch (_) { toast('This browser would not keep that choice.', 'error'); } } }),
+        h('span', 'Send each grade to Classroom as soon as I approve it. The work is returned to the student straight away. Kept on this computer.')),
+      h('p.muted.small', 'Send grades compares every approved grade with what Google Classroom really holds, and puts right any that differ. Pixel Trail\'s grade is the one that is kept.'),
       h('p.muted.small', 'Sending a grade also returns the work in Classroom, so the student sees it. Work graded before will be returned the next time you press Send grades.'),
       h('p.muted.small', 'Only approved work is sent. Rubric scores are scaled to each assignment\'s points: 9 of 12 sends 9 on a 12-point lesson and 18.8 on a 25-point project.')),
     h('section.card.stack',
