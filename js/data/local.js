@@ -508,7 +508,7 @@ export function createLocalStore() {
     async overdueList(classId) {
       const mates = db.students.filter((s) => s.class_id === classId).slice(0, 2);
       const sent = db.reminded || {};
-      return { quota: 100, students: mates.map((s) => ({ id: s.id, display_name: s.display_name, has_email: true, mailed_today: !!sent[s.id], mailed_at: sent[s.id] || '', lessons: [{ key: 'L1', title: 'Hello, Canvas', due: '2026-01-05' }] })) };
+      return { quota: 100, students: mates.map((s) => ({ id: s.id, display_name: s.display_name, has_email: true, mailed_today: !!sent[s.id], mailed_at: sent[s.id] || '', lessons: [{ key: 'L1', title: 'Hello, Canvas', due: '2026-01-05' }], to: `${s.display_name.split(' ')[0].toLowerCase()}@school.test`, subject: 'Pixel Trail: an assignment is past due', body: `Hi ${s.display_name.split(' ')[0]},\n\nYou have a Pixel Trail assignment past its due date:\n\n- Hello, Canvas (was due 2026-01-05)\n\nOpen Pixel Trail, finish the lesson and press Submit.\n\nSent from your class.` })) };
     },
     async sendOverdue(classId, slots, ids) {
       db.reminded = db.reminded || {};

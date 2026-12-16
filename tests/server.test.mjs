@@ -1560,7 +1560,14 @@ test('reminders go only to students past due, once a day, and only the owner can
   const list = t('overdueList', cid, [L1, L2]);
   assert.deepEqual(list.students.map((s) => s.display_name), ['Ben T', 'Cy']);
   assert.deepEqual(list.students[0].lessons, [{ key: 'L1', title: 'Hello, Canvas', due: '2020-01-15' }]);
-  assert.ok(!JSON.stringify(list).includes('@'), 'the list carries no email addresses');
+  // The teacher is shown each email exactly as it will be sent, before anything goes.
+  assert.equal(list.students[0].to, 'ben@school.test');
+  assert.match(list.students[0].subject, /an assignment is past due/);
+  assert.match(list.students[0].body, /^Hi Ben,/);
+  assert.match(list.students[0].body, /- Hello, Canvas \(was due 2020-01-15\)/);
+  // Addresses are shown so the teacher can see where each email goes: their own students', and only to the owner.
+  assert.deepEqual(list.students.map((x) => x.to), ['ben@school.test', 'cy@school.test']);
+  denied(() => server.as(OTHER)('overdueList', cid, [L1]));
   denied(() => ava('overdueList', cid, [L1]));
   denied(() => server.as(OTHER)('sendOverdue', cid, [L1], list.students.map((s) => s.id)));
 

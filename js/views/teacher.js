@@ -15,7 +15,7 @@ import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { mapView, legend, leaderboard } from './map.js';
 import { makeEditor } from './lesson.js';
 import { openImport, openSync, assignmentsTab, keepingUpTab } from './classroom.js';
-import { groupsTab, sendGradesTab, teamPanel, allGradesButton } from './groups.js';
+import { groupsTab, sendGradesTab, teamPanel, allGradesButton, pastDueAll } from './groups.js';
 import { feedbackTab, helpCard, stalledCard } from './feedback.js';
 import { bugsCard } from './bugs.js';
 import { growthTab } from './diagnostic.js';
@@ -83,7 +83,7 @@ function gradingCard(classes) {
     total > 0 ? h('div.row', h('button.btn.primary', { type: 'button', onclick: start }, `Review all ${total}`)) : '');
   }, 0);
   const all = app.store.hasClassroom ? allGradesButton(() => classes) : null;
-  return h('section.card.stack', head, body, all && h('div.row', all.button), all && all.out);
+  return h('section.card.stack', head, body, all && h('div.row', all.button, pastDueAll(() => classes)), all && all.out);
 }
 
 /** Where the app keeps its data, with backups and the tools to get it back. Only the owner sees it. */

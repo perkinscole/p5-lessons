@@ -2087,12 +2087,26 @@ function overdueFor_(classId, slots) {
 const mailedToday_ = (at) => !!at && String(at).slice(0, 10) === now_().slice(0, 10);
 const mailQuota_ = () => { try { return MailApp.getRemainingDailyQuota(); } catch (_) { return -1; } };
 
+/** The reminder one student gets. Made in one place, so what the teacher is shown is what is sent. */
+function overdueMail_(cls, x, extra, url) {
+  const name = x.student.display_name;
+  const many = x.lessons.length > 1;
+  return {
+    subject: `Pixel Trail: ${many ? `${x.lessons.length} assignments are` : 'an assignment is'} past due`,
+    body: [`Hi ${name.split(' ')[0]},`, '', `You have ${many ? `${x.lessons.length} Pixel Trail assignments` : 'a Pixel Trail assignment'} past ${many ? 'their due dates' : 'its due date'}:`, '',
+      ...x.lessons.map((l) => `- ${l.title} (was due ${l.due})`), '', 'Open Pixel Trail, finish the lesson and press Submit.', url, ...(extra ? ['', extra] : []), '', `Sent from ${cls.name}.`].join('\n'),
+  };
+}
+
 function overdueList_(me, classId, slots) {
   ownerOnly_(me);
-  ownedClass_(me, classId);
+  const cls = ownedClass_(me, classId);
+  const url = ScriptApp.getService().getUrl() || '';
   return {
     quota: mailQuota_(),
-    students: overdueFor_(classId, slots).map((x) => ({ id: x.student.id, display_name: x.student.display_name, has_email: /@/.test(String(x.student.email || '')), mailed_today: mailedToday_(x.mailed_at), mailed_at: x.mailed_at, lessons: x.lessons })),
+    students: overdueFor_(classId, slots).map((x) => ({ id: x.student.id, display_name: x.student.display_name, has_email: /@/.test(String(x.student.email || '')), mailed_today: mailedToday_(x.mailed_at), mailed_at: x.mailed_at, lessons: x.lessons,
+      // The email as it will be sent (before the teacher's own note), so it can be read first.
+      to: String(x.student.email || ''), ...overdueMail_(cls, x, '', url) })),
   };
 }
 
@@ -2208,11 +2222,9 @@ function sendOverdue_(me, classId, slots, studentIds, note) {
     if (mailedToday_(x.mailed_at)) { out.skipped.push(`${name}: already reminded today`); continue; }
     const quota = mailQuota_();
     if (quota === 0) { out.skipped.push(`${name}: today's email limit is used up`); continue; }
-    const many = x.lessons.length > 1;
-    const body = [`Hi ${name.split(' ')[0]},`, '', `You have ${many ? `${x.lessons.length} Pixel Trail assignments` : 'a Pixel Trail assignment'} past ${many ? 'their due dates' : 'its due date'}:`, '',
-      ...x.lessons.map((l) => `- ${l.title} (was due ${l.due})`), '', 'Open Pixel Trail, finish the lesson and press Submit.', url, ...(extra ? ['', extra] : []), '', `Sent from ${cls.name}.`].join('\n');
+    const mail = overdueMail_(cls, x, extra, url);
     try {
-      MailApp.sendEmail(x.student.email, `Pixel Trail: ${many ? `${x.lessons.length} assignments are` : 'an assignment is'} past due`, body);
+      MailApp.sendEmail(x.student.email, mail.subject, mail.body);
       out.sent++;
       mailed.push({ student_id: x.student.id, class_id: classId, at: now_(), lessons: x.lessons.map((l) => l.key).join(' ') });
     } catch (e) {

@@ -1724,3 +1724,8 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .mark-done { border: 2px solid var(--line); border-radius: 6px; padding: 8px 12px; background: var(--paper-2); }
 .mark-done p { margin: 0 0 6px; }
 .mark-done-btn { white-space: nowrap; }
+.mail-row { display: grid; gap: 2px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.mail-late { margin: 0 0 0 28px; }
+.mail-see { margin-left: 28px; }
+.mail-see summary { cursor: pointer; font-size: .85rem; font-weight: 700; }
+.mail-body { white-space: pre-wrap; font: .82rem/1.45 var(--font-body); background: var(--paper-2); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; margin: 4px 0; }

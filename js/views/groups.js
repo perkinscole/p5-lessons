@@ -426,14 +426,15 @@ export async function sendGradesTab(cls, reload) {
   } }, waiting ? `Send ${waiting} grade${waiting === 1 ? '' : 's'}` : 'Send grades');
 
   // Reminders for work past its due date. Nothing is sent until the teacher has seen who gets one.
-  const remind = h('button.btn', { type: 'button', onclick: () => openReminders(cls, slots) }, '📧 Email students who are past due');
-  const hold = h('button.btn', { type: 'button', onclick: () => openPlaceholders(cls, slots) }, '⏳ Give past-due work a placeholder grade');
+  const remind = h('button.btn', { type: 'button', onclick: () => openReminders(() => [cls], slots) }, '📧 Email students who are past due');
+  const hold = h('button.btn', { type: 'button', onclick: () => openPlaceholders(() => [cls], slots) }, '⏳ Give past-due work a placeholder grade');
 
   return h('div.stack',
     h('section.card.stack',
       h('h2', 'Past-due work'),
       h('p.muted.small', 'Finds students who have not submitted an assignment by its due date. You choose who gets an email before anything is sent.'),
       h('div.row', remind, hold),
+      h('div.row', pastDueAll(() => app.store.listClasses())),
       h('p.muted.small', 'A placeholder (50% unless you change it) stands in Classroom for work not handed in by its due date, until the work is handed in and you have reviewed it.')),
     h('section.card.stack',
       h('h2', 'Send grades to Classroom'),
@@ -483,42 +484,68 @@ export async function sendGradesTab(cls, reload) {
 }
 
 /** Who is past due, with a tick for each, an optional note, and one button that sends. */
+// Past-due work, for one class or for all of them. Both lists are gathered class by class (each is
+// its own request, and a class that cannot be read is named and skipped), shown to the teacher with
+// everyone ticked, and nothing goes out until they press the button.
+async function gather(classes, ask, body) {
+  const groups = [];
+  const notes = [];
+  for (const c of classes) {
+    clear(body).append(loading(), classes.length > 1 && h('p.muted.small', { translate: 'no' }, `Checking ${c.name}…`));
+    try { const data = await ask(c); groups.push({ c, data }); } catch (e) { notes.push(`${c.name}: ${(e && e.message) || 'could not be read'}`); }
+  }
+  clear(body);
+  return { groups, notes };
+}
+const byClass = (classes, picks, row) => classes.filter((c) => picks.some((p) => p.c === c)).map((c) => h('div.stack.tight',
+  classes.length > 1 && h('h3', { translate: 'no' }, c.name),
+  h('ul.remind-list', picks.filter((p) => p.c === c).map(row))));
+
 /**
  * A placeholder grade for work that is past due and not handed in. The teacher sees who would get
  * it and ticks them before anything goes to Classroom. It only ever fills an empty grade, and the
  * real grade replaces it when the work is approved and grades are sent.
  */
-function openPlaceholders(cls, slots) {
+export function openPlaceholders(getClasses, slots) {
   const sent = slots.map(({ key, ids }) => ({ key, ids }));
   modal((close) => {
     const body = h('div.stack', loading());
     (async () => {
-      const data = await attempt(() => app.store.placeholderList(cls.id, sent, 50));
-      clear(body);
-      if (!data) { body.append(h('p', 'The list could not be loaded. Nothing was sent.')); return; }
-      if (!data.students.length) { body.append(h('p', 'Nobody needs a placeholder. Only assignments past their due date, with nothing handed in and no grade sent yet, are counted.'), h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
-      const picks = data.students.map((s) => ({ s, box: h('input', { type: 'checkbox', checked: s.in_classroom, disabled: !s.in_classroom }) }));
+      const classes = await attempt(async () => getClasses());
+      if (!classes) { clear(body).append(h('p', 'The list could not be loaded. Nothing was sent.')); return; }
+      const { groups, notes } = await gather(classes, (c) => app.store.placeholderList(c.id, sent, 50), body);
+      const picks = groups.flatMap(({ c, data }) => data.students.map((s) => ({ c, s, box: h('input', { type: 'checkbox', checked: s.in_classroom, disabled: !s.in_classroom }) })));
+      const noteLines = notes.map((x) => h('p.warn.small', { translate: 'no' }, x));
+      if (!picks.length) { body.append(h('p', 'Nobody needs a placeholder. Only assignments past their due date, with nothing handed in and no grade sent yet, are counted.'), ...noteLines, h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
       const percent = h('input', { type: 'number', min: '0', max: '100', step: '5', value: '50', 'aria-label': 'Percent of the points' });
       const giveBack = h('input', { type: 'checkbox', checked: true });
       const results = h('div.stack.tight');
       const pct = () => Math.max(0, Math.min(100, Math.round(Number(percent.value) || 0)));
       const worth = (l) => Math.round(l.points * pct()) / 100;
-      const list = h('ul.remind-list');
+      const list = h('div.stack.tight');
       const count = () => picks.filter((p) => p.box.checked).length;
       const send = h('button.btn.primary', { type: 'button', onclick: async () => {
-        const ids = picks.filter((p) => p.box.checked).map((p) => p.s.id);
-        if (!ids.length) { toast('Choose at least one student.', 'error'); return; }
+        if (!count()) { toast('Choose at least one student.', 'error'); return; }
         send.disabled = true;
         send.textContent = 'Sending...';
-        const out = await attempt(() => app.store.sendPlaceholders(cls.id, sent, ids, { percent: pct(), giveBack: giveBack.checked }));
-        if (!out) { label(); return; }
-        picks.forEach((p) => { if (p.box.checked) { p.box.checked = false; p.box.disabled = true; } });
+        clear(results);
+        let total = 0; let back = 0;
+        // One class at a time: they share one account's Classroom limits.
+        for (const c of classes) {
+          const ids = picks.filter((p) => p.c === c && p.box.checked).map((p) => p.s.id);
+          if (!ids.length) continue;
+          const out = await attempt(() => app.store.sendPlaceholders(c.id, sent, ids, { percent: pct(), giveBack: giveBack.checked }));
+          if (!out) { results.append(h('p.warn.small', { translate: 'no' }, `${c.name}: not sent.`)); continue; }
+          total += out.sent; back += out.returned;
+          picks.forEach((p) => { if (p.c === c && p.box.checked) { p.box.checked = false; p.box.disabled = true; } });
+          results.append(...[...out.skipped, ...out.failed].map((x) => h('p.warn.small', { translate: 'no' }, classes.length > 1 ? `${c.name}: ${x}` : x)));
+        }
         send.textContent = 'Sent';
-        clear(results).append(h('p.ok-note', `${out.sent} placeholder grade${out.sent === 1 ? '' : 's'} set${giveBack.checked ? `, ${out.returned} returned to students` : ''}.`), ...[...out.skipped, ...out.failed].map((x) => h('p.warn.small', { translate: 'no' }, x)));
+        results.prepend(h('p.ok-note', `${total} placeholder grade${total === 1 ? '' : 's'} set${giveBack.checked ? `, ${back} returned to students` : ''}.`));
       } });
       const label = () => { const n = count(); send.textContent = `Give ${pct()}% to ${n} student${n === 1 ? '' : 's'}`; send.disabled = !n; };
       const draw = () => {
-        clear(list).append(...picks.map(({ s, box }) => h('li', h('label.check', box, h('span', h('strong', { translate: 'no' }, s.display_name), ' ',
+        clear(list).append(...byClass(classes, picks, ({ s, box }) => h('li', h('label.check', box, h('span', h('strong', { translate: 'no' }, s.display_name), ' ',
           h('span.muted.small', { translate: 'no' }, s.lessons.map((l) => `${l.title}: ${worth(l)} of ${l.points}`).join(' · ')), !s.in_classroom && h('span.tag', 'Not in Classroom'))))));
         label();
       };
@@ -526,55 +553,91 @@ function openPlaceholders(cls, slots) {
       percent.addEventListener('input', draw);
       draw();
       body.append(
-        h('h2', 'Past-due placeholder grades'),
+        h('h2', classes.length > 1 ? 'Past-due placeholder grades, all classes' : 'Past-due placeholder grades'),
         h('p', 'These students have nothing handed in for an assignment whose due date has passed, and no grade in Classroom yet. The real grade replaces the placeholder when you approve their work and send grades.'),
         h('div.row', h('label.field.small', h('span', 'Percent of the points'), percent)),
-        list,
+        list, ...noteLines,
         h('label.check', giveBack, h('span', 'Return it, so students see the grade in Classroom. They are notified, and it cannot be undone from here.')),
         h('p.muted.small', 'Classroom shows work as Missing by itself once it is past due and not turned in. An app cannot set or clear that.'),
         results,
         h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Close'), send));
     })();
     return body;
-  });
+  }, { wide: true });
 }
 
-function openReminders(cls, slots) {
+/**
+ * Reminder emails for work past its due date. The teacher asked to see what will be sent first, so
+ * every email is listed with who it goes to, and opens to show its words exactly as the server
+ * will send them. Nothing is sent until the button is pressed.
+ */
+export function openReminders(getClasses, slots) {
   const sent = slots.map(({ key, ids }) => ({ key, ids }));
   modal((close) => {
     const body = h('div.stack', loading());
     (async () => {
-      const data = await attempt(() => app.store.overdueList(cls.id, sent));
-      clear(body);
-      if (!data) { body.append(h('p', 'The list could not be loaded. Nothing was sent.')); return; }
-      if (!data.students.length) { body.append(h('p', 'Nobody is past due. Only assignments with a due date that has passed are counted.')); return; }
-      const picks = data.students.map((s) => ({ s, box: h('input', { type: 'checkbox', checked: s.has_email && !s.mailed_today, disabled: !s.has_email || s.mailed_today }) }));
+      const classes = await attempt(async () => getClasses());
+      if (!classes) { clear(body).append(h('p', 'The list could not be loaded. Nothing was sent.')); return; }
+      const { groups, notes } = await gather(classes, (c) => app.store.overdueList(c.id, sent), body);
+      const picks = groups.flatMap(({ c, data }) => data.students.map((s) => ({ c, s, box: h('input', { type: 'checkbox', checked: s.has_email && !s.mailed_today, disabled: !s.has_email || s.mailed_today }) })));
+      const noteLines = notes.map((x) => h('p.warn.small', { translate: 'no' }, x));
+      if (!picks.length) { body.append(h('p', 'Nobody is past due. Only assignments with a due date that has passed are counted.'), ...noteLines, h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
+      const quota = Math.min(...groups.map((g) => (g.data.quota >= 0 ? g.data.quota : Infinity)));
       const note = h('textarea', { rows: 2, maxlength: 300, placeholder: 'Add a line of your own (optional)', 'aria-label': 'A note to add to the email' });
       const results = h('div.stack.tight');
       const count = () => picks.filter((p) => p.box.checked).length;
+      // The server puts the note just above the closing line, so the preview does the same.
+      const withNote = (text) => { const extra = note.value.trim(); if (!extra) return text; const lines = String(text || '').split('\n'); lines.splice(Math.max(0, lines.length - 2), 0, '', extra); return lines.join('\n'); };
+      const bodies = [];
       const send = h('button.btn.primary', { type: 'button', onclick: async () => {
-        const ids = picks.filter((p) => p.box.checked).map((p) => p.s.id);
-        if (!ids.length) { toast('Choose at least one student.', 'error'); return; }
+        if (!count()) { toast('Choose at least one student.', 'error'); return; }
         send.disabled = true;
         send.textContent = 'Sending...';
-        const out = await attempt(() => app.store.sendOverdue(cls.id, sent, ids, note.value));
-        if (!out) { send.disabled = false; label(); return; }
-        picks.forEach((p) => { if (p.box.checked) { p.box.checked = false; p.box.disabled = true; } });
+        clear(results);
+        let total = 0;
+        for (const c of classes) {
+          const ids = picks.filter((p) => p.c === c && p.box.checked).map((p) => p.s.id);
+          if (!ids.length) continue;
+          const out = await attempt(() => app.store.sendOverdue(c.id, sent, ids, note.value));
+          if (!out) { results.append(h('p.warn.small', { translate: 'no' }, `${c.name}: not sent.`)); continue; }
+          total += out.sent;
+          picks.forEach((p) => { if (p.c === c && p.box.checked) { p.box.checked = false; p.box.disabled = true; } });
+          results.append(...out.skipped.map((x) => h('p.warn.small', { translate: 'no' }, classes.length > 1 ? `${c.name}: ${x}` : x)));
+        }
         send.textContent = 'Sent';
-        clear(results).append(h('p.ok-note', `${out.sent} email${out.sent === 1 ? '' : 's'} sent.`), ...out.skipped.map((x) => h('p.warn.small', { translate: 'no' }, x)));
+        results.prepend(h('p.ok-note', `${total} email${total === 1 ? '' : 's'} sent.`));
       } });
       const label = () => { const n = count(); send.textContent = `Send ${n} email${n === 1 ? '' : 's'}`; send.disabled = !n; };
       picks.forEach((p) => p.box.addEventListener('change', label));
+      note.addEventListener('input', () => bodies.forEach(({ el, s }) => { el.textContent = withNote(s.body); }));
       label();
+      const row = ({ s, box }) => {
+        const text = h('pre.mail-body', { translate: 'no' }, withNote(s.body));
+        bodies.push({ el: text, s });
+        return h('li.mail-row',
+          h('label.check', box, h('span', h('strong', { translate: 'no' }, s.display_name), ' ', h('span.muted.small', { translate: 'no' }, s.to || 'no email address'), ' ',
+            s.mailed_today && h('span.tag', 'Reminded today'), !s.has_email && h('span.tag', 'No email'))),
+          h('p.muted.small.mail-late', { translate: 'no' }, s.lessons.map((l) => `${l.title} (due ${l.due})`).join(' · ')),
+          s.has_email && h('details.mail-see', h('summary', 'Read this email'), h('p.small', { translate: 'no' }, h('strong', 'To: '), s.to), h('p.small', { translate: 'no' }, h('strong', 'Subject: '), s.subject), text));
+      };
       body.append(
-        h('p', 'Each student gets one email listing only their own late assignments, with a link to Pixel Trail. It is sent from your school account.'),
-        h('ul.remind-list', picks.map(({ s, box }) => h('li', h('label.check', box, h('span', h('strong', { translate: 'no' }, s.display_name), ' ', h('span.muted.small', { translate: 'no' }, s.lessons.map((l) => `${l.title} (due ${l.due})`).join(', ')),
-          s.mailed_today && h('span.tag', 'Reminded today'), !s.has_email && h('span.tag', 'No email')))))),
-        h('label.field', h('span', 'Your note'), note),
-        data.quota >= 0 && data.quota < count() ? h('p.warn.small', `Google lets this account send ${data.quota} more email${data.quota === 1 ? '' : 's'} today.`) : null,
+        h('h2', classes.length > 1 ? 'Emails to students past due, all classes' : 'Emails to students past due'),
+        h('p', `${count()} email${count() === 1 ? '' : 's'} ready. Each student gets one, listing only their own late assignments, sent from your school account. Untick anyone to leave them out, and open any email to read it.`),
+        ...byClass(classes, picks, row), ...noteLines,
+        h('label.field', h('span', 'Your note (added to every email)'), note),
+        ...(quota < count() ? [h('p.warn.small', `Google lets this account send ${quota} more email${quota === 1 ? '' : 's'} today.`)] : []),
         results,
         h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Close'), send));
     })();
-    return h('div.stack', h('h2', '📧 Students past due'), body);
-  });
+    return body;
+  }, { wide: true });
+}
+
+/** The two past-due buttons for every class at once, for the Classes page and each class's own card. */
+export function pastDueAll(getClasses) {
+  const slots = lessonSlots.all;
+  return [
+    h('button.btn', { type: 'button', onclick: () => openReminders(getClasses, slots) }, '📧 Email everyone past due, all classes'),
+    h('button.btn', { type: 'button', onclick: () => openPlaceholders(getClasses, slots) }, '⏳ Placeholder grades, all classes'),
+  ];
 }
