@@ -170,7 +170,7 @@ export function createServer({ owner = 'teacher@school.test', bound = true, code
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
     LockService: { getScriptLock: () => ({ waitLock() { if (fail.busyLock) throw new Error('Lock timeout: another process was holding the lock for too long.'); }, releaseLock() {} }) },
     Utilities: {
-      getUuid: () => randomUUID(), sleep() {}, formatDate: (d) => d.toISOString().slice(0, 10),
+      getUuid: () => randomUUID(), sleep() {}, formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
       DigestAlgorithm: { MD5: 'md5' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, text) => [...createHash(alg).update(text, 'utf8').digest()],
       base64Encode: (bytes) => Buffer.from(bytes).toString('base64'),

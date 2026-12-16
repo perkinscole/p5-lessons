@@ -497,6 +497,15 @@ async function gather(classes, ask, body) {
   clear(body);
   return { groups, notes };
 }
+/** Why a past-due list is empty, class by class, from what the server found about each class's due dates. */
+const whyEmpty = (groups) => groups.filter((g) => g.data.dates).map(({ c, data }) => {
+  const d = data.dates;
+  const say = !d.assignments ? 'has no Pixel Trail assignments in Google Classroom yet, so there are no due dates to check.'
+    : !d.dated ? `has ${d.assignments} assignment${d.assignments === 1 ? '' : 's'} but none has a due date. Set one in Google Classroom or on the Assignments screen.`
+      : !d.passed ? `has ${d.dated} assignment${d.dated === 1 ? '' : 's'} with a due date, and none of those dates has passed yet.`
+        : `has ${d.passed} assignment${d.passed === 1 ? '' : 's'} past the due date, and every student has handed ${d.passed === 1 ? 'it' : 'them'} in.`;
+  return h('p.small', { translate: 'no' }, h('strong', c.name), ` ${say}`, !d.read && d.assignments > 0 && ' (Google Classroom could not be read just now, so these are the dates Pixel Trail last saved.)');
+});
 const byClass = (classes, picks, row) => classes.filter((c) => picks.some((p) => p.c === c)).map((c) => h('div.stack.tight',
   classes.length > 1 && h('h3', { translate: 'no' }, c.name),
   h('ul.remind-list', picks.filter((p) => p.c === c).map(row))));
@@ -516,7 +525,7 @@ export function openPlaceholders(getClasses, slots) {
       const { groups, notes } = await gather(classes, (c) => app.store.placeholderList(c.id, sent, 50), body);
       const picks = groups.flatMap(({ c, data }) => data.students.map((s) => ({ c, s, box: h('input', { type: 'checkbox', checked: s.in_classroom, disabled: !s.in_classroom }) })));
       const noteLines = notes.map((x) => h('p.warn.small', { translate: 'no' }, x));
-      if (!picks.length) { body.append(h('p', 'Nobody needs a placeholder. Only assignments past their due date, with nothing handed in and no grade sent yet, are counted.'), ...noteLines, h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
+      if (!picks.length) { body.append(h('p', 'Nobody needs a placeholder. Only assignments past their due date, with nothing handed in and no grade sent yet, are counted.'), ...whyEmpty(groups), ...noteLines, h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
       const percent = h('input', { type: 'number', min: '0', max: '100', step: '5', value: '50', 'aria-label': 'Percent of the points' });
       const giveBack = h('input', { type: 'checkbox', checked: true });
       const results = h('div.stack.tight');
@@ -581,7 +590,7 @@ export function openReminders(getClasses, slots) {
       const { groups, notes } = await gather(classes, (c) => app.store.overdueList(c.id, sent), body);
       const picks = groups.flatMap(({ c, data }) => data.students.map((s) => ({ c, s, box: h('input', { type: 'checkbox', checked: s.has_email && !s.mailed_today, disabled: !s.has_email || s.mailed_today }) })));
       const noteLines = notes.map((x) => h('p.warn.small', { translate: 'no' }, x));
-      if (!picks.length) { body.append(h('p', 'Nobody is past due. Only assignments with a due date that has passed are counted.'), ...noteLines, h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
+      if (!picks.length) { body.append(h('p', 'Nobody is past due. Only assignments with a due date that has passed are counted.'), ...whyEmpty(groups), ...noteLines, h('div.row.end', h('button.btn.primary', { type: 'button', onclick: close }, 'Close'))); return; }
       const quota = Math.min(...groups.map((g) => (g.data.quota >= 0 ? g.data.quota : Infinity)));
       const note = h('textarea', { rows: 2, maxlength: 300, placeholder: 'Add a line of your own (optional)', 'aria-label': 'A note to add to the email' });
       const results = h('div.stack.tight');

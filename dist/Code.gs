@@ -1724,6 +1724,9 @@ function gradeSyncStatus_(me, classId, slots) {
   ownedClass_(me, classId);
   const link = linkFor_(classId);
   if (!link) return { linked: false };
+  // Dates set or changed in Classroom itself are taken in here too, so this screen, the class
+  // display and students' own pages all show the date Classroom has.
+  refreshDue_(classId);
   const approved = approvedFor_(classId);
   let syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
   // An assignment the teacher deleted in Classroom is forgotten here, so it can be posted again
@@ -2087,6 +2090,48 @@ function overdueFor_(classId, slots) {
 const mailedToday_ = (at) => !!at && String(at).slice(0, 10) === now_().slice(0, 10);
 const mailQuota_ = () => { try { return MailApp.getRemainingDailyQuota(); } catch (_) { return -1; } };
 
+/**
+ * Bring each assignment's due date in from Google Classroom. The teacher pressed the past-due
+ * tools and was told nobody was past due: the app only knew dates set on its own Assignments
+ * screen, so a date set or changed in Classroom itself was never seen. Classroom's date wins, a
+ * date removed there is removed here, and a failed request changes nothing. Returns what it found,
+ * so an empty list can say why it is empty. Only for the owner's own screens; never inside the lock.
+ */
+function refreshDue_(classId) {
+  const link = linkFor_(classId);
+  const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
+  const info = { assignments: syncs.length, dated: 0, passed: 0, read: false };
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const count = (list) => { list.forEach((g) => { if (/^\d{4}-\d{2}-\d{2}$/.test(String(g.due || ''))) { info.dated++; if (String(g.due) < today) info.passed++; } }); return info; };
+  if (!link || !syncs.length) return count(syncs);
+  let work;
+  try {
+    work = allPages_((t) => Classroom.Courses.CourseWork.list(link.course_id, pageOpts_(t, { courseWorkStates: ['PUBLISHED', 'DRAFT'] })), 'courseWork');
+  } catch (e) {
+    console.warn(`DUE_REFRESH_FAILED: ${e && e.message}`);
+    return count(syncs);
+  }
+  info.read = true;
+  const byId = new Map(work.map((w) => [String(w.id), w]));
+  const changed = [];
+  const now = syncs.map((g) => {
+    const w = byId.get(String(g.coursework_id));
+    if (!w) return g;
+    const at = dueTime_(w);
+    const due = at === null ? '' : Utilities.formatDate(new Date(at), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    if (due === String(g.due || '')) return g;
+    changed.push({ key: g.lesson_id, due });
+    return { ...g, due };
+  });
+  if (changed.length) {
+    withLock_(() => {
+      const rows = rows_('GradeSync').filter((g) => g.class_id === classId);
+      changed.forEach((c) => { const row = rows.find((g) => g.lesson_id === c.key); if (row) update_('GradeSync', { ...row, due: c.due }); });
+    });
+  }
+  return count(now);
+}
+
 /** The reminder one student gets. Made in one place, so what the teacher is shown is what is sent. */
 function overdueMail_(cls, x, extra, url) {
   const name = x.student.display_name;
@@ -2102,7 +2147,9 @@ function overdueList_(me, classId, slots) {
   ownerOnly_(me);
   const cls = ownedClass_(me, classId);
   const url = ScriptApp.getService().getUrl() || '';
+  const dates = refreshDue_(classId);
   return {
+    dates,
     quota: mailQuota_(),
     students: overdueFor_(classId, slots).map((x) => ({ id: x.student.id, display_name: x.student.display_name, has_email: /@/.test(String(x.student.email || '')), mailed_today: mailedToday_(x.mailed_at), mailed_at: x.mailed_at, lessons: x.lessons,
       // The email as it will be sent (before the teacher's own note), so it can be read first.
@@ -2133,7 +2180,8 @@ function placeholderList_(me, classId, slots, percent) {
   ownedClass_(me, classId);
   if (!linkFor_(classId)) throw new Error('Import this course from Google Classroom first.');
   const pct = percent_(percent);
-  return { percent: pct, students: placeholderPlan_(classId, slots, pct).map((x) => ({ id: x.student.id, display_name: x.student.display_name, in_classroom: !!x.student.google_id, lessons: x.lessons.map((l) => ({ key: l.key, title: l.title, due: l.due, value: l.value, points: l.points })) })) };
+  const dates = refreshDue_(classId);
+  return { dates, percent: pct, students: placeholderPlan_(classId, slots, pct).map((x) => ({ id: x.student.id, display_name: x.student.display_name, in_classroom: !!x.student.google_id, lessons: x.lessons.map((l) => ({ key: l.key, title: l.title, due: l.due, value: l.value, points: l.points })) })) };
 }
 function sendPlaceholders_(me, classId, slots, studentIds, opts) {
   ownerOnly_(me);

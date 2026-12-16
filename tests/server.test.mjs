@@ -1869,3 +1869,37 @@ test('a past-due placeholder fills only an empty grade, and the real grade repla
   assert.match(ava('classLinks', cid).L1, /^https:\/\/classroom\.google\.com\//);
   denied(() => server.as(STRANGER)('classLinks', cid));
 });
+
+test('past-due tools use the due dates Google Classroom has, and say why a list is empty', () => {
+  const data = classroomData();
+  const server = createServer({ owner: OWNER, classroom: data });
+  const t = server.as(OWNER);
+  t('listClasses');
+  const [r] = t('importCourses', ['c1']);
+  const cid = r.class_id;
+  const L1 = { key: 'L1', ids: ['t1'] };
+  const L2 = { key: 'L2', ids: ['t3'] };
+  // No assignments at all, then one made here with no date.
+  assert.deepEqual(t('overdueList', cid, [L1]).dates, { assignments: 0, dated: 0, passed: 0, read: false });
+  t('createAssignments', cid, [{ ...L1, title: 'Hello, Canvas', points: 12, due: '' }, { ...L2, title: 'It Moves!', points: 12, due: '2099-03-01' }], { publish: true });
+  let list = t('overdueList', cid, [L1, L2]);
+  assert.equal(list.students.length, 0);
+  assert.deepEqual(list.dates, { assignments: 2, dated: 1, passed: 0, read: true });
+  // The teacher sets a date in Classroom itself. It was never typed into this app.
+  data.created[0].dueDate = { year: 2020, month: 1, day: 16 };
+  data.created[0].dueTime = { hours: 4, minutes: 59 };
+  list = t('overdueList', cid, [L1, L2]);
+  assert.ok(list.students.length > 0, 'students are now past due');
+  assert.equal(list.students[0].lessons[0].due, '2020-01-15', 'the date as the class sees it, not the UTC day');
+  assert.deepEqual(list.dates, { assignments: 2, dated: 2, passed: 1, read: true });
+  assert.equal(t('classDue', cid).L1, '2020-01-15', 'students and the class display get it too');
+  assert.ok(t('placeholderList', cid, [L1]).students.length > 0);
+  // A date taken off in Classroom comes off here; a failed read changes nothing.
+  delete data.created[1].dueDate;
+  data.listFails = true;
+  assert.equal(t('overdueList', cid, [L1, L2]).dates.read, false);
+  assert.equal(t('classDue', cid).L2, '2099-03-01');
+  data.listFails = false;
+  t('overdueList', cid, [L1, L2]);
+  assert.equal(t('classDue', cid).L2, undefined);
+});
