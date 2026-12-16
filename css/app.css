@@ -1729,3 +1729,4 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .mail-see { margin-left: 28px; }
 .mail-see summary { cursor: pointer; font-size: .85rem; font-weight: 700; }
 .mail-body { white-space: pre-wrap; font: .82rem/1.45 var(--font-body); background: var(--paper-2); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; margin: 4px 0; }
+.remind-list:has(.mail-row) { max-height: 55vh; }
