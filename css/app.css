@@ -1708,3 +1708,16 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .jump-file { margin: 6px 0 0; padding: 0 8px; font: 700 .72rem var(--font-code); opacity: .7; }
 .jump-top { font-size: .85rem; }
 .jump-line { background: rgba(255, 216, 74, .35); }
+/* Find in the editor, and folding. */
+.find-bar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--paper-2); border-bottom: 2px solid var(--line); }
+.find-bar[hidden] { display: none; }
+.find-bar input { flex: 1; min-width: 80px; font: 600 .85rem var(--font-code); padding: 3px 8px; }
+.find-bar.none input { outline: 2px solid var(--due-late); }
+.find-count { font-size: .78rem; white-space: nowrap; min-width: 5.5em; text-align: right; }
+.find-hit { background: rgba(255, 216, 74, .45); border-radius: 2px; }
+.cm-s-default .find-hit, .CodeMirror .find-hit { color: inherit; }
+.jump-folds { display: flex; gap: 6px; padding: 2px 8px 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.CodeMirror-foldgutter { width: 1em; }
+.CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded { cursor: pointer; opacity: .75; }
+.CodeMirror-foldgutter-open:hover, .CodeMirror-foldgutter-folded:hover { opacity: 1; }
+.CodeMirror-foldmarker { font: 700 .8rem var(--font-code); color: #2b2350; background: #ffd84a; border-radius: 3px; padding: 0 5px; text-shadow: none; cursor: pointer; }

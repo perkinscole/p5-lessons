@@ -99,12 +99,15 @@ export function makeEditor(parent, value, opts = {}) {
   };
   const cm = window.CodeMirror(parent, {
     value, mode: 'javascript', lineNumbers: true, indentUnit: 2, tabSize: 2, matchBrackets: true, autoCloseBrackets: true, lineWrapping: false,
+    // A small arrow beside any line that opens a { } block folds it down to one line.
+    foldGutter: !!window.CodeMirror.fold, gutters: ['CodeMirror-linenumbers', 'CodeMirror-foldgutter'],
     extraKeys: {
       Tab: leaveOr((c) => (c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection('  '))),
       'Shift-Tab': leaveOr((c) => c.indentSelection('subtract')),
       Esc: () => { leaving = true; },
       'Cmd-/': 'toggleComment', 'Ctrl-/': 'toggleComment',
       'Cmd-Enter': () => opts.onRun && opts.onRun(), 'Ctrl-Enter': () => opts.onRun && opts.onRun(),
+      ...(opts.onFind ? { 'Cmd-F': () => opts.onFind(), 'Ctrl-F': () => opts.onFind() } : {}),
     },
     ...opts.cm,
   });
@@ -355,7 +358,7 @@ export async function viewLesson(main, id, previewPath) {
 
   // Editor --------------------------------------------------------------------------------------
   const editorHost = h('div.editor-host');
-  const cm = makeEditor(editorHost, code, { onRun: () => run(true), cm: { readOnly } });
+  const cm = makeEditor(editorHost, code, { onRun: () => run(true), onFind: () => openFind(), cm: { readOnly } });
   const MAIN = 'sketch.js';
   const mainDoc = cm.getDoc();
   const extraDocs = new Map(Object.entries(startFiles).map(([name, text]) => [name, window.CodeMirror.Doc(text, 'javascript')]));
@@ -382,6 +385,7 @@ export async function viewLesson(main, id, previewPath) {
     drawFileBar();
     drawTeamBar();
     cm.refresh();
+    if (!findBar.hidden) findAll();
   }
   const projectSize = () => JSON.stringify({ code: mainCode(), assets, files: extraFiles() }).length;
   function addCodeFile(rawName, text = '') {
@@ -469,6 +473,77 @@ export async function viewLesson(main, id, previewPath) {
         h('h2', 'New code file'), input, h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Cancel'), h('button.btn.primary', { type: 'submit' }, 'Create')));
     });
   }
+  // Folding. Anything that points at a line (a jump, the place marker, a search hit) opens the fold
+  // it is hidden in first, so a student is never sent to a line they cannot see.
+  const unfoldAt = (line) => {
+    if (!cm.foldCode) return;
+    cm.findMarksAt({ line, ch: 0 }).concat(cm.findMarksAt({ line, ch: (cm.getLine(line) || '').length })).forEach((m) => { if (m.__isFold) m.clear(); });
+  };
+  const foldAll = (shut) => {
+    if (!cm.foldCode) return;
+    if (!shut) { cm.getAllMarks().forEach((m) => { if (m.__isFold) m.clear(); }); return; }
+    outlineOf(cm.getValue()).forEach((f) => cm.foldCode({ line: f.line - 1, ch: 0 }, null, 'fold'));
+  };
+
+  // Find in this file: every match is marked, Enter goes to the next, and the bar counts them.
+  const findInput = h('input', { type: 'search', placeholder: 'Find in this file', 'aria-label': 'Find in this file', translate: 'no' });
+  const findCount = h('span.find-count', { 'aria-live': 'polite', translate: 'no' });
+  const findBar = h('div.find-bar', { hidden: true }, findInput, findCount,
+    h('button.btn.small', { type: 'button', 'aria-label': 'Previous match', title: 'Previous (Shift+Enter)', onclick: () => findStep(-1) }, '↑'),
+    h('button.btn.small', { type: 'button', 'aria-label': 'Next match', title: 'Next (Enter)', onclick: () => findStep(1) }, '↓'),
+    h('button.btn.small', { type: 'button', 'aria-label': 'Close find', onclick: () => closeFind() }, '✕'));
+  let findMarks = [];
+  let findHits = [];
+  let findAt = -1;
+  const clearFind = () => { findMarks.forEach((m) => m.clear()); findMarks = []; };
+  function findAll() {
+    clearFind();
+    findHits = [];
+    const q = findInput.value;
+    if (q && cm.getSearchCursor) {
+      const cur = cm.getSearchCursor(q, { line: 0, ch: 0 }, { caseFold: true });
+      while (cur.findNext() && findHits.length < 500) {
+        findHits.push({ from: cur.from(), to: cur.to() });
+        findMarks.push(cm.markText(cur.from(), cur.to(), { className: 'find-hit' }));
+      }
+    }
+    findAt = -1;
+    findCount.textContent = !q ? '' : findHits.length ? `${findHits.length} found` : 'Not found';
+    findBar.classList.toggle('none', !!q && !findHits.length);
+  }
+  function findStep(dir) {
+    if (!findHits.length) return;
+    if (findAt < 0) {
+      // Start from the cursor, so the first press goes to the nearest match after it.
+      const c = cm.getCursor();
+      const after = findHits.findIndex((x) => x.from.line > c.line || (x.from.line === c.line && x.from.ch >= c.ch));
+      findAt = dir > 0 ? (after < 0 ? 0 : after) : ((after < 0 ? findHits.length : after) - 1 + findHits.length) % findHits.length;
+    } else findAt = (findAt + dir + findHits.length) % findHits.length;
+    const hit = findHits[findAt];
+    unfoldAt(hit.from.line);
+    cm.setSelection(hit.from, hit.to);
+    cm.scrollIntoView({ from: hit.from, to: hit.to }, 80);
+    findCount.textContent = `${findAt + 1} of ${findHits.length}`;
+  }
+  function openFind() {
+    findBar.hidden = false;
+    const picked = cm.getSelection();
+    if (picked && !/\n/.test(picked)) findInput.value = picked;
+    findAll();
+    findInput.focus();
+    findInput.select();
+  }
+  function closeFind() {
+    findBar.hidden = true;
+    clearFind();
+    cm.focus();
+  }
+  findInput.addEventListener('input', () => { findAll(); });
+  findInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); findInput.focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); closeFind(); }
+  });
+
   // Jump to a function. The teacher asked for this once games grew long: a list of the functions in
   // every file of the project, and a press takes the editor there. Made fresh each time it opens.
   const jumpList = h('div.jump-list');
@@ -478,6 +553,7 @@ export async function viewLesson(main, id, previewPath) {
     jumpMenu.open = false;
     if (name !== activeFile) openFile(name);
     const at = line - 1;
+    unfoldAt(at);
     cm.setCursor({ line: at, ch: 0 });
     // Put the function near the top of the editor, not at its very bottom edge.
     cm.scrollTo(null, Math.max(0, cm.charCoords({ line: at, ch: 0 }, 'local').top - 40));
@@ -493,6 +569,9 @@ export async function viewLesson(main, id, previewPath) {
     const none = groups.every((g) => !g.fns.length);
     clear(jumpList).append(...[
       h('button.jump-item.jump-top', { type: 'button', onclick: () => jumpTo(activeFile, 1) }, '⤒ Top of the file'),
+      !none && h('div.jump-folds',
+        h('button.btn.small', { type: 'button', title: 'Shrink every function in this file to one line', onclick: () => { foldAll(true); jumpMenu.open = false; } }, '▸ Fold all'),
+        h('button.btn.small', { type: 'button', title: 'Open every folded function in this file', onclick: () => { foldAll(false); jumpMenu.open = false; } }, '▾ Open all')),
       none && h('p.muted.small', 'No functions yet. A function starts with the word function.'),
       ...groups.filter((g) => g.fns.length).flatMap((g) => [
         names.length > 1 && h('p.jump-file', { translate: 'no' }, g.name),
@@ -522,6 +601,7 @@ export async function viewLesson(main, id, previewPath) {
           run();
         } }, '×')))),
       jumpMenu,
+      h('button.btn.small.find-open', { type: 'button', title: 'Find a word in this file (Ctrl+F)', onclick: () => (findBar.hidden ? openFind() : closeFind()) }, '🔍 Find'),
       Object.keys(assets).length > 0 && h('div.file-assets', Object.keys(assets).map((name) => h('button.file-asset', { title: `SPRITES.${name}`, 'aria-label': `Image ${name}`, onclick: openPicker }, h('img', { src: assets[name], alt: '' }), name))),
       !locked && h('div.file-actions',
         h('button.btn.small', { onclick: newFileDialog }, '+ Code file'),
@@ -728,6 +808,7 @@ export async function viewLesson(main, id, previewPath) {
     clearPlace();
     openFile(MAIN);
     const line = place.line - 1;
+    unfoldAt(line);
     mainDoc.addLineClass(line, 'background', 'place-line');
     // Show what to type right where it goes, so nobody has to look back and forth to find it.
     const now = flow[stepIndex] && flow[stepIndex].step;
@@ -1400,7 +1481,7 @@ export async function viewLesson(main, id, previewPath) {
         'aria-label': 'Code editor',
         ondragover: (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); },
         ondrop: (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); e.stopPropagation(); addUploads([...e.dataTransfer.files]); } },
-      }, teamBar, fileBar, editorHost),
+      }, teamBar, fileBar, findBar, editorHost),
       splitGame,
       gamePane,
     ),

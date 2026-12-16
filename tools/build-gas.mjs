@@ -23,7 +23,7 @@ const OUT = 'dist';
 rmSync(path(OUT), { recursive: true, force: true });
 mkdirSync(path(OUT));
 
-const cm = await minifyClassic(['codemirror', 'javascript', 'matchbrackets', 'closebrackets', 'comment'].map((f) => `vendor/codemirror/${f}.js`));
+const cm = await minifyClassic(['codemirror', 'javascript', 'matchbrackets', 'closebrackets', 'comment', 'foldcode', 'foldgutter', 'brace-fold', 'searchcursor'].map((f) => `vendor/codemirror/${f}.js`));
 const b64 = (t) => gzipSync(Buffer.from(t, 'utf8'), { level: 9 }).toString('base64');
 // ml5 is made first, so the app can be told how long it is and say so when the ML5 files in the
 // project are from another version or were pasted cut short.
@@ -38,7 +38,7 @@ const app = await build({
 });
 // The demo store must really be gone: if a later change to main.js brings it back, say so here.
 if (app.outputFiles[0].text.includes('pixeltrail.demo.v1')) throw new Error('The demo store (js/data/local.js) is in the Apps Script bundle. Check the DEMO test in js/main.js.');
-const css = await build({ stdin: { contents: read('vendor/codemirror/codemirror.css') + read('css/app.css'), loader: 'css' }, minify: true, write: false });
+const css = await build({ stdin: { contents: read('vendor/codemirror/codemirror.css') + read('vendor/codemirror/foldgutter.css') + read('css/app.css'), loader: 'css' }, minify: true, write: false });
 
 // Apps Script rewrites inline JavaScript on its way to the browser, and that breaks some of the
 // bundle (template literals holding lesson code). So code ships as base64 text, which nothing
