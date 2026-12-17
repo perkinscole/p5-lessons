@@ -14,6 +14,19 @@
 </head>
 <body>
   <div id="app"><div class="loading boot-screen" role="status"><div class="loading-trail" aria-hidden="true"><span class="loading-hiker"></span></div><p class="loading-word">Pixel Trail</p><p class="loading-text">Packing your gear…</p></div></div>
+  <script>
+  // The student's own character as the hiker, from the two small pictures this browser kept.
+  (function () {
+    try {
+      var me = JSON.parse(localStorage.getItem('pixeltrail.hiker') || 'null');
+      var el = document.querySelector('.loading-hiker');
+      if (!me || !el || !/^data:image\/png/.test(me.a) || !/^data:image\/png/.test(me.b)) return;
+      el.style.setProperty('--me-a', 'url(' + me.a + ')');
+      el.style.setProperty('--me-b', 'url(' + me.b + ')');
+      el.className += ' me' + (me.pet ? ' has-pet' : '');
+    } catch (e) {}
+  })();
+  </script>
   <div id="modal-root"></div>
   <div id="toasts" role="status" aria-live="polite"></div>
   <script src="vendor/codemirror/codemirror.js"></script>

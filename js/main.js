@@ -1,10 +1,10 @@
 // App shell and router.
 import { viewDiagnostic, viewGrowth } from './views/diagnostic.js';
 import { getLesson } from './curriculum/engine.js';
-import { h, clear, attempt, toast, loading, modal } from './ui.js';
+import { h, clear, attempt, toast, loading, modal, HIKER_KEY } from './ui.js';
 import { createLocalStore } from './data/local.js';
 import { createAppsScriptStore } from './data/appsscript.js';
-import { avatarURL, defaultAvatar } from './game/avatar.js';
+import { avatarURL, defaultAvatar, hikerFrames } from './game/avatar.js';
 import { statsFor, noticesFrom } from './game/rules.js';
 import { xpPurse, setPurse, chime } from './celebrate.js';
 import { viewLogin, viewNoAccess } from './views/auth.js';
@@ -124,7 +124,21 @@ function previewBanner() {
     h('button.btn.small', { onclick: () => studentView(false) }, 'Back to teacher'));
 }
 
+// The signed-in student's character walks the loading screen. Its two small pictures are kept in
+// this browser (never a name), so even the first screen, before any code has run, can show them.
+let hikerFor = '';
+function keepHiker() {
+  const s = app.session;
+  const av = s && s.role === 'student' && s.student ? s.student.avatar || defaultAvatar(s.student.id) : null;
+  const key = av ? JSON.stringify(av) : '';
+  if (key === hikerFor) return;
+  hikerFor = key;
+  try { if (av) localStorage.setItem(HIKER_KEY, JSON.stringify(hikerFrames(av))); else localStorage.removeItem(HIKER_KEY); } catch (_) { /* The plain hiker walks instead. */ }
+}
+
 async function signOut() {
+  try { localStorage.removeItem(HIKER_KEY); } catch (_) { /* Nothing kept. */ }
+  hikerFor = '';
   await attempt(() => store.signOut());
   app.session = null;
   go('/');
@@ -269,6 +283,7 @@ function lastPage() {
 }
 
 export async function render() {
+  keepHiker();
   const token = ++renderToken;
   if (app.cleanup) { await attempt(app.cleanup); app.cleanup = null; }
   const root = document.getElementById('app');

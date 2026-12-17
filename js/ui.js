@@ -82,8 +82,21 @@ export function md(text) {
 }
 
 /** What a page shows while its data is on the way: a little hiker hopping along the trail. */
+/** The student's own character as the hiker, if this browser has it (main.js keeps it; Index.html reads it too). */
+export const HIKER_KEY = 'pixeltrail.hiker';
+export function dressHiker(el) {
+  try {
+    const me = JSON.parse(localStorage.getItem(HIKER_KEY) || 'null');
+    if (!me || !/^data:image\/png/.test(me.a) || !/^data:image\/png/.test(me.b)) return el;
+    el.style.setProperty('--me-a', `url(${me.a})`);
+    el.style.setProperty('--me-b', `url(${me.b})`);
+    el.classList.add('me');
+    if (me.pet) el.classList.add('has-pet');
+  } catch (_) { /* The plain hiker walks instead. */ }
+  return el;
+}
 export function loading(text = 'Loading…') {
-  return h('div.loading', { role: 'status' }, h('div.loading-trail', { 'aria-hidden': 'true' }, h('span.loading-hiker')), h('p.loading-text', text));
+  return h('div.loading', { role: 'status' }, h('div.loading-trail', { 'aria-hidden': 'true' }, dressHiker(h('span.loading-hiker'))), h('p.loading-text', text));
 }
 
 export function toast(message, kind = 'info') {

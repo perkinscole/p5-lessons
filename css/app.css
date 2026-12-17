@@ -939,7 +939,7 @@ button.pin-stop:hover img, button.pin-stop:focus-visible img { filter: drop-shad
 .boot-screen { min-height: 70vh; align-content: center; }
 .loading-word { margin: 0; font: 400 3rem/1 var(--font-display); color: var(--ink); }
 .loading-text { margin: 0; color: var(--ink-2); font-weight: 700; }
-.loading-trail { position: relative; width: 300px; height: 72px; overflow: hidden; background: radial-gradient(circle, var(--ink-2) 0 4px, transparent 5px) 0 100% / 30px 14px repeat-x; }
+.loading-trail { position: relative; width: 300px; height: 84px; overflow: hidden; background: radial-gradient(circle, var(--ink-2) 0 4px, transparent 5px) 0 100% / 30px 14px repeat-x; }
 .loading-hiker { position: absolute; left: 0; bottom: 14px; width: 92px; height: 48px; animation: hike 3.2s linear infinite; }
 .loading-hiker::before, .loading-hiker::after { content: ''; position: absolute; width: 4px; height: 4px; }
 /* The hiker, at the front. */
@@ -947,9 +947,19 @@ button.pin-stop:hover img, button.pin-stop:focus-visible img { filter: drop-shad
 /* The dog, trotting behind. */
 .loading-hiker::after { left: -4px; top: 24px; box-shadow: 4px 0px #b9773a, 32px 0px #6b3f1a, 36px 0px #6b3f1a, 4px 4px #b9773a, 28px 4px #b9773a, 32px 4px #2b2350, 36px 4px #b9773a, 40px 4px #b9773a, 8px 8px #b9773a, 12px 8px #b9773a, 16px 8px #b9773a, 20px 8px #b9773a, 24px 8px #b9773a, 28px 8px #b9773a, 32px 8px #b9773a, 36px 8px #b9773a, 40px 8px #2b2350, 8px 12px #b9773a, 12px 12px #b9773a, 16px 12px #b9773a, 20px 12px #b9773a, 24px 12px #b9773a, 28px 12px #b9773a, 32px 12px #fff4e0, 36px 12px #fff4e0, 8px 16px #b9773a, 16px 16px #b9773a, 28px 16px #b9773a, 36px 16px #b9773a, 8px 20px #b9773a, 16px 20px #b9773a, 28px 20px #b9773a, 36px 20px #b9773a; animation: dog-step .3s steps(1) infinite; }
 @keyframes hike { from { left: -92px; } to { left: 300px; } }
+/* The student's own character in place of the hiker: two walking frames, one leg up then the other,
+   shown in turn. Their pet, if they have one, is in the same picture, so the trail dog steps aside. */
+.loading-hiker.me { width: 150px; height: 64px; animation-name: hike-me; }
+.loading-hiker.me::before { left: 46px; top: 0; width: 96px; height: 64px; box-shadow: none; background: var(--me-a) 0 0 / 96px 64px no-repeat; image-rendering: pixelated; animation: me-step .4s steps(1) infinite; }
+.loading-hiker.me::after { top: 40px; }
+.loading-hiker.me.has-pet { width: 104px; }
+.loading-hiker.me.has-pet::before { left: 0; }
+.loading-hiker.me.has-pet::after { display: none; }
+@keyframes hike-me { from { left: -150px; } to { left: 300px; } }
+@keyframes me-step { 50% { background-image: var(--me-b); transform: translateY(-4px); } }
 @keyframes hiker-step { 50% { box-shadow: 12px 0px #c43f29, 16px 0px #c43f29, 20px 0px #c43f29, 24px 0px #c43f29, 8px 4px #c43f29, 12px 4px #c43f29, 16px 4px #c43f29, 20px 4px #c43f29, 24px 4px #c43f29, 28px 4px #c43f29, 32px 4px #c43f29, 12px 8px #5b3a1e, 16px 8px #f2c79b, 20px 8px #f2c79b, 24px 8px #2b2350, 12px 12px #f2c79b, 16px 12px #f2c79b, 20px 12px #f2c79b, 24px 12px #f2c79b, 4px 16px #f4cf49, 8px 16px #f4cf49, 12px 16px #2f7dd1, 16px 16px #2f7dd1, 20px 16px #2f7dd1, 24px 16px #2f7dd1, 4px 20px #f4cf49, 8px 20px #f4cf49, 12px 20px #2f7dd1, 16px 20px #2f7dd1, 20px 20px #2f7dd1, 24px 20px #2f7dd1, 28px 20px #f2c79b, 4px 24px #f4cf49, 8px 24px #f4cf49, 12px 24px #2f7dd1, 16px 24px #2f7dd1, 20px 24px #2f7dd1, 24px 24px #2f7dd1, 32px 24px #8a5a2b, 12px 28px #4f7a45, 16px 28px #4f7a45, 20px 28px #4f7a45, 24px 28px #4f7a45, 32px 28px #8a5a2b, 12px 32px #4f7a45, 16px 32px #4f7a45, 20px 32px #4f7a45, 24px 32px #4f7a45, 32px 32px #8a5a2b, 16px 36px #4f7a45, 20px 36px #4f7a45, 32px 36px #8a5a2b, 12px 40px #5a3a1c, 16px 40px #5a3a1c, 20px 40px #5a3a1c, 32px 40px #8a5a2b; transform: translateY(-4px); } }
 @keyframes dog-step { 50% { box-shadow: 8px 0px #b9773a, 32px 0px #6b3f1a, 36px 0px #6b3f1a, 8px 4px #b9773a, 28px 4px #b9773a, 32px 4px #2b2350, 36px 4px #b9773a, 40px 4px #b9773a, 8px 8px #b9773a, 12px 8px #b9773a, 16px 8px #b9773a, 20px 8px #b9773a, 24px 8px #b9773a, 28px 8px #b9773a, 32px 8px #b9773a, 36px 8px #b9773a, 40px 8px #2b2350, 8px 12px #b9773a, 12px 12px #b9773a, 16px 12px #b9773a, 20px 12px #b9773a, 24px 12px #b9773a, 28px 12px #b9773a, 32px 12px #fff4e0, 36px 12px #fff4e0, 12px 16px #b9773a, 16px 16px #b9773a, 32px 16px #b9773a, 36px 16px #b9773a, 12px 20px #b9773a, 36px 20px #b9773a; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .loading-hiker, .loading-hiker::before, .loading-hiker::after { animation: none; } .loading-hiker { left: 104px; } }
+@media (prefers-reduced-motion: reduce) { .loading-hiker, .loading-hiker::before, .loading-hiker::after { animation: none; } .loading-hiker { left: 104px; } .loading-hiker.me { left: 75px; } }
 
 /* The "Today" card: what a lesson builds and its key ideas. */
 .today h2 { font-size: 2rem; }

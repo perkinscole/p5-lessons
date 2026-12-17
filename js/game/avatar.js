@@ -243,9 +243,9 @@ export const unlockLabel = (unlock, badgeName) => (unlock.xp !== undefined ? `${
 const cache = new Map();
 
 /** Draw a character to a PNG data URL. 24 by 16 cells: 16 for the hero, 8 for the pet. */
-export function avatarURL(av, scale = 6, { hand = false } = {}) {
+export function avatarURL(av, scale = 6, { hand = false, step = 0 } = {}) {
   const a = { ...defaultAvatar(), ...(av || {}) };
-  const key = JSON.stringify(a) + scale + (hand ? 'hand' : '');
+  const key = JSON.stringify(a) + scale + (hand ? 'hand' : '') + (step ? `step${step}` : '');
   if (cache.has(key)) return cache.get(key);
   const c = document.createElement('canvas');
   c.width = 24 * scale;
@@ -301,9 +301,31 @@ export function avatarURL(av, scale = 6, { hand = false } = {}) {
   }
   const pet = PETS[a.pet] || PETS.none;
   pet.grid.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') put(16 + x, 10 + y, pet.colors[ch]); }));
+  if (step) {
+    // A walking frame: one leg is lifted a cell (1 is the left as drawn, 2 the right), and the pet
+    // hops on the second frame, so the two frames shown in turn look like a walk.
+    const lift = (x0, w, y0, rows) => {
+      const part = document.createElement('canvas');
+      part.width = w * scale; part.height = rows * scale;
+      part.getContext('2d').drawImage(c, x0 * scale, y0 * scale, w * scale, rows * scale, 0, 0, w * scale, rows * scale);
+      g.clearRect(x0 * scale, y0 * scale, w * scale, rows * scale);
+      g.drawImage(part, x0 * scale, (y0 - 1) * scale);
+    };
+    lift(step === 1 ? 0 : 8, 8, 13, 3);
+    if (step === 2) lift(16, 8, 10, 6);
+  }
   const url = c.toDataURL();
   cache.set(key, url);
   return url;
+}
+
+/**
+ * A character's two walking frames for the loading screen, and whether a pet walks with them.
+ * Small pictures, made once and kept in this browser so the very first screen can show them.
+ */
+export function hikerFrames(av) {
+  const a = { ...defaultAvatar(), ...(av || {}) };
+  return { a: avatarURL(a, 4, { step: 1 }), b: avatarURL(a, 4, { step: 2 }), pet: !!(PETS[a.pet] && PETS[a.pet].grid.length) };
 }
 
 /** A pet on its own, 8 by 6 cells, for Trail Quest where it follows the hero around. */
