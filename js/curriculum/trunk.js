@@ -570,7 +570,7 @@ function draw() {
       check: /if\s*\([^)]*>[^)]*\)/,
     },
     {
-      title: 'All four walls', mins: 6,
+      title: 'All four walls', mins: 5,
       say: 'Now do the other walls yourself. You need **four** checks in all. `<` means less than, and `height` is the canvas height. Remember the top of the canvas is `y = 0`.',
       reveal: true,
       code: `  if (ballX < 0) {
@@ -587,12 +587,27 @@ function draw() {
       hint: 'The left wall is ballX < 0. Which variable and which comparison handle the bottom?',
     },
     {
-      title: 'Fix the sinking edge', mins: 3,
-      say: 'Look closely. The ball goes halfway through the wall, because `ballX` is its **center**. Its edge is 20 dots from the center, so change the first check.',
-      code: 'if (ballX > width - 20) {',
+      title: 'Fix the sinking edge', mins: 2,
+      // 23, not 20: the edge is 20 from the center, and the ball moves 3 a frame, so a check at 20
+      // still let it sink 3 dots into the wall before it turned. The teacher asked for the offset.
+      say: 'Look closely. The ball goes halfway through the wall, because `ballX` is its **center**. Its edge is 20 dots from the center, and it moves 3 dots a frame, so turn it around 23 dots early.',
+      code: 'if (ballX > width - 23) {',
       at: { replace: 'if (ballX > width) {' },
       check: /width\s*-\s*\d+/,
-      hint: 'Your ball might be a different size. Use half of its width.',
+      hint: 'Your ball might be a different size. Use half of its width, plus its speed.',
+    },
+    {
+      title: 'The other walls', mins: 2,
+      say: 'The other three walls still swallow half the ball. Give each of their checks the same 23 dots of room.',
+      reveal: true,
+      edits: [
+        { code: 'if (ballX < 23) {', at: { replace: 'if (ballX < 0) {' } },
+        { code: 'if (ballY > height - 23) {', at: { replace: 'if (ballY > height) {' } },
+        { code: 'if (ballY < 23) {', at: { replace: 'if (ballY < 0) {' } },
+      ],
+      show: `if (ballX > width - 23) {   // your right wall. Do the same for the others.`,
+      check: [/<\s*[1-9]\d*[\s\S]*<\s*[1-9]\d*/, /height\s*-\s*\d+/],
+      hint: 'The bottom wall works like the right one: height - 23. The left and top walls are at 0, so the ball should turn when it is less than 23.',
     },
     {
       title: 'Change color when it bounces', mins: 4,
@@ -611,7 +626,7 @@ function draw() {
       reveal: true,
       edits: [
         { code: 'let bounces = 0;', at: { after: 'let speedY = 2;' } },
-        { code: '    bounces = bounces + 1;', at: { after: 'if (ballX > width - 20) {' } },
+        { code: '    bounces = bounces + 1;', at: { after: 'if (ballX > width - 23) {' } },
         { code: `
   fill(255);
   textSize(18);

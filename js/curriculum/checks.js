@@ -86,14 +86,14 @@ export const CHECKS = {
   ],
   t5: [
     first(4, 'If `speedX` is 3, what is it after this line?', ['3', '0', '-3'], 2, 'Multiplying by -1 flips the direction.', 'speedX = speedX * -1;'),
-    Q(6, 'The ball is 40 wide. Why check `width - 20`?', ['So its edge touches the wall', 'To make it faster', 'To make it smaller'], 0, 'ballX is the center. The edge is 20 away.'),
+    Q(6, 'The ball is 40 wide. Why check `width - 23`, not `width`?', ['So its edge stops at the wall', 'To make it faster', 'To make it smaller'], 0, 'ballX is the center. The edge is 20 away, and the ball moves 3 more each frame.'),
     // The same idea somewhere else, to see whether it travels.
-    Q(9, "A door opens only if your card is valid. What is the condition?", ["The door", "Opening", "The card is valid"], 2, "A condition is the true-or-false question that decides."),
+    Q(10, "A door opens only if your card is valid. What is the condition?", ["The door", "Opening", "The card is valid"], 2, "A condition is the true-or-false question that decides."),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
     first(2, 'The canvas is 400 wide and `ballX` is 250. What is the answer?', ['true', 'false', '250'], 1, '250 is not greater than 400, so the answer is false.', 'ballX > width'),
     Q(3, 'A ball has a speed of -5. Which way does it move?', ['Right', 'Left', 'It stays still'], 1, 'A negative speed makes x smaller each frame, and smaller x is to the left.'),
     // Three in four missed this when it also asked them to halve the canvas height in their head. It now asks one thing.
-    Q(7, '`ballY` is 100. Which lines run?', ['The `if` lines', 'The `else` lines', 'Both'], 1, '100 is not greater than 200, so the answer is false. When the answer is false, the `else` lines run.', 'if (ballY > 200) {\n  fill(255, 100, 120);\n} else {\n  fill(120, 200, 255);\n}'),
+    Q(8, '`ballY` is 100. Which lines run?', ['The `if` lines', 'The `else` lines', 'Both'], 1, '100 is not greater than 200, so the answer is false. When the answer is false, the `else` lines run.', 'if (ballY > 200) {\n  fill(255, 100, 120);\n} else {\n  fill(120, 200, 255);\n}'),
   ],
   t6: [
     first(4, 'When is this condition true?', ['When either part is true', 'When both parts are true', 'Never'], 1, '&& means and. Every part must be true.', 'if (starY > 350 && starX > 100) {'),
