@@ -932,17 +932,24 @@ button.pin-stop:hover img, button.pin-stop:focus-visible img { filter: drop-shad
 .submitted-note { margin: 0; font-weight: 700; color: #1f7a3d; }
 :root[data-theme='dark'] .submitted-note { color: #7fe0a0; }
 
-/* Loading: a hiker hopping along a dotted trail. Used when the app starts and between pages. */
+/* Loading: a pixel hiker with a walking stick and a dog at their heels, on a dotted trail. Used when
+   the app starts and between pages. Each is one small square drawn many times with box-shadow, in
+   two walking frames, so the markup is still a single span and all the art is our own. */
 .loading { display: grid; justify-items: center; gap: 10px; padding: 9vh 16px; text-align: center; }
 .boot-screen { min-height: 70vh; align-content: center; }
 .loading-word { margin: 0; font: 400 3rem/1 var(--font-display); color: var(--ink); }
 .loading-text { margin: 0; color: var(--ink-2); font-weight: 700; }
-.loading-trail { position: relative; width: 300px; height: 64px; background: radial-gradient(circle, var(--line) 0 4px, transparent 5px) 0 100% / 30px 14px repeat-x; }
-/* A square hiker with two eyes and a yellow pack. */
-.loading-hiker { position: absolute; left: 0; bottom: 16px; width: 30px; height: 34px; background: radial-gradient(circle, var(--line) 0 2.5px, transparent 3px) 8px 9px / 12px 8px no-repeat, radial-gradient(circle, var(--line) 0 2.5px, transparent 3px) 19px 9px / 12px 8px no-repeat, linear-gradient(90deg, #f4cf49 0 7px, transparent 7px), var(--accent, #c43f29); border: 3px solid var(--line); border-radius: 3px; box-shadow: 4px 4px 0 rgba(0, 0, 0, .18); animation: hike 2.4s steps(9) infinite, hike-hop .267s ease-in-out infinite alternate; }
-@keyframes hike { from { left: 0; } to { left: 270px; } }
-@keyframes hike-hop { from { transform: translateY(0); } to { transform: translateY(-12px); } }
-@media (prefers-reduced-motion: reduce) { .loading-hiker { animation: none; left: 135px; } }
+.loading-trail { position: relative; width: 300px; height: 72px; overflow: hidden; background: radial-gradient(circle, var(--ink-2) 0 4px, transparent 5px) 0 100% / 30px 14px repeat-x; }
+.loading-hiker { position: absolute; left: 0; bottom: 14px; width: 92px; height: 48px; animation: hike 3.2s linear infinite; }
+.loading-hiker::before, .loading-hiker::after { content: ''; position: absolute; width: 4px; height: 4px; }
+/* The hiker, at the front. */
+.loading-hiker::before { left: 48px; top: 0; box-shadow: 12px 0px #c43f29, 16px 0px #c43f29, 20px 0px #c43f29, 24px 0px #c43f29, 8px 4px #c43f29, 12px 4px #c43f29, 16px 4px #c43f29, 20px 4px #c43f29, 24px 4px #c43f29, 28px 4px #c43f29, 32px 4px #c43f29, 12px 8px #5b3a1e, 16px 8px #f2c79b, 20px 8px #f2c79b, 24px 8px #2b2350, 12px 12px #f2c79b, 16px 12px #f2c79b, 20px 12px #f2c79b, 24px 12px #f2c79b, 4px 16px #f4cf49, 8px 16px #f4cf49, 12px 16px #2f7dd1, 16px 16px #2f7dd1, 20px 16px #2f7dd1, 24px 16px #2f7dd1, 4px 20px #f4cf49, 8px 20px #f4cf49, 12px 20px #2f7dd1, 16px 20px #2f7dd1, 20px 20px #2f7dd1, 24px 20px #2f7dd1, 28px 20px #f2c79b, 4px 24px #f4cf49, 8px 24px #f4cf49, 12px 24px #2f7dd1, 16px 24px #2f7dd1, 20px 24px #2f7dd1, 24px 24px #2f7dd1, 32px 24px #8a5a2b, 12px 28px #4f7a45, 16px 28px #4f7a45, 20px 28px #4f7a45, 24px 28px #4f7a45, 32px 28px #8a5a2b, 12px 32px #4f7a45, 16px 32px #4f7a45, 20px 32px #4f7a45, 24px 32px #4f7a45, 32px 32px #8a5a2b, 12px 36px #4f7a45, 24px 36px #4f7a45, 32px 36px #8a5a2b, 8px 40px #5a3a1c, 12px 40px #5a3a1c, 24px 40px #5a3a1c, 28px 40px #5a3a1c; animation: hiker-step .36s steps(1) infinite; }
+/* The dog, trotting behind. */
+.loading-hiker::after { left: -4px; top: 24px; box-shadow: 4px 0px #b9773a, 32px 0px #6b3f1a, 36px 0px #6b3f1a, 4px 4px #b9773a, 28px 4px #b9773a, 32px 4px #2b2350, 36px 4px #b9773a, 40px 4px #b9773a, 8px 8px #b9773a, 12px 8px #b9773a, 16px 8px #b9773a, 20px 8px #b9773a, 24px 8px #b9773a, 28px 8px #b9773a, 32px 8px #b9773a, 36px 8px #b9773a, 40px 8px #2b2350, 8px 12px #b9773a, 12px 12px #b9773a, 16px 12px #b9773a, 20px 12px #b9773a, 24px 12px #b9773a, 28px 12px #b9773a, 32px 12px #fff4e0, 36px 12px #fff4e0, 8px 16px #b9773a, 16px 16px #b9773a, 28px 16px #b9773a, 36px 16px #b9773a, 8px 20px #b9773a, 16px 20px #b9773a, 28px 20px #b9773a, 36px 20px #b9773a; animation: dog-step .3s steps(1) infinite; }
+@keyframes hike { from { left: -92px; } to { left: 300px; } }
+@keyframes hiker-step { 50% { box-shadow: 12px 0px #c43f29, 16px 0px #c43f29, 20px 0px #c43f29, 24px 0px #c43f29, 8px 4px #c43f29, 12px 4px #c43f29, 16px 4px #c43f29, 20px 4px #c43f29, 24px 4px #c43f29, 28px 4px #c43f29, 32px 4px #c43f29, 12px 8px #5b3a1e, 16px 8px #f2c79b, 20px 8px #f2c79b, 24px 8px #2b2350, 12px 12px #f2c79b, 16px 12px #f2c79b, 20px 12px #f2c79b, 24px 12px #f2c79b, 4px 16px #f4cf49, 8px 16px #f4cf49, 12px 16px #2f7dd1, 16px 16px #2f7dd1, 20px 16px #2f7dd1, 24px 16px #2f7dd1, 4px 20px #f4cf49, 8px 20px #f4cf49, 12px 20px #2f7dd1, 16px 20px #2f7dd1, 20px 20px #2f7dd1, 24px 20px #2f7dd1, 28px 20px #f2c79b, 4px 24px #f4cf49, 8px 24px #f4cf49, 12px 24px #2f7dd1, 16px 24px #2f7dd1, 20px 24px #2f7dd1, 24px 24px #2f7dd1, 32px 24px #8a5a2b, 12px 28px #4f7a45, 16px 28px #4f7a45, 20px 28px #4f7a45, 24px 28px #4f7a45, 32px 28px #8a5a2b, 12px 32px #4f7a45, 16px 32px #4f7a45, 20px 32px #4f7a45, 24px 32px #4f7a45, 32px 32px #8a5a2b, 16px 36px #4f7a45, 20px 36px #4f7a45, 32px 36px #8a5a2b, 12px 40px #5a3a1c, 16px 40px #5a3a1c, 20px 40px #5a3a1c, 32px 40px #8a5a2b; transform: translateY(-4px); } }
+@keyframes dog-step { 50% { box-shadow: 8px 0px #b9773a, 32px 0px #6b3f1a, 36px 0px #6b3f1a, 8px 4px #b9773a, 28px 4px #b9773a, 32px 4px #2b2350, 36px 4px #b9773a, 40px 4px #b9773a, 8px 8px #b9773a, 12px 8px #b9773a, 16px 8px #b9773a, 20px 8px #b9773a, 24px 8px #b9773a, 28px 8px #b9773a, 32px 8px #b9773a, 36px 8px #b9773a, 40px 8px #2b2350, 8px 12px #b9773a, 12px 12px #b9773a, 16px 12px #b9773a, 20px 12px #b9773a, 24px 12px #b9773a, 28px 12px #b9773a, 32px 12px #fff4e0, 36px 12px #fff4e0, 12px 16px #b9773a, 16px 16px #b9773a, 32px 16px #b9773a, 36px 16px #b9773a, 12px 20px #b9773a, 36px 20px #b9773a; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .loading-hiker, .loading-hiker::before, .loading-hiker::after { animation: none; } .loading-hiker { left: 104px; } }
 
 /* The "Today" card: what a lesson builds and its key ideas. */
 .today h2 { font-size: 2rem; }

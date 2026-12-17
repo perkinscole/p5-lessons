@@ -164,7 +164,7 @@ What the teacher asked for, in order, and must be kept: names show at all times 
 
 Teacher buttons that only flip a setting (**✓ Helped**, Trail Quest, Music Maker) change on screen at once and save in the background, putting things back with a message if the save fails. On a busy day the save can take seconds, and waiting for it made the buttons seem broken.
 
-While anything loads, show `loading()` from `ui.js` (a hiker hopping along a trail), not plain text. `Index.html` shows the same thing before the app's code has run.
+While anything loads, show `loading()` from `ui.js`, not plain text. The teacher asked for it to be a little pixel person hiking with a dog: a hiker with a pack and a walking stick and a dog at their heels cross a dotted trail, each drawn in CSS alone as one small square repeated with `box-shadow`, in two walking frames (`.loading-hiker::before` and `::after` in `app.css`). The markup is still one span, so `Index.html` did not change, and the art is our own. It stands still for anyone who has asked for reduced motion. `Index.html` shows the same thing before the app's code has run.
 
 ### Character gear
 
