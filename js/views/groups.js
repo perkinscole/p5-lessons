@@ -297,7 +297,7 @@ export async function sendGradesTab(cls, reload) {
         slot.fork && h('span.tag', 'Whole fork'),
         h('details.small', h('summary', 'What the assignment will say'), preview)),
       h('td.num', pts), h('td', dueBox),
-      h('td.num', st.approved ? `${st.approved} approved` : ''),
+      h('td.num', st.approved ? `${st.approved} ${slot.fork ? 'finished' : 'approved'}` : ''),
       h('td', ''));
   };
   const table = (list) => h('div.table-wrap', h('table.board',
