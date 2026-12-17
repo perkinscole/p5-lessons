@@ -53,3 +53,19 @@ test('teams: a shared project is offered only on a project, and the server agree
   assert.deepEqual(JSON.parse(server.replace(/'/g, '"')), SHARE_LESSONS);
   for (const id of SHARE_LESSONS) assert.ok(isProject([id]), id);
 });
+
+test('a team keeps its points when it moves on to the next lesson', () => {
+  const work = (lesson_id, n, status = 'in_progress') => ({ lesson_id, checks_passed: n, status, auto_ok: true, stretch_done: 0 });
+  const crew = (lesson_id, lessons) => ({ id: 'k', lesson_id, lessons, name: '', banner: '' });
+  const one = [
+    { id: 'a', display_name: 'A', crew: crew('t5', ['t5']), works: [work('t5', 6, 'submitted')] },
+    { id: 'b', display_name: 'B', crew: crew('t5', ['t5']), works: [work('t5', 6, 'submitted')] },
+  ];
+  const before = rankTeams(one)[0].xp;
+  assert.ok(before > 0);
+  // Both open the next lesson and have done nothing on it yet.
+  const two = one.map((s) => ({ ...s, crew: crew('t6', ['t5', 't6']), works: [...s.works, work('t6', 0)] }));
+  assert.equal(rankTeams(two)[0].xp, before);
+  // A row from before lessons were kept still counts its one lesson.
+  assert.equal(rankTeams(one.map((s) => ({ ...s, crew: { id: 'k', lesson_id: 't5', name: '', banner: '' } })))[0].xp, before);
+});

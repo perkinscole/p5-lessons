@@ -1720,6 +1720,16 @@ test('teams students pick: ask and accept, classmates only, three at most, and a
   assert.ok(reads() - before <= 9, `saying yes took ${reads() - before} reads`);
   assert.equal(crewOf('Dee L').id, crewOf('Cam R').id);
   assert.equal(dee('myCrew').crew_id, crewOf('Dee L').id);
+  // A team carries on to the next lesson: the same team, and the lessons it has been on are kept,
+  // so its points are not lost. Only the student's own row moves, and it needs no lock.
+  const teamId = crewOf('Dee L').id;
+  assert.deepEqual(dee('keepCrew', 't6'), { kept: true });
+  assert.equal(crewOf('Dee L').id, teamId);
+  assert.equal(crewOf('Dee L').lesson_id, 't6');
+  assert.deepEqual(crewOf('Dee L').lessons, ['t5', 't6']);
+  assert.equal(crewOf('Cam R').lesson_id, 't5', 'a teammate still on the old lesson is not moved');
+  assert.equal(dee('myCrew').lesson_id, 't6');
+  denied(() => dee('keepCrew', '../x'));
   dee('nameCrew', 'Quick Ones', 'b2-1-3');
   dee('leaveCrew');
   assert.equal(crewOf('Cam R'), null);

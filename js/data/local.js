@@ -84,8 +84,8 @@ export function createLocalStore() {
     const size = (id) => Object.values(crews).filter((c) => c.id === id).length;
     const theirs = on(asker.id); const mine = on(joiner.id);
     if (theirs && mine && theirs.id === mine.id) return;
-    if (theirs) { if (size(theirs.id) >= 3) throw new Error('That team is full. A team is 2 or 3 people.'); leaveCrew(joiner.id); crews[joiner.id] = { ...theirs }; }
-    else if (mine) { if (size(mine.id) >= 3) throw new Error('Your team is full. A team is 2 or 3 people.'); leaveCrew(asker.id); crews[asker.id] = { ...mine }; }
+    if (theirs) { if (size(theirs.id) >= 3) throw new Error('That team is full. A team is 2 or 3 people.'); leaveCrew(joiner.id); crews[joiner.id] = { ...theirs, lessons: [lessonId] }; }
+    else if (mine) { if (size(mine.id) >= 3) throw new Error('Your team is full. A team is 2 or 3 people.'); leaveCrew(asker.id); crews[asker.id] = { ...mine, lessons: [lessonId] }; }
     else { const id = uid(); leaveCrew(asker.id); leaveCrew(joiner.id); crews[asker.id] = { id, lesson_id: lessonId, name: '', banner: '' }; crews[joiner.id] = { id, lesson_id: lessonId, name: '', banner: '' }; }
   };
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch (_) { db = null; }
@@ -256,6 +256,14 @@ export function createLocalStore() {
       // The demo has nobody at the other computer, so a classmate says yes after a moment.
       setTimeout(() => { if (db.asks && db.asks[mate.id] && db.asks[mate.id].from === me.id) { delete db.asks[mate.id]; try { teamUp(me, mate, lessonId); } catch (_) { /* Full. */ } save(); } }, 2500);
       return { asked: true };
+    },
+    async keepCrew(lessonId) {
+      const c = (db.crews || {})[readSession().id];
+      if (!c) return { kept: false };
+      c.lessons = [...new Set([...(c.lessons || [c.lesson_id]), lessonId])];
+      c.lesson_id = lessonId;
+      save();
+      return { kept: true };
     },
     async answerCrew(yes) {
       const me = db.students.find((s) => s.id === readSession().id);

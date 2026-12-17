@@ -539,7 +539,7 @@ export async function viewProject(main, classId) {
     scoresButton.textContent = kept(SCORES) ? '🏅 Team scores: on' : '🏅 Team scores: off';
     scoresButton.setAttribute('aria-pressed', String(kept(SCORES)));
     clear(panels).append(
-      showTeams ? h('section.pj-panel.pj-race-panel', h('div.pj-race-head', h('h2', '🏆 Team board'), h('span.pj-sub', 'Team XP: what a team has earned on its lesson, shared between its members')), teamBoard(board))
+      showTeams ? h('section.pj-panel.pj-race-panel', h('div.pj-race-head', h('h2', '🏆 Team board'), h('span.pj-sub', 'Team XP: what a team has earned together, shared between its members')), teamBoard(board))
         : (plan.lessons || []).length ? focusPanel(board, plan.lessons, custom) : racePanel(board, lessons, custom, picked),
       // The right-hand column: who needs help (only while someone does), due dates, the question, the feed.
       h('div.pj-side',

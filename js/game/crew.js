@@ -36,14 +36,16 @@ export function lessonXP(student, lessonId) {
   if (w.status !== 'in_progress') xp += (w.auto_ok ? XP.submit : XP.submitUnchecked) + Math.min(w.stretch_done || 0, 3) * XP.stretch;
   return xp;
 }
+/** The lessons a student has been on their team for. A team carries on from lesson to lesson. */
+export const crewLessons = (crew) => { const list = (crew && Array.isArray(crew.lessons) ? crew.lessons : []).slice(); if (crew && crew.lesson_id && !list.includes(crew.lesson_id)) list.push(crew.lesson_id); return list; };
 /**
- * Teams ranked by team XP: what its members have earned on the team's lesson, averaged, so a pair
- * and a trio compare fairly. A tie keeps the order of names.
+ * Teams ranked by team XP: what its members have earned on every lesson they have been on the team
+ * for, averaged, so a pair and a trio compare fairly. Finishing a lesson never takes points away. A tie keeps the order of names.
  */
 export function rankTeams(board) {
   return [...crewsOf(board).entries()].map(([id, members]) => {
     const lesson_id = members[0].crew.lesson_id;
-    const each = members.map((s) => lessonXP(s, lesson_id));
+    const each = members.map((s) => crewLessons(s.crew).reduce((a, id) => a + lessonXP(s, id), 0));
     return { id, lesson_id, members, name: crewName(members), banner: bannerOf(members[0].crew), each, xp: Math.round(each.reduce((a, b) => a + b, 0) / members.length) };
   }).sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name));
 }

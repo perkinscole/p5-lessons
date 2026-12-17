@@ -32,6 +32,14 @@ export function crewControl(lessonId, me, project = false, group = null) {
   const myRow = () => board.find((s) => s.id === meId);
   const mates = () => { const id = crewOn(myRow(), lessonId); return id ? (crewsOf(board).get(id) || []).filter((s) => s.id !== meId) : []; };
   const nameOf = (id) => (board.find((s) => s.id === id) || {}).display_name || 'A classmate';
+  // A team carries on to the next lesson with its name, banner and points. The student's own row is
+  // moved here at once, so the page shows the team, and the server is told behind it.
+  const had = myRow() && myRow().crew;
+  if (had && had.id && had.lesson_id !== lessonId && !group && crewsOf(board).has(had.id)) {
+    had.lessons = [...new Set([...(had.lessons || [had.lesson_id]), lessonId])];
+    had.lesson_id = lessonId;
+    app.store.keepCrew(lessonId).catch(() => { /* The team is asked for again the next time the lesson opens. */ });
+  }
   const stepOf = (s) => {
     const w = (s.works || []).find((x) => x.lesson_id === lessonId);
     if (!w) return 'Not started yet';
@@ -258,7 +266,7 @@ export function teamBoard(board, meId = '') {
 export async function viewTeams() {
   const me = await loadMe();
   return h('div.stack.team-page',
-    h('div', h('h1', '🏆 Team board'), h('p.muted', 'Team XP is what a team has earned on its lesson, shared between its members. Steps, handing in and stretch goals all count.')),
+    h('div', h('h1', '🏆 Team board'), h('p.muted', 'Team XP is what a team has earned on the lessons it has done together, shared between its members. Steps, handing in and stretch goals all count.')),
     teamBoard(me.board, me.student.id));
 }
 
@@ -276,7 +284,7 @@ export function teamsTab(cls, board, refresh) {
   return h('div.stack',
     h('section.card.stack',
       h('div.row', sw, teams.length > 0 && h('button.btn', { type: 'button', onclick: () => { if (window.confirm('End every team in this class? Nobody loses any work.')) act({ action: 'all' }, 'Every team was ended.'); } }, 'End all teams')),
-      h('p.muted.small', 'A student asks a classmate on the same lesson with 👥 Team up, and the classmate says yes. They each do their own work. A team is for one lesson. Team XP is what its members have earned on that lesson, averaged; it never uses a grade.')),
+      h('p.muted.small', 'A student asks a classmate on the same lesson with 👥 Team up, and the classmate says yes. They each do their own work. A team stays together from lesson to lesson until someone leaves. Team XP is what its members have earned on the lessons they have done as a team, averaged; it never uses a grade.')),
     teams.length ? teams.map((t) => {
       const name = h('input', { type: 'text', value: t.members[0].crew.name || '', maxlength: String(NAME_MAX), placeholder: 'No name yet', 'aria-label': 'Team name', translate: 'no' });
       return h('section.card.stack.tight.team-card', { style: `--bc:${t.banner.hex}` },

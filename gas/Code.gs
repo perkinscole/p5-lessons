@@ -61,7 +61,7 @@ const SCHEMA = {
   ArcadeVotes: ['student_id', 'work_id', 'stars', 'at'],
   // One row each time a student is emailed about work past its due date, so nobody is mailed twice a day.
   Reminders: ['student_id', 'class_id', 'at', 'lessons'],
-  Crews: ['student_id', 'class_id', 'lesson_id', 'crew_id', 'at', 'ask_from', 'ask_lesson', 'ask_at', 'name', 'banner', 'share'],
+  Crews: ['student_id', 'class_id', 'lesson_id', 'crew_id', 'at', 'ask_from', 'ask_lesson', 'ask_at', 'name', 'banner', 'share', 'lessons'],
   Daily: ['class_id', 'plan', 'updated_at'],
   Links: ['class_id', 'course_id', 'course_name', 'synced_at'],
   Pace: ['class_id', 'term_start', 'term_end', 'updated_at'],
@@ -752,7 +752,7 @@ function buildBoard_(classId) {
   const ratings = rows_('Ratings', ['student_id']);
   // The newest row for each student is the one that counts (see the note on crews).
   const crews = new Map();
-  rows_('Crews').filter((c) => c.class_id === classId).sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((c) => { if (c.crew_id) crews.set(c.student_id, { id: c.crew_id, lesson_id: c.lesson_id, name: c.name || '', banner: c.banner || '' }); else crews.delete(c.student_id); });
+  rows_('Crews').filter((c) => c.class_id === classId).sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((c) => { if (c.crew_id) crews.set(c.student_id, { id: c.crew_id, lesson_id: c.lesson_id, name: c.name || '', banner: c.banner || '', lessons: crewLessons_(c) }); else crews.delete(c.student_id); });
   // Progress only: never code, grades, feedback, reflections, or emails.
   return students.map((s) => ({
     id: s.id, display_name: s.display_name, avatar: s.avatar, path: s.path, game_name: s.game_name, wizard: extrasOf_(s).wizard, crew: crews.get(s.id) || null,
@@ -820,7 +820,7 @@ function crewTeam_(crewId) {
   crewRows_('crew_id', crewId).sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((r) => { by[r.student_id] = r; });
   return Object.keys(by).map((k) => by[k]);
 }
-const crewBlank_ = (student) => ({ student_id: student.id, class_id: student.class_id, lesson_id: '', crew_id: '', at: now_(), ask_from: '', ask_lesson: '', ask_at: '', name: '', banner: '', share: '' });
+const crewBlank_ = (student) => ({ student_id: student.id, class_id: student.class_id, lesson_id: '', crew_id: '', at: now_(), ask_from: '', ask_lesson: '', ask_at: '', name: '', banner: '', share: '', lessons: '' });
 /** Write one student's row, making it if they have none. */
 function crewSave_(student, patch) {
   const had = crewRow_(student.id);
@@ -836,13 +836,34 @@ function crewSave_(student, patch) {
   crewForget_([student.id]);
 }
 function setCrew_(student, lessonId, crewId, name, banner) {
-  crewSave_(student, { lesson_id: lessonId, crew_id: crewId, at: now_(), name: name || '', banner: banner || '' });
+  crewSave_(student, { lesson_id: lessonId, crew_id: crewId, at: now_(), name: name || '', banner: banner || '', lessons: lessonId });
+}
+// A team carries on from lesson to lesson. Each member's row keeps the lessons they have been on the
+// team for (`lessons`, the last column), and team XP counts all of them, so points are not lost when a
+// lesson is finished. A row from before this has only `lesson_id`.
+const crewLessons_ = (row) => {
+  const list = String((row && row.lessons) || '').split(',').filter((x) => /^[a-z]\d{1,2}$/.test(x));
+  if (row && row.lesson_id && list.indexOf(row.lesson_id) < 0) list.push(row.lesson_id);
+  return list;
+};
+/** A student on a team opened another lesson: their team comes with them. Only their own row changes. */
+function keepCrew_(me, lessonId) {
+  const lesson = String(lessonId);
+  if (!/^[a-z]\d{1,2}$/.test(lesson)) throw new Error('Unknown lesson.');
+  crewStart_();
+  const mine = crewRow_(me.student.id);
+  if (!mine || !mine.crew_id) return { kept: false };
+  if (mine.lesson_id === lesson) return { kept: true };
+  const list = crewLessons_(mine).filter((x) => x !== lesson).concat(lesson).slice(-40);
+  crewSave_(me.student, { lesson_id: lesson, lessons: list.join(',') });
+  boardDirty_(me.student.class_id);
+  return { kept: true };
 }
 /** Leave a team. A team of one is no team, so the last partner is let go too. */
 function leaveCrewRow_(student) {
   const mine = crewRow_(student.id);
   if (!mine || !mine.crew_id) return;
-  const left = { ...mine, crew_id: '', name: '', banner: '', share: '' };
+  const left = { ...mine, crew_id: '', name: '', banner: '', share: '', lessons: '' };
   update_('Crews', left);
   crewMemo_[student.id] = left;
   const rest = crewTeam_(mine.crew_id).filter((r) => r.student_id !== student.id);
@@ -1027,7 +1048,7 @@ function crewAdmin_(me, classId, act) {
   crewStart_();
   return (() => {
     const rows = rows_('Crews').filter((r) => r.class_id === classId && r.crew_id);
-    const forget = (list) => { list.forEach((r) => { update_('Crews', { ...r, crew_id: '', name: '', banner: '', share: '' }); unshare_(r.student_id, r.lesson_id); }); crewForget_(list.map((r) => r.student_id)); };
+    const forget = (list) => { list.forEach((r) => { update_('Crews', { ...r, crew_id: '', name: '', banner: '', share: '', lessons: '' }); unshare_(r.student_id, r.lesson_id); }); crewForget_(list.map((r) => r.student_id)); };
     if (a.action === 'break') forget(rows.filter((r) => r.crew_id === String(a.crew_id)));
     else if (a.action === 'remove') {
       const one = rows.find((r) => r.student_id === String(a.student_id));
@@ -3423,6 +3444,7 @@ const STUDENT_ROUTES = {
   askCrew: askCrew_,
   answerCrew: answerCrew_,
   leaveCrew: leaveCrew_,
+  keepCrew: keepCrew_,
   nameCrew: nameCrew_,
   shareCrew: shareCrew_,
   myCrew: myCrew_,
