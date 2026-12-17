@@ -370,11 +370,11 @@ function draw() {
     },
     {
       title: 'Make it fall', mins: 3,
-      say: 'The meteor needs the same kind of line that moves the saucer. Write one line at the end of `draw()` that makes `meteorY` become its old value plus 3.',
-      reveal: true,
+      say: 'The meteor needs the same kind of line that moves the saucer. Type this line at the end of `draw()`. It makes `meteorY` become its old value plus 3.',
+      // The line is shown. It was hidden behind the saucer's line as a model, and students copied
+      // the saucer line: the teacher asked for the meteor's own line on the card.
       code: '  meteorY = meteorY + 3;',
       at: { after: 'ellipse(300, meteorY, 24, 24);' },
-      show: 'saucerX = saucerX + 2;   // your saucer line. Write one like it for meteorY.',
       check: /meteorY\s*(?:=\s*meteorY\s*[+\-*/]|[+\-*/]=|\+\+)/,
       hint: 'Copy the shape of your saucer line. Use `meteorY` in both places, and 3 where the saucer has 2.',
     },

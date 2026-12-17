@@ -1024,10 +1024,11 @@ export async function viewLesson(main, id, previewPath) {
       s.mixer && !wait && colorMixer(s.mixer, { command: s.mixerFor || 'fill' }),
       wait && readFirst(item),
       item.ask && !wait && !preview && h('p.read-first-done', '✓ ', md(item.ask.why)),
+      // Tiles come before the code in place, so they are seen without scrolling.
+      !wait && !passing && useTiles && canEdit(MAIN) && typeof s.code === 'string' && s.at && (!s.reveal || support) && !s.skeleton && tileBuilder(s),
       placeBox,
       !wait && (skeletonArea || ''),
       !wait && (revealArea || ''),
-      !wait && !passing && useTiles && canEdit(MAIN) && typeof s.code === 'string' && s.at && (!s.reveal || support) && !s.skeleton && tileBuilder(s),
       !wait && !passing && support && canEdit(MAIN) && (s.code !== undefined || s.edits) && !s.skeleton && (s.at || s.edits)
         && h('button.btn.add-for-me', { type: 'button', onclick: () => addStepCode(s) }, '✨ Add it for me'),
       s.provides && !locked && h('button.btn.primary', { disabled: extraDocs.has(s.provides.name), onclick: () => addProvided(s.provides) }, extraDocs.has(s.provides.name) ? `${s.provides.name} added ✓` : 'Add the finished file'),
