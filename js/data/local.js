@@ -97,9 +97,14 @@ export function createLocalStore() {
   /** Best approved grade per student for one lesson number, scaled to the assignment's points. */
   const demoSlotGrades = (classId, slot, points) => {
     // A fork: full points for every student who has handed in all of one road's lessons.
+    // A fork: its lessons' grades added up, once every lesson of one road is approved.
     if (slot.sets) {
-      return db.students.filter((x) => x.class_id === classId).filter((st) => slot.sets.some((set) => set.every((id) => db.works.some((w) => w.student_id === st.id && w.lesson_id === id && (w.status === 'submitted' || w.status === 'approved')))))
-        .map((st) => ({ id: st.id, value: points }));
+      const gradeOf = (st, id) => { const w = db.works.find((x) => x.student_id === st.id && x.lesson_id === id && x.status === 'approved'); return w ? db.grades.find((g) => g.work_id === w.id) : null; };
+      return db.students.filter((x) => x.class_id === classId).map((st) => {
+        const sums = slot.sets.map((set) => set.map((id) => gradeOf(st, id))).filter((gs) => gs.every(Boolean))
+          .map((gs) => Math.round((gs.reduce((a, g) => a + g.total, 0) / (gs.reduce((a, g) => a + (g.max_total || 1), 0) || 1)) * points * 10) / 10);
+        return sums.length ? { id: st.id, value: Math.max(...sums) } : null;
+      }).filter(Boolean);
     }
     const best = new Map();
     for (const st of db.students.filter((x) => x.class_id === classId)) {

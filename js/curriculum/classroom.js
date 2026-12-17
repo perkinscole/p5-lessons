@@ -45,8 +45,8 @@ export function lessonSlots() {
 
 /**
  * One assignment for a whole fork. The teacher asked for this so a student is graded for finishing
- * their fork, whichever road they chose: full points once every lesson of that fork on one road is
- * handed in. Its key is F1 or F2, `sets` is each road's lessons, and `ids` is all of them. These
+ * their fork, whichever road they chose: the lesson grades of that fork on one road, added up, once
+ * the teacher has graded them all. Its key is F1 or F2, `sets` is each road's lessons, and `ids` is all of them. These
  * are kept apart from lessonSlots(), whose numbers the gradebook, focus mode and old links use.
  */
 export function forkSlots() {
@@ -62,7 +62,7 @@ export function forkSlots() {
     const slot = {
       key: `F${f}`, n: inside[0].n, last: inside[inside.length - 1].n, ids, sets, fork: true, beyond: false, stage: st.name, theme: st.theme || '',
       project: false, points: inside.reduce((a, x) => a + x.points, 0), title: st.name, lessons: inside.map((x) => x.key),
-      detail: `Lessons ${inside[0].n} ${inside.length === 2 ? 'and' : 'to'} ${inside[inside.length - 1].n} on any road. Full points when ${sets[0].length === 2 ? 'both' : `all ${sets[0].length}`} are handed in.`,
+      detail: `Lessons ${inside[0].n} ${inside.length === 2 ? 'and' : 'to'} ${inside[inside.length - 1].n} on any road. One grade: the ${sets[0].length === 2 ? 'two' : sets[0].length} lesson grades added up, once all are graded.`,
     };
     slot.description = forkDescription(slot, lessons.filter((x) => !x.beyond).length);
     out.push(slot);
@@ -80,7 +80,7 @@ export const slotDone = (slot, has) => (slot.sets ? slot.sets.some((set) => set.
 function forkDescription(slot, coreCount) {
   const lines = [`Pixel Trail · ${slot.stage} · Lessons ${slot.n} ${slot.lessons.length === 2 ? 'and' : 'to'} ${slot.last} of ${coreCount}`];
   if (slot.theme) lines.push(`This part of the trail: ${slot.theme}.`);
-  lines.push('', `The trail splits here into four roads. Do the ${slot.sets[0].length} lessons on your own road. You get full marks for this assignment when all of them are handed in, whichever road you chose.`, '');
+  lines.push('', `The trail splits here into four roads. Do the ${slot.sets[0].length} lessons on your own road. Your grade for this assignment is your grades for those lessons added together, whichever road you chose. It is posted once all of them have been graded.`, '');
   slot.sets.forEach((set, k) => {
     const path = PATHS[PATH_IDS[k]];
     lines.push(`• ${path.road} (${path.genre}): ${set.map((id) => getLesson(id).title).join(', ')}.`);

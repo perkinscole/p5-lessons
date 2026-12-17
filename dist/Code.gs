@@ -1717,17 +1717,36 @@ function cleanSlots_(slots) {
 /** Has a student finished this slot? A lesson: any of its lessons. A fork: every lesson of one road. */
 const slotDone_ = (slot, has) => (slot.sets ? slot.sets.some((set) => set.every(has)) : slot.ids.some(has));
 /**
- * A fork's grade is for finishing it: full points once every lesson of the fork on one road is
- * handed in (submitted or approved), whichever road. The teacher asked for this so a student is not
- * shown missing a grade for the roads they did not take. Nothing is sent for a fork half done.
+ * A fork's grade is its lessons' grades added up: once the teacher has approved every lesson of the
+ * fork on one road, the rubric totals of those lessons are added and scaled to the assignment's
+ * points (36 points for three 12-point lessons sends exactly their sum). Nothing is sent before
+ * every one is graded. The teacher asked for this so a student has one grade for the fork they
+ * chose and none missing for the roads they did not take. Work on two roads takes the better road.
  */
-function forkGrades_(classId, slot, points) {
-  const students = rows_('Students').filter((st) => st.class_id === classId);
-  const ids = new Set(students.map((st) => st.id));
-  const done = new Set(metaWorks_().filter((w) => ids.has(w.student_id) && (w.status === 'submitted' || w.status === 'approved')).map((w) => `${w.student_id}|${w.lesson_id}`));
-  return students.filter((st) => slotDone_(slot, (id) => done.has(`${st.id}|${id}`))).map((student) => ({ student, value: points }));
+function forkGrades_(approved, slot, points) {
+  const by = new Map();
+  approved.forEach((a) => {
+    if (slot.ids.indexOf(a.lesson_id) < 0) return;
+    if (!by.has(a.student.id)) by.set(a.student.id, { student: a.student, grades: {} });
+    const had = by.get(a.student.id).grades[a.lesson_id];
+    const share = a.grade.total / (a.grade.max_total || 1);
+    if (!had || share > had.total / (had.max_total || 1)) by.get(a.student.id).grades[a.lesson_id] = a.grade;
+  });
+  const out = [];
+  by.forEach(({ student, grades }) => {
+    let best = null;
+    slot.sets.forEach((set) => {
+      if (!set.every((id) => grades[id])) return;
+      const total = set.reduce((sum, id) => sum + Number(grades[id].total || 0), 0);
+      const max = set.reduce((sum, id) => sum + (Number(grades[id].max_total) || 1), 0);
+      const value = Math.round((total / (max || 1)) * points * 10) / 10;
+      if (best === null || value > best) best = value;
+    });
+    if (best !== null) out.push({ student, value: best });
+  });
+  return out;
 }
-const gradesFor_ = (classId, approved, slot, points) => (slot.sets ? forkGrades_(classId, slot, points) : slotGrades_(approved, slot, points));
+const gradesFor_ = (classId, approved, slot, points) => (slot.sets ? forkGrades_(approved, slot, points) : slotGrades_(approved, slot, points));
 
 /** Each student's approved grade for one lesson number, scaled to the assignment's points. */
 function slotGrades_(approved, slot, points) {

@@ -195,7 +195,7 @@ export async function sendGradesTab(cls, reload) {
     if (!fork || !byFork || status.get(slot.key).synced) slots.push(slot);
   }
   const forkChoice = h('label.check', h('input', { type: 'checkbox', checked: byFork, onchange: (e) => { try { localStorage.setItem(FORK_KEY, e.target.checked ? 'forks' : 'lessons'); } catch (_) { /* Then it is chosen again next time. */ } reload(); } }),
-    h('span', 'One assignment for each fork. A student gets full points once every lesson of the fork is handed in, on whichever road they chose.'));
+    h('span', 'One assignment for each fork. A student gets one grade for it: their lesson grades for that fork added up, on whichever road they chose, once you have approved them all.'));
   const both = forks.filter((f) => status.get(f.key).synced && f.lessons.some((k) => status.get(k).synced));
 
   // Every assignment has its own points and due date. This one date fills the rows that are chosen
@@ -297,7 +297,7 @@ export async function sendGradesTab(cls, reload) {
         slot.fork && h('span.tag', 'Whole fork'),
         h('details.small', h('summary', 'What the assignment will say'), preview)),
       h('td.num', pts), h('td', dueBox),
-      h('td.num', st.approved ? `${st.approved} ${slot.fork ? 'finished' : 'approved'}` : ''),
+      h('td.num', st.approved ? `${st.approved} ${slot.fork ? 'fully graded' : 'approved'}` : ''),
       h('td', ''));
   };
   const table = (list) => h('div.table-wrap', h('table.board',

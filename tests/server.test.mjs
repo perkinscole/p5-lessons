@@ -1914,7 +1914,7 @@ test('past-due tools use the due dates Google Classroom has, and say why a list 
   assert.equal(t('classDue', cid).L2, undefined);
 });
 
-test('one assignment for a whole fork: full points for finishing it on any road, and nothing before', () => {
+test('one assignment for a whole fork: the lesson grades added up, once every one is approved', () => {
   const data = classroomData();
   const server = createServer({ owner: OWNER, classroom: data });
   const t = server.as(OWNER);
@@ -1932,24 +1932,33 @@ test('one assignment for a whole fork: full points for finishing it on any road,
   t('createAssignments', cid, [{ ...F1, title: 'First Fork', points: 36, due: '2020-02-01' }], { publish: true });
   assert.match(data.created[0].materials[0].link.url, /stop=F1$/);
   data.madeSubs = { c1: [{ id: 'subA', userId: 'g1', courseWorkId: 'made-1' }, { id: 'subB', userId: 'g2', courseWorkId: 'made-1' }, { id: 'subC', userId: 'g3', courseWorkId: 'made-1' }] };
-  const hand = (who, ids) => ids.forEach((id) => who('submitWork', id, { code: 'x', assets: {}, auto_ok: true }));
-  // Ava finishes the platformer road, Ben the adventure road. Cy does two of one and one of the other.
-  hand(ava, ['p1', 'p2', 'p3']);
-  hand(ben, ['a1', 'a2', 'a3']);
-  hand(cy, ['p1', 'p2', 'a3']);
+  const hand = (who, ids) => ids.map((id) => who('submitWork', id, { code: 'x', assets: {}, auto_ok: true }));
+  const grade = (w, total) => t('saveGrade', w.id, { scores: {}, total, max_total: 12, feedback: '', status: 'approved' });
+  // Ava does the platformer road, Ben the adventure road, Cy two of one road and one of the other.
+  const avaWork = hand(ava, ['p1', 'p2', 'p3']);
+  const benWork = hand(ben, ['a1', 'a2', 'a3']);
+  const cyWork = hand(cy, ['p1', 'p2', 'a3']);
+  // Handed in but not graded: nothing is sent, and nobody who handed the fork in is past due.
+  assert.equal(t('gradeSyncStatus', cid, [F1]).items[0].approved, 0);
+  assert.deepEqual([t('pushGrades', cid, [F1]).sent, (data.patched || []).length], [0, 0]);
+  const late = t('overdueList', cid, [F1]).students.map((x) => x.display_name);
+  assert.equal(late.includes('Cy'), true, 'a fork half done is not handed in');
+  assert.equal(late.includes('Ben T') || late.some((n) => /^Ava/.test(n)), false);
+  // Two of Ava's three graded: still nothing. All three: their sum.
+  grade(avaWork[0], 12); grade(avaWork[1], 9);
+  assert.equal(t('pushGrades', cid, [F1]).sent, 0, 'it waits for every lesson to be graded');
+  grade(avaWork[2], 6);
+  benWork.forEach((w) => grade(w, 10));
+  cyWork.forEach((w) => grade(w, 12));
   const status = t('gradeSyncStatus', cid, [F1]).items[0];
-  assert.deepEqual([status.approved, status.waiting, status.synced], [2, 2, true]);
+  assert.deepEqual([status.approved, status.waiting], [2, 2]);
   const out = t('pushGrades', cid, [F1]);
   assert.deepEqual([out.sent, out.returned, out.checked], [2, 2, 2]);
-  assert.deepEqual(data.patched.map((x) => [x.subId, x.assignedGrade]), [['subA', 36], ['subB', 36]], 'full points whichever road, none for a fork half done');
+  assert.deepEqual(data.patched.map((x) => [x.subId, x.assignedGrade]), [['subA', 27], ['subB', 30]], 'the three grades added up, whichever road; none for lessons across two roads');
   assert.equal(t('pushGrades', cid, [F1]).sent, 0);
-  // Past due means the fork is not finished, not that one lesson of it is missing a road.
-  const late = t('overdueList', cid, [F1]).students.map((x) => x.display_name);
-  assert.equal(late.includes('Cy'), true);
-  assert.equal(late.includes('Ben T') || late.some((n) => /^Ava/.test(n)), false);
-  // Cy finishes, and is sent the grade at the next send.
-  hand(cy, ['p3']);
-  const more = t('pushGrades', cid, [F1]);
-  assert.deepEqual([more.sent, more.checked], [1, 3]);
-  assert.equal(data.patched.at(-1).subId, 'subC');
+  // A different number of points scales the sum, and a changed lesson grade changes the fork's.
+  t('updateAssignments', cid, [{ ...F1, points: 100 }]);
+  grade(avaWork[2], 12);
+  t('pushGrades', cid, [F1]);
+  assert.deepEqual(data.madeSubs.c1.map((x) => x.assignedGrade), [91.7, 83.3, undefined]);
 });
