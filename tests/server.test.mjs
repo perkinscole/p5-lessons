@@ -1913,3 +1913,43 @@ test('past-due tools use the due dates Google Classroom has, and say why a list 
   t('overdueList', cid, [L1, L2]);
   assert.equal(t('classDue', cid).L2, undefined);
 });
+
+test('one assignment for a whole fork: full points for finishing it on any road, and nothing before', () => {
+  const data = classroomData();
+  const server = createServer({ owner: OWNER, classroom: data });
+  const t = server.as(OWNER);
+  t('listClasses');
+  const [r] = t('importCourses', ['c1']);
+  const cid = r.class_id;
+  const ava = server.as('ava@school.test');
+  const ben = server.as('ben@school.test');
+  const cy = server.as('cy@school.test');
+  const F1 = { key: 'F1', ids: ['p1', 'p2', 'p3', 'a1', 'a2', 'a3'], sets: [['p1', 'p2', 'p3'], ['a1', 'a2', 'a3']] };
+  // Only a sensible fork is taken.
+  denied(() => t('gradeSyncStatus', cid, [{ key: 'F1', ids: ['p1'] }]));
+  denied(() => t('gradeSyncStatus', cid, [{ key: 'F1', sets: [['../x']] }]));
+  denied(() => t('gradeSyncStatus', cid, [{ key: 'X1', ids: ['p1'], sets: [['p1']] }]));
+  t('createAssignments', cid, [{ ...F1, title: 'First Fork', points: 36, due: '2020-02-01' }], { publish: true });
+  assert.match(data.created[0].materials[0].link.url, /stop=F1$/);
+  data.madeSubs = { c1: [{ id: 'subA', userId: 'g1', courseWorkId: 'made-1' }, { id: 'subB', userId: 'g2', courseWorkId: 'made-1' }, { id: 'subC', userId: 'g3', courseWorkId: 'made-1' }] };
+  const hand = (who, ids) => ids.forEach((id) => who('submitWork', id, { code: 'x', assets: {}, auto_ok: true }));
+  // Ava finishes the platformer road, Ben the adventure road. Cy does two of one and one of the other.
+  hand(ava, ['p1', 'p2', 'p3']);
+  hand(ben, ['a1', 'a2', 'a3']);
+  hand(cy, ['p1', 'p2', 'a3']);
+  const status = t('gradeSyncStatus', cid, [F1]).items[0];
+  assert.deepEqual([status.approved, status.waiting, status.synced], [2, 2, true]);
+  const out = t('pushGrades', cid, [F1]);
+  assert.deepEqual([out.sent, out.returned, out.checked], [2, 2, 2]);
+  assert.deepEqual(data.patched.map((x) => [x.subId, x.assignedGrade]), [['subA', 36], ['subB', 36]], 'full points whichever road, none for a fork half done');
+  assert.equal(t('pushGrades', cid, [F1]).sent, 0);
+  // Past due means the fork is not finished, not that one lesson of it is missing a road.
+  const late = t('overdueList', cid, [F1]).students.map((x) => x.display_name);
+  assert.equal(late.includes('Cy'), true);
+  assert.equal(late.includes('Ben T') || late.some((n) => /^Ava/.test(n)), false);
+  // Cy finishes, and is sent the grade at the next send.
+  hand(cy, ['p3']);
+  const more = t('pushGrades', cid, [F1]);
+  assert.deepEqual([more.sent, more.checked], [1, 3]);
+  assert.equal(data.patched.at(-1).subId, 'subC');
+});

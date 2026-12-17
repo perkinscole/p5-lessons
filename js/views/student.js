@@ -8,7 +8,7 @@ import { SLOTS, avatarURL, defaultAvatar, isUnlocked, unlockLabel, unlockables, 
 import { installSynth } from '../game/synth.js';
 import { chime, sparkle, pop, celebrateNew } from '../celebrate.js';
 import { wizardCard } from './feedback.js';
-import { myDue } from '../curriculum/due.js';
+import { myDue, slotLabel } from '../curriculum/due.js';
 
 // Sound effects for the character maker. The Display setting "Play sound" turns them off.
 const sfxSynth = installSynth({}, {});
@@ -74,7 +74,7 @@ export function dueCard(me) {
   const open = currentLesson(me.student.path, me.done);
   return h('section.card.stack.due-card', h('h2', '⏰ Due dates'), rows.map((r) => {
     const can = r.lesson && (r.lesson === open || me.works.some((w) => w.lesson_id === r.lesson));
-    const name = [h('strong', `Lesson ${r.slot.n}`), ' ', h('span', { translate: 'no' }, r.lesson ? getLesson(r.lesson).title : r.slot.title)];
+    const name = [h('strong', slotLabel(r.slot)), ' ', h('span', { translate: 'no' }, r.lesson ? getLesson(r.lesson).title : r.slot.title)];
     return h(can ? 'a.due-row' : 'div.due-row', { class: `due-${r.info.kind}`, href: can ? `#/lesson/${r.lesson}` : null }, h('span.due-name', name), h('span.due-tag', r.info.label));
   }));
 }

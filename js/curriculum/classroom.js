@@ -43,6 +43,55 @@ export function lessonSlots() {
   return slots;
 }
 
+/**
+ * One assignment for a whole fork. The teacher asked for this so a student is graded for finishing
+ * their fork, whichever road they chose: full points once every lesson of that fork on one road is
+ * handed in. Its key is F1 or F2, `sets` is each road's lessons, and `ids` is all of them. These
+ * are kept apart from lessonSlots(), whose numbers the gradebook, focus mode and old links use.
+ */
+export function forkSlots() {
+  const lessons = lessonSlots.all;
+  const out = [];
+  let f = 0;
+  for (const st of STAGES) {
+    if (st.kind === 'shared' || st.beyond) continue;
+    f++;
+    const sets = PATH_IDS.map((p) => [...st.branches[p]]);
+    const ids = sets.flat();
+    const inside = lessons.filter((x) => x.ids.some((id) => ids.includes(id)));
+    const slot = {
+      key: `F${f}`, n: inside[0].n, last: inside[inside.length - 1].n, ids, sets, fork: true, beyond: false, stage: st.name, theme: st.theme || '',
+      project: false, points: inside.reduce((a, x) => a + x.points, 0), title: st.name, lessons: inside.map((x) => x.key),
+      detail: `Lessons ${inside[0].n} ${inside.length === 2 ? 'and' : 'to'} ${inside[inside.length - 1].n} on any road. Full points when ${sets[0].length === 2 ? 'both' : `all ${sets[0].length}`} are handed in.`,
+    };
+    slot.description = forkDescription(slot, lessons.filter((x) => !x.beyond).length);
+    out.push(slot);
+  }
+  return out;
+}
+Object.defineProperty(forkSlots, 'all', { get() { if (!forkSlots.made) forkSlots.made = forkSlots(); return forkSlots.made; } });
+/** Every assignment there can be: each lesson, then each fork. A lesson's own slot is always found first. */
+export const allSlots = () => [...lessonSlots.all, ...forkSlots.all];
+/** What the server needs to know about a slot. */
+export const wireSlot = ({ key, ids, sets }) => (sets ? { key, ids, sets } : { key, ids });
+/** Has this work finished the slot? A lesson: any of its lessons. A fork: every lesson of one road. */
+export const slotDone = (slot, has) => (slot.sets ? slot.sets.some((set) => set.every(has)) : slot.ids.some(has));
+
+function forkDescription(slot, coreCount) {
+  const lines = [`Pixel Trail · ${slot.stage} · Lessons ${slot.n} ${slot.lessons.length === 2 ? 'and' : 'to'} ${slot.last} of ${coreCount}`];
+  if (slot.theme) lines.push(`This part of the trail: ${slot.theme}.`);
+  lines.push('', `The trail splits here into four roads. Do the ${slot.sets[0].length} lessons on your own road. You get full marks for this assignment when all of them are handed in, whichever road you chose.`, '');
+  slot.sets.forEach((set, k) => {
+    const path = PATHS[PATH_IDS[k]];
+    lines.push(`• ${path.road} (${path.genre}): ${set.map((id) => getLesson(id).title).join(', ')}.`);
+  });
+  lines.push('', ...HOW.slice(0, 3), `3. Press "Submit lesson" at the end of each lesson. Finish ${slot.sets[0].length === 2 ? 'both' : `all ${slot.sets[0].length}`}.`);
+  const codes = new Map();
+  slot.ids.forEach((id) => { const a = alignmentFor(id); [...a.anchor, ...a.support].forEach((code) => { const st = standardByCode(code); if (st && !codes.has(code)) codes.set(code, st.text); }); });
+  if (codes.size) lines.push('', 'Massachusetts Digital Literacy and Computer Science standards (grades 6 to 8)', 'Across the four roads:', ...[...codes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([code, text]) => `• ${code}: ${text}`));
+  return lines.join('\n').slice(0, DESCRIPTION_MAX);
+}
+
 // The same list, made once, for screens that only look lessons up by number.
 Object.defineProperty(lessonSlots, 'all', { get() { if (!lessonSlots.made) lessonSlots.made = lessonSlots(); return lessonSlots.made; } });
 
@@ -118,7 +167,15 @@ export function assignmentDescription(slot, coreCount) {
 }
 
 /** The lesson a student should open for an assignment's link: the one on their own road. */
-export function lessonForStop(key, path) {
+export function lessonForStop(key, path, done) {
+  const fork = forkSlots.all.find((s) => s.key === String(key));
+  if (fork) {
+    // A fork's link opens the first lesson of it this student has not finished, on their own road.
+    const k = PATH_IDS.indexOf(path);
+    if (k < 0) return null;
+    const set = fork.sets[k];
+    return set.find((id) => !(done && done.has(id))) || set[set.length - 1];
+  }
   const slot = lessonSlots().find((s) => s.key === String(key));
   if (!slot) return null;
   if (slot.ids.length === 1) return slot.ids[0];

@@ -96,6 +96,11 @@ export function createLocalStore() {
   const writeSession = (s) => { try { if (s) localStorage.setItem(SESSION, JSON.stringify(s)); else localStorage.removeItem(SESSION); } catch (_) { /* private mode */ } };
   /** Best approved grade per student for one lesson number, scaled to the assignment's points. */
   const demoSlotGrades = (classId, slot, points) => {
+    // A fork: full points for every student who has handed in all of one road's lessons.
+    if (slot.sets) {
+      return db.students.filter((x) => x.class_id === classId).filter((st) => slot.sets.some((set) => set.every((id) => db.works.some((w) => w.student_id === st.id && w.lesson_id === id && (w.status === 'submitted' || w.status === 'approved')))))
+        .map((st) => ({ id: st.id, value: points }));
+    }
     const best = new Map();
     for (const st of db.students.filter((x) => x.class_id === classId)) {
       for (const w of db.works.filter((x) => x.student_id === st.id && x.status === 'approved' && slot.ids.includes(x.lesson_id))) {

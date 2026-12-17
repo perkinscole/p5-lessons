@@ -6,7 +6,7 @@ import { h, clear, toast, attempt, modal, confirmBox, download, md, later, loadi
 import { TEACHER_DISPLAY } from '../settings.js';
 import { app, go, render } from '../main.js';
 import { getLesson, rubricFor, checkSummary } from '../curriculum/engine.js';
-import { pointsFor, asPoints, isProject, lessonSlots } from '../curriculum/classroom.js';
+import { pointsFor, asPoints, isProject, lessonSlots, allSlots, wireSlot } from '../curriculum/classroom.js';
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { PATHS, PATH_IDS, STAGES, SIDE_TRAILS, sequence, stageOf, isBeyond } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
@@ -699,10 +699,11 @@ export async function viewReview(main, workId) {
       // With "send as soon as I approve" on, this lesson's grades go to Classroom now. A class that
       // is not linked, or a lesson with no assignment, just has nothing to send.
       if (status !== 'approved' || !autoSendOn() || !app.store.hasClassroom) return;
-      const slot = lessonSlots.all.find((x) => x.ids.includes(w.lesson_id));
-      if (!slot) return;
+      // The lesson's own assignment, and the whole fork's if the lesson is in one.
+      const mine = allSlots().filter((x) => x.ids.includes(w.lesson_id)).map(wireSlot);
+      if (!mine.length) return;
       try {
-        const r = await app.store.pushGrades(w.student.class_id, [{ key: slot.key, ids: slot.ids }]);
+        const r = await app.store.pushGrades(w.student.class_id, mine);
         const notes = [...r.skipped, ...r.failed];
         if (notes.length) toast(`${name}: saved, but not all of it reached Classroom. ${notes[0]}`, 'error');
       } catch (e) {

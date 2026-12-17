@@ -11,10 +11,10 @@ import { recentAchievements } from '../game/rules.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { planRace, paintRace, placeTags } from '../game/raceworld.js';
 import { standingOn } from './map.js';
-import { lessonSlots } from '../curriculum/classroom.js';
+import { lessonSlots, allSlots } from '../curriculum/classroom.js';
 import { helpCard } from './feedback.js';
 import { chime } from '../celebrate.js';
-import { classDue, dueInfo, pastDue } from '../curriculum/due.js';
+import { classDue, dueInfo, pastDue, slotLabel } from '../curriculum/due.js';
 import { crewColors, crewOn, gatherCrews, bannerOf, rankTeams } from '../game/crew.js';
 import { bannerEl, teamBoard } from './crew.js';
 
@@ -193,7 +193,7 @@ let lateOnes = new Map();
 // choice is kept in this browser only; the Due dates strip and its counts stay either way.
 const MARKS = 'pixeltrail.duemarks';
 const marksOn = () => { try { return localStorage.getItem(MARKS) !== 'off'; } catch (_) { return true; } };
-const lateTitle = (s) => `Past due: ${lateOnes.get(s.id).map((x) => `Lesson ${x.n}`).join(', ')}`;
+const lateTitle = (s) => `Past due: ${lateOnes.get(s.id).map((x) => slotLabel(x)).join(', ')}`;
 // Teams students picked: a student in one has a dot in the team's colour on their name tag, and
 // teammates stand together (gatherCrews). `crewTint` is student id to colour, set by each panel.
 let crewTint = new Map();
@@ -253,18 +253,18 @@ function raceWorld(stops, at, busiest, lessonId) {
 // projector shows counts and the teacher can still see who.
 let dueDates = {};
 const dueTag = (info) => (info && info.kind !== 'later' ? h('span.due-tag', { class: `due-${info.kind}` }, info.label) : null);
-const dueOfLesson = (id) => { const slot = lessonSlots.all.find((x) => x.ids.includes(id)); return slot ? dueInfo(dueDates[slot.key]) : null; };
+const dueOfLesson = (id) => allSlots().filter((x) => x.ids.includes(id)).map((slot) => dueInfo(dueDates[slot.key])).find(Boolean) || null;
 function dueStrip(board) {
   const rows = classDue(dueDates, board);
   if (!rows.length) return null;
   return h('div.pj-due', h('strong', '⏰ Due dates'), rows.map((r) => h('button.pj-due-row', {
     class: `due-${r.info.kind}`, type: 'button', title: r.left.length ? 'See who still has to hand it in' : 'Everyone has handed it in',
     onclick: () => modal((close) => h('div.stack',
-      h('h2', `Lesson ${r.slot.n}: ${r.slot.title}`),
+      h('h2', r.slot.fork ? r.slot.title : `Lesson ${r.slot.n}: ${r.slot.title}`),
       h('p', h('span.due-tag', { class: `due-${r.info.kind}` }, r.info.label)),
       r.left.length ? [h('p.muted', `${r.left.length} still to hand it in:`), h('ul.due-names', { translate: 'no' }, r.left.map((s) => h('li', s.display_name)))] : h('p', 'Everyone has handed it in.'),
       h('div.row.end', h('button.btn.primary', { onclick: close }, 'Done')))),
-  }, h('b', `${r.slot.n} · ${r.slot.title}`), h('span.due-tag', r.info.label), h('span.pj-due-left', r.left.length ? `${r.left.length} to hand in` : '✓ all in'))));
+  }, h('b', r.slot.fork ? r.slot.title : `${r.slot.n} · ${r.slot.title}`), h('span.due-tag', r.info.label), h('span.pj-due-left', r.left.length ? `${r.left.length} to hand in` : '✓ all in'))));
 }
 
 function focusPanel(board, numbers, focus) {

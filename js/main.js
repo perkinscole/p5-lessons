@@ -134,7 +134,7 @@ async function signOut() {
 /** The stop named in the page's address (?stop=L7), or ''. Apps Script hides the address, so it has to be asked for. */
 function stopFromLink() {
   return new Promise((resolve) => {
-    const done = (v) => resolve(/^L\d{1,2}$/.test(String(v || '')) ? String(v) : '');
+    const done = (v) => resolve(/^(L\d{1,2}|F\d)$/.test(String(v || '')) ? String(v) : '');
     try {
       const url = window.google?.script?.url;
       if (url && url.getLocation) {
@@ -448,8 +448,10 @@ applySettings();
     const stop = await stopFromLink();
     if (stop) {
       const student = app.session.role === 'student';
-      const id = lessonForStop(stop, student ? app.session.student.path : PATH_IDS[0]);
+      // A whole fork's link takes a student Home, where their next lesson on their own road is waiting.
+      const id = student && /^F/.test(stop) ? '' : lessonForStop(stop, student ? app.session.student.path : PATH_IDS[0]);
       if (id) location.hash = `#/lesson/${id}`;
+      else if (student && /^F/.test(stop)) location.hash = '#/';
       else if (student) toast('Choose your road first, then open the assignment again.');
     }
   }

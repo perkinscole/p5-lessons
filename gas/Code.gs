@@ -1700,13 +1700,34 @@ function approvedFor_(classId) {
 /** Lesson numbers from the browser: [{ key: 'L6', ids: ['p1', 'a1', 's1', 'm1'] }]. */
 function cleanSlots_(slots) {
   if (!Array.isArray(slots) || slots.length > 40) throw new Error('Bad request.');
+  const lesson = (id) => /^[a-z]\d{1,2}$/.test(id);
   return slots.map((x) => {
     const key = String(x && x.key);
     const ids = Array.isArray(x && x.ids) ? x.ids.map(String) : [];
-    if (!/^L\d{1,2}$/.test(key) || !ids.length || ids.length > 4 || !ids.every((id) => /^[a-z]\d{1,2}$/.test(id))) throw new Error('Bad request.');
+    // A fork (F1, F2) is one assignment for several lessons: `sets` is each road's lessons.
+    if (/^F\d$/.test(key)) {
+      const sets = Array.isArray(x.sets) ? x.sets.map((set) => (Array.isArray(set) ? set.map(String) : [])) : [];
+      if (!sets.length || sets.length > 4 || !sets.every((set) => set.length >= 1 && set.length <= 6 && set.every(lesson))) throw new Error('Bad request.');
+      return { key, ids: [].concat(...sets), sets };
+    }
+    if (!/^L\d{1,2}$/.test(key) || !ids.length || ids.length > 4 || !ids.every(lesson)) throw new Error('Bad request.');
     return { key, ids };
   });
 }
+/** Has a student finished this slot? A lesson: any of its lessons. A fork: every lesson of one road. */
+const slotDone_ = (slot, has) => (slot.sets ? slot.sets.some((set) => set.every(has)) : slot.ids.some(has));
+/**
+ * A fork's grade is for finishing it: full points once every lesson of the fork on one road is
+ * handed in (submitted or approved), whichever road. The teacher asked for this so a student is not
+ * shown missing a grade for the roads they did not take. Nothing is sent for a fork half done.
+ */
+function forkGrades_(classId, slot, points) {
+  const students = rows_('Students').filter((st) => st.class_id === classId);
+  const ids = new Set(students.map((st) => st.id));
+  const done = new Set(metaWorks_().filter((w) => ids.has(w.student_id) && (w.status === 'submitted' || w.status === 'approved')).map((w) => `${w.student_id}|${w.lesson_id}`));
+  return students.filter((st) => slotDone_(slot, (id) => done.has(`${st.id}|${id}`))).map((student) => ({ student, value: points }));
+}
+const gradesFor_ = (classId, approved, slot, points) => (slot.sets ? forkGrades_(classId, slot, points) : slotGrades_(approved, slot, points));
 
 /** Each student's approved grade for one lesson number, scaled to the assignment's points. */
 function slotGrades_(approved, slot, points) {
@@ -1743,7 +1764,7 @@ function gradeSyncStatus_(me, classId, slots) {
     items: cleanSlots_(slots).map((slot) => {
       const sync = syncs.find((g) => g.lesson_id === slot.key);
       const points = sync ? Number(sync.points) || 100 : 100;
-      const grades = slotGrades_(approved, slot, points);
+      const grades = gradesFor_(classId, approved, slot, points);
       const sent = (sync && sync.sent) || {};
       return {
         key: slot.key, approved: grades.length, synced: !!sync,
@@ -1930,7 +1951,7 @@ function pushGrades_(me, classId, slots) {
     // Every approved grade is checked against what Classroom really holds, not against what this
     // app remembers sending: the teacher asked that the two be kept the same, and a grade changed
     // or cleared in Classroom, or a send that half failed, would otherwise never be noticed.
-    const todo = slotGrades_(approved, slot, points);
+    const todo = gradesFor_(classId, approved, slot, points);
     if (!todo.length) return;
     let touched = false;
     let subs;
@@ -2101,7 +2122,7 @@ function overdueFor_(classId, slots) {
   return students.map((s) => ({
     student: s,
     mailed_at: last.get(s.id) || '',
-    lessons: wanted.filter(({ slot }) => !slot.ids.some((id) => done.has(`${s.id}|${id}`))).map(({ slot, sync }) => ({ key: slot.key, title: sync.title || slot.key, due: String(sync.due) })),
+    lessons: wanted.filter(({ slot }) => !slotDone_(slot, (id) => done.has(`${s.id}|${id}`))).map(({ slot, sync }) => ({ key: slot.key, title: sync.title || slot.key, due: String(sync.due) })),
   })).filter((x) => x.lessons.length).sort((a, b) => a.student.display_name.localeCompare(b.student.display_name));
 }
 const mailedToday_ = (at) => !!at && String(at).slice(0, 10) === now_().slice(0, 10);

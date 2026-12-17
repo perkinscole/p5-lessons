@@ -1,6 +1,6 @@
 // Teacher screens for group projects, and for sending grades to Google Classroom.
 import { h, clear, toast, attempt, confirmBox, later, modal, loading } from '../ui.js';
-import { lessonSlots } from '../curriculum/classroom.js';
+import { lessonSlots, forkSlots, allSlots, wireSlot } from '../curriculum/classroom.js';
 import { app } from '../main.js';
 import { allLessons, getLesson } from '../curriculum/engine.js';
 import { STAGES, PATHS, PATH_IDS } from '../curriculum/graph.js';
@@ -123,6 +123,24 @@ export const sendSummary = (r) => {
   return `Checked ${n} grade${n === 1 ? '' : 's'} against Classroom. ${did}${fixed}`;
 };
 
+/**
+ * How many assignments have grades ready but are not in Classroom yet. A fork counts once: if the
+ * fork has its own assignment its lessons need none, and if its lessons have theirs the fork needs none.
+ */
+export function unmadeCount(items) {
+  const by = new Map(items.map((i) => [i.key, i]));
+  const made = (k) => !!(by.get(k) && by.get(k).synced);
+  const inFork = new Map();
+  forkSlots.all.forEach((f) => f.lessons.forEach((k) => inFork.set(k, f)));
+  return items.filter((i) => {
+    if (i.synced || !i.approved) return false;
+    const fork = forkSlots.all.find((f) => f.key === i.key);
+    if (fork) return !fork.lessons.some(made);
+    const parent = inFork.get(i.key);
+    return !(parent && (made(parent.key) || !parent.lessons.some(made)));
+  }).length;
+}
+
 export function allGradesButton(getClasses) {
   const out = h('div.stack.tight');
   const send = h('button.btn', { type: 'button', onclick: async () => {
@@ -130,7 +148,7 @@ export function allGradesButton(getClasses) {
     if (!sure) return;
     send.disabled = true;
     clear(out);
-    const slots = lessonSlots.all.map(({ key, ids }) => ({ key, ids }));
+    const slots = allSlots().map(wireSlot);
     // One class at a time: each is several calls to Classroom, and they share one account's limits.
     const classes = await attempt(async () => getClasses());
     if (!classes) { send.disabled = false; return; }
@@ -141,7 +159,7 @@ export function allGradesButton(getClasses) {
         const st = await app.store.gradeSyncStatus(c.id, slots);
         if (!st.linked) { line.textContent = `${c.name}: not linked to Google Classroom.`; continue; }
         const made = new Set(st.items.filter((i) => i.synced).map((i) => i.key));
-        const unmade = st.items.filter((i) => !i.synced && i.approved).length;
+        const unmade = unmadeCount(st.items);
         const r = made.size ? await app.store.pushGrades(c.id, slots.filter((x) => made.has(x.key))) : { sent: 0, returned: 0, checked: 0, corrected: 0, assignments: 0, skipped: [], failed: [] };
         const notes = [...r.skipped, ...r.failed];
         line.textContent = `${c.name}: ${sendSummary(r).replace(/\.$/, '')}${unmade ? `. ${unmade} lesson${unmade === 1 ? ' has' : 's have'} approved work but no assignment yet` : ''}${notes.length ? `. ${notes.slice(0, 3).join(' ')}` : ''}.`;
@@ -157,11 +175,28 @@ export function allGradesButton(getClasses) {
 }
 
 export async function sendGradesTab(cls, reload) {
-  const slots = lessonSlots();
-  const data = await app.store.gradeSyncStatus(cls.id, slots.map(({ key, ids }) => ({ key, ids })));
+  // Every lesson and both forks are asked about; which rows are shown depends on how forks are graded.
+  const everySlot = [...lessonSlots(), ...forkSlots()];
+  const data = await app.store.gradeSyncStatus(cls.id, everySlot.map(wireSlot));
   if (!data.linked) return h('section.card.stack', h('h2', 'Not linked to Google Classroom'), h('p', 'Import this course from your Classes page first.'));
   const status = new Map(data.items.map((i) => [i.key, i]));
   const picks = [];
+  // One assignment for each fork (the teacher's choice, and how it starts), or one for each of its
+  // lessons. An assignment already in Classroom is always shown, whichever way this is set.
+  const FORK_KEY = `pixeltrail.forks.${cls.id}`;
+  let byFork = true;
+  try { byFork = localStorage.getItem(FORK_KEY) !== 'lessons'; } catch (_) { byFork = true; }
+  const forks = everySlot.filter((x) => x.fork);
+  const forkOf = (slot) => forks.find((f) => f.lessons.includes(slot.key));
+  const slots = [];
+  for (const slot of everySlot.filter((x) => !x.fork)) {
+    const fork = forkOf(slot);
+    if (fork && fork.lessons[0] === slot.key && (byFork || status.get(fork.key).synced)) slots.push(fork);
+    if (!fork || !byFork || status.get(slot.key).synced) slots.push(slot);
+  }
+  const forkChoice = h('label.check', h('input', { type: 'checkbox', checked: byFork, onchange: (e) => { try { localStorage.setItem(FORK_KEY, e.target.checked ? 'forks' : 'lessons'); } catch (_) { /* Then it is chosen again next time. */ } reload(); } }),
+    h('span', 'One assignment for each fork. A student gets full points once every lesson of the fork is handed in, on whichever road they chose.'));
+  const both = forks.filter((f) => status.get(f.key).synced && f.lessons.some((k) => status.get(k).synced));
 
   // Every assignment has its own points and due date. This one date fills the rows that are chosen
   // and have none yet, for a teacher who wants them all due together.
@@ -212,7 +247,7 @@ export async function sendGradesTab(cls, reload) {
   // saved to Classroom. This waits for the answer, because Classroom can refuse.
   const saveMade = async (slot, st, change, box) => {
     box.disabled = true;
-    const r = await attempt(() => app.store.updateAssignments(cls.id, [{ key: slot.key, ids: slot.ids, ...change }]));
+    const r = await attempt(() => app.store.updateAssignments(cls.id, [{ ...wireSlot(slot), ...change }]));
     box.disabled = false;
     if (r && r.updated) { Object.assign(st, change); toast(`Saved to Classroom: ${st.title}.`); return; }
     if (r) toast([...r.skipped, ...r.failed][0] || 'Classroom did not take that change.', 'error');
@@ -235,7 +270,7 @@ export async function sendGradesTab(cls, reload) {
 
   const row = (slot) => {
     const st = status.get(slot.key);
-    const lessonLine = h('div.small.muted', `Lesson ${slot.n}${slot.detail ? `: ${slot.detail}` : ''}`);
+    const lessonLine = h('div.small.muted', slot.fork ? slot.detail : `Lesson ${slot.n}${slot.detail ? `: ${slot.detail}` : ''}`);
     if (st.synced) {
       return h('tr',
         h('td', { 'aria-label': 'In Classroom' }, '✓'),
@@ -259,6 +294,7 @@ export async function sendGradesTab(cls, reload) {
       h('th', { scope: 'row' }, name, lessonLine,
         // Exactly what students and families will read in Classroom.
         slot.project && h('span.tag', 'Project'),
+        slot.fork && h('span.tag', 'Whole fork'),
         h('details.small', h('summary', 'What the assignment will say'), preview)),
       h('td.num', pts), h('td', dueBox),
       h('td.num', st.approved ? `${st.approved} approved` : ''),
@@ -357,7 +393,7 @@ export async function sendGradesTab(cls, reload) {
     create.disabled = true;
     create.textContent = 'Creating...';
     const r = await attempt(() => app.store.createAssignments(cls.id, list.map((p) => ({
-      key: p.slot.key, ids: p.slot.ids, title: p.name.value.trim(), points: Number(p.points.value), due: p.due.value, description: describe(p.slot),
+      ...wireSlot(p.slot), title: p.name.value.trim(), points: Number(p.points.value), due: p.due.value, description: describe(p.slot),
     })), { publish: publish.checked, unit: unitName() }));
     if (!r) { drawCreate(); return; }
     toast(`Created ${r.created} assignment${r.created === 1 ? '' : 's'} in Classroom${r.created && r.topic ? `, under the unit "${r.unit || unitName()}"` : ''}.`);
@@ -378,7 +414,7 @@ export async function sendGradesTab(cls, reload) {
       'Each one gets the current description: where the stop is on the trail, what the lesson teaches, how to do it, and its standards. Names, points, due dates, and grades are not touched.', 'Update');
     if (!sure) return;
     refresh.disabled = true;
-    const r = await attempt(() => app.store.updateAssignments(cls.id, made.map((slot) => ({ key: slot.key, ids: slot.ids, description: describe(slot) }))));
+    const r = await attempt(() => app.store.updateAssignments(cls.id, made.map((slot) => ({ ...wireSlot(slot), description: describe(slot) }))));
     refresh.disabled = false;
     if (!r) return;
     toast(`Updated ${r.updated} description${r.updated === 1 ? '' : 's'} in Classroom.`);
@@ -393,7 +429,7 @@ export async function sendGradesTab(cls, reload) {
       rename.checked ? `Each one is also renamed to start with "${prefix.value}". Points, due dates and grades are not touched.` : 'Names, points, due dates and grades are not touched.', 'Do it');
     if (!sure) return;
     fileAway.disabled = true;
-    const r = await attempt(() => app.store.updateAssignments(cls.id, made.map((slot) => ({ key: slot.key, ids: slot.ids, ...(rename.checked ? { title: nameOf(slot) } : {}) })), { unit: unitName() }));
+    const r = await attempt(() => app.store.updateAssignments(cls.id, made.map((slot) => ({ ...wireSlot(slot), ...(rename.checked ? { title: nameOf(slot) } : {}) })), { unit: unitName() }));
     fileAway.disabled = false;
     if (!r) return;
     const notes = [...r.skipped, ...r.failed];
@@ -412,7 +448,7 @@ export async function sendGradesTab(cls, reload) {
       `For example "${status.get(todo[0].key).title}" becomes "${nameOf(todo[0])}". Points, due dates and grades are not touched.`, 'Rename');
     if (!sure) return;
     renameAll.disabled = true;
-    const r = await attempt(() => app.store.updateAssignments(cls.id, todo.map((slot) => ({ key: slot.key, ids: slot.ids, title: nameOf(slot) }))));
+    const r = await attempt(() => app.store.updateAssignments(cls.id, todo.map((slot) => ({ ...wireSlot(slot), title: nameOf(slot) }))));
     renameAll.disabled = false;
     if (!r) return;
     toast(`Renamed ${r.updated} assignment${r.updated === 1 ? '' : 's'} in Classroom.`);
@@ -422,14 +458,14 @@ export async function sendGradesTab(cls, reload) {
   } }, 'Rename existing assignments to match');
 
   const waiting = data.items.filter((i) => i.synced).reduce((a, i) => a + i.waiting, 0);
-  const unmade = data.items.filter((i) => !i.synced && i.approved).length;
+  const unmade = unmadeCount(data.items);
   const sendOut = h('div.stack.tight');
   // Never greyed out: with nothing new to send, a press still returns work that was graded before.
   const all = allGradesButton(() => app.store.listClasses());
   const send = h('button.btn.primary', { type: 'button', onclick: async () => {
     send.disabled = true;
     send.textContent = 'Sending...';
-    const r = await attempt(() => app.store.pushGrades(cls.id, slots.filter((x) => status.get(x.key).synced).map(({ key, ids }) => ({ key, ids }))));
+    const r = await attempt(() => app.store.pushGrades(cls.id, everySlot.filter((x) => status.get(x.key).synced).map(wireSlot)));
     send.textContent = 'Send grades';
     send.disabled = false;
     if (!r) return;
@@ -439,8 +475,8 @@ export async function sendGradesTab(cls, reload) {
   } }, waiting ? `Send ${waiting} grade${waiting === 1 ? '' : 's'}` : 'Send grades');
 
   // Reminders for work past its due date. Nothing is sent until the teacher has seen who gets one.
-  const remind = h('button.btn', { type: 'button', onclick: () => openReminders(() => [cls], slots) }, '📧 Email students who are past due');
-  const hold = h('button.btn', { type: 'button', onclick: () => openPlaceholders(() => [cls], slots) }, '⏳ Give past-due work a placeholder grade');
+  const remind = h('button.btn', { type: 'button', onclick: () => openReminders(() => [cls], everySlot) }, '📧 Email students who are past due');
+  const hold = h('button.btn', { type: 'button', onclick: () => openPlaceholders(() => [cls], everySlot) }, '⏳ Give past-due work a placeholder grade');
 
   return h('div.stack',
     h('section.card.stack',
@@ -478,6 +514,8 @@ export async function sendGradesTab(cls, reload) {
       h('div.row',
         h('button.btn.small', { type: 'button', onclick: () => pick((x) => !x.beyond) }, 'Select core lessons'),
         h('button.btn.small', { type: 'button', onclick: () => pick(() => false) }, 'Clear')),
+      forkChoice,
+      ...both.map((f) => h('p.warn.small', `${f.title} has its own assignment and so do some of its lessons, so students are graded twice for it. Delete the ones you do not want in Google Classroom; they disappear from this list the next time it opens.`)),
       coreTable,
       h('details', h('summary', 'Beyond the Summit lessons'), beyondTable),
       h('div.row',
@@ -532,7 +570,7 @@ const byClass = (classes, picks, row) => classes.filter((c) => picks.some((p) =>
  * real grade replaces it when the work is approved and grades are sent.
  */
 export function openPlaceholders(getClasses, slots) {
-  const sent = slots.map(({ key, ids }) => ({ key, ids }));
+  const sent = slots.map(wireSlot);
   modal((close) => {
     const body = h('div.stack', loading());
     (async () => {
@@ -597,7 +635,7 @@ export function openPlaceholders(getClasses, slots) {
  * will send them. Nothing is sent until the button is pressed.
  */
 export function openReminders(getClasses, slots) {
-  const sent = slots.map(({ key, ids }) => ({ key, ids }));
+  const sent = slots.map(wireSlot);
   modal((close) => {
     const body = h('div.stack', loading());
     (async () => {
@@ -660,7 +698,7 @@ export function openReminders(getClasses, slots) {
 
 /** The two past-due buttons for every class at once, for the Classes page and each class's own card. */
 export function pastDueAll(getClasses) {
-  const slots = lessonSlots.all;
+  const slots = allSlots();
   return [
     h('button.btn', { type: 'button', onclick: () => openReminders(getClasses, slots) }, '📧 Email everyone past due, all classes'),
     h('button.btn', { type: 'button', onclick: () => openPlaceholders(getClasses, slots) }, '⏳ Placeholder grades, all classes'),

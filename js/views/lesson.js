@@ -24,7 +24,7 @@ import { onSettings, getSettings, readButton, speak, stopSpeaking } from '../set
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { dueFor } from '../curriculum/due.js';
 import { crewControl } from './crew.js';
-import { isProject, lessonSlots } from '../curriculum/classroom.js';
+import { isProject, allSlots, slotDone } from '../curriculum/classroom.js';
 
 /**
  * Makes what matters in an instruction stand out. A button it names looks like that button. Code is
@@ -200,7 +200,10 @@ export async function viewLesson(main, id, previewPath) {
       app.store.myFlags(id).catch(() => []), app.store.myHelp().catch(() => ({ open: false })),
       // This lesson's assignment in Google Classroom, if there is one, for the Mark as done button.
       app.session?.class?.id && !app.session.preview ? app.store.classLinks(app.session.class.id).catch(() => ({})) : {}]);
-    doneLink = (links || {})[(lessonSlots.all.find((x) => x.ids.includes(id)) || {}).key] || '';
+    // The lesson's own assignment, or the fork's once every lesson of the fork is handed in here.
+    const handed = (lid) => lid === id || me.works.some((w) => w.lesson_id === lid && (w.status === 'submitted' || w.status === 'approved'));
+    const mine = allSlots().filter((x) => x.ids.includes(id) && (links || {})[x.key] && (!x.fork || slotDone(x, handed)));
+    doneLink = mine.length ? links[mine[0].key] : '';
     myFlags = new Map(flagList.map((f) => [f.target, f.reason]));
     helpOpen = !!helpNow.open;
     path = me.student.path;
