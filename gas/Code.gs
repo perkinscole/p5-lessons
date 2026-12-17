@@ -750,7 +750,9 @@ function buildBoard_(classId) {
   const awards = rows_('Awards');
   const sprites = rows_('Sprites', SPRITE_META);
   const ratings = rows_('Ratings', ['student_id']);
-  const crews = new Map(rows_('Crews').filter((c) => c.class_id === classId && c.crew_id).map((c) => [c.student_id, { id: c.crew_id, lesson_id: c.lesson_id, name: c.name || '', banner: c.banner || '' }]));
+  // The newest row for each student is the one that counts (see the note on crews).
+  const crews = new Map();
+  rows_('Crews').filter((c) => c.class_id === classId).sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((c) => { if (c.crew_id) crews.set(c.student_id, { id: c.crew_id, lesson_id: c.lesson_id, name: c.name || '', banner: c.banner || '' }); else crews.delete(c.student_id); });
   // Progress only: never code, grades, feedback, reflections, or emails.
   return students.map((s) => ({
     id: s.id, display_name: s.display_name, avatar: s.avatar, path: s.path, game_name: s.game_name, wizard: extrasOf_(s).wizard, crew: crews.get(s.id) || null,
@@ -789,17 +791,48 @@ function classDue_(me, classId) {
 // every member's row. Nothing here is graded or earns anything. A student action reads only the
 // rows it needs (findRows_), never the tab, and what a student's page asks every half minute
 // (myCrew_) is remembered in the cache until one of these routes changes it.
+//
+// None of the students' team routes takes the app's save lock. They first did, and each invitation
+// or yes held it for a dozen Sheet calls; with a whole class answering the offer at the start of a
+// lesson, saves waited their turn and gave up ("busy") and pages stopped loading in time. A team
+// is not worth a save, so these work without the lock and with few calls: a student's own row is
+// found once a request and remembered (crewMemo_). Two requests at the very same moment can leave
+// a student two rows; the newest is the one that counts (crewRow_, and the board), so it mends
+// itself at the next change.
 const CREW_MAX_ = 3;
 const CREW_ASK_MS_ = 15 * 60000;
 const crewKey_ = (id) => `crew:${sheetId_}:${id}`;
 const crewForget_ = (ids) => { try { CacheService.getScriptCache().removeAll(ids.map(crewKey_)); } catch (_) { /* It lapses in a few minutes. */ } };
 const crewRows_ = (field, value) => findRows_('Crews', field, value).map((r) => readRow_('Crews', r));
+// One student's row, found at most once in a request. The newest if there are ever two.
+let crewMemo_ = {};
+const crewStart_ = () => { crewMemo_ = {}; };
+function crewRow_(studentId) {
+  if (!(studentId in crewMemo_)) {
+    const rows = crewRows_('student_id', studentId).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    crewMemo_[studentId] = rows.length ? rows[rows.length - 1] : null;
+  }
+  return crewMemo_[studentId];
+}
+// A team's rows, one for each student in it.
+function crewTeam_(crewId) {
+  const by = {};
+  crewRows_('crew_id', crewId).sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach((r) => { by[r.student_id] = r; });
+  return Object.keys(by).map((k) => by[k]);
+}
 const crewBlank_ = (student) => ({ student_id: student.id, class_id: student.class_id, lesson_id: '', crew_id: '', at: now_(), ask_from: '', ask_lesson: '', ask_at: '', name: '', banner: '', share: '' });
 /** Write one student's row, making it if they have none. */
 function crewSave_(student, patch) {
-  const had = crewRows_('student_id', student.id)[0];
-  if (had) update_('Crews', { ...had, class_id: student.class_id, ...patch });
-  else insert_('Crews', { ...crewBlank_(student), ...patch });
+  const had = crewRow_(student.id);
+  if (had) {
+    const next = { ...had, class_id: student.class_id, ...patch };
+    update_('Crews', next);
+    crewMemo_[student.id] = next;
+  } else {
+    insert_('Crews', { ...crewBlank_(student), ...patch });
+    // Its row number is not known, so it is found again if this request needs it.
+    delete crewMemo_[student.id];
+  }
   crewForget_([student.id]);
 }
 function setCrew_(student, lessonId, crewId, name, banner) {
@@ -807,12 +840,19 @@ function setCrew_(student, lessonId, crewId, name, banner) {
 }
 /** Leave a team. A team of one is no team, so the last partner is let go too. */
 function leaveCrewRow_(student) {
-  const mine = crewRows_('student_id', student.id)[0];
+  const mine = crewRow_(student.id);
   if (!mine || !mine.crew_id) return;
-  update_('Crews', { ...mine, crew_id: '', name: '', banner: '', share: '' });
-  const rest = crewRows_('crew_id', mine.crew_id);
+  const left = { ...mine, crew_id: '', name: '', banner: '', share: '' };
+  update_('Crews', left);
+  crewMemo_[student.id] = left;
+  const rest = crewTeam_(mine.crew_id).filter((r) => r.student_id !== student.id);
   // Whoever stays has no open offer to share a project: the team it was made to is not the same.
-  rest.forEach((r) => { if (rest.length === 1 || r.share) update_('Crews', rest.length === 1 ? { ...r, crew_id: '', name: '', banner: '', share: '' } : { ...r, share: '' }); });
+  rest.forEach((r) => {
+    if (rest.length !== 1 && !r.share) return;
+    const next = rest.length === 1 ? { ...r, crew_id: '', name: '', banner: '', share: '' } : { ...r, share: '' };
+    update_('Crews', next);
+    crewMemo_[r.student_id] = next;
+  });
   crewForget_([student.id, ...rest.map((r) => r.student_id)]);
   unshare_(student.id, mine.lesson_id);
 }
@@ -822,7 +862,8 @@ function leaveCrewRow_(student) {
 // marked made_by 'students' so leaving the team can take a student back out. Everyone on the team
 // has to agree, because a member's own work on that lesson is replaced by the shared game.
 const SHARE_LESSONS_ = ['c6'];
-const sharedTeam_ = (studentId, lessonId) => { const t = teamOf_(studentId, lessonId); return t && t.made_by === 'students' ? t : null; };
+// Only a project can be shared, so no other lesson costs a look at the groups.
+const sharedTeam_ = (studentId, lessonId) => { if (SHARE_LESSONS_.indexOf(lessonId) < 0) return null; const t = teamOf_(studentId, lessonId); return t && t.made_by === 'students' ? t : null; };
 /** Take one student out of a shared project the students made. Two are needed, so a pair ends. */
 function unshare_(studentId, lessonId) {
   const team = lessonId ? sharedTeam_(studentId, lessonId) : null;
@@ -837,11 +878,14 @@ function unshare_(studentId, lessonId) {
  */
 function shareCrew_(me, leadId) {
   const lead = String(leadId || '');
+  crewStart_();
+  // This one keeps the save lock, since it can make a group that several students then save into.
+  // It is pressed a few times in a whole unit, on one lesson.
   return withLock_(() => {
-    const mine = crewRows_('student_id', me.student.id)[0];
+    const mine = crewRow_(me.student.id);
     if (!mine || !mine.crew_id) throw new Error('You are not on a team.');
     if (SHARE_LESSONS_.indexOf(mine.lesson_id) < 0) throw new Error('Only a project can be shared.');
-    const rows = crewRows_('crew_id', mine.crew_id);
+    const rows = crewTeam_(mine.crew_id);
     const ids = rows.map((r) => r.student_id);
     crewForget_(ids);
     if (!lead) { rows.forEach((r) => { if (r.share) update_('Crews', { ...r, share: '' }); }); return { shared: false }; }
@@ -873,13 +917,12 @@ const crewOpen_ = (me) => {
 const askLive_ = (row) => !!(row && row.ask_from && Date.now() - new Date(row.ask_at).getTime() < CREW_ASK_MS_);
 /** Put two students on one team for a lesson: the one who asked keeps their team if they have one. */
 function teamUp_(asker, joiner, lesson) {
-  const row = (id) => crewRows_('student_id', id)[0];
   const on = (r) => (r && r.crew_id && r.lesson_id === lesson ? r : null);
-  const theirs = on(row(asker.id));
-  const mine = on(row(joiner.id));
+  const theirs = on(crewRow_(asker.id));
+  const mine = on(crewRow_(joiner.id));
   if (theirs && mine && theirs.crew_id === mine.crew_id) return;
   if ((theirs && sharedTeam_(asker.id, lesson)) || (mine && sharedTeam_(joiner.id, lesson))) throw new Error('That team is building one game together, so it cannot take anyone new.');
-  const full = (id) => crewRows_('crew_id', id).length >= CREW_MAX_;
+  const full = (id) => crewTeam_(id).length >= CREW_MAX_;
   if (theirs) {
     if (full(theirs.crew_id)) throw new Error('That team is full. A team is 2 or 3 people.');
     leaveCrewRow_(joiner);
@@ -901,9 +944,10 @@ function askCrew_(me, lessonId, mateId) {
   const lesson = String(lessonId);
   if (!/^[a-z]\d{1,2}$/.test(lesson)) throw new Error('Unknown lesson.');
   crewOpen_(me);
-  return withLock_(() => {
+  crewStart_();
+  return (() => {
     const mate = classmate_(me, mateId);
-    const mine = crewRows_('student_id', me.student.id)[0];
+    const mine = crewRow_(me.student.id);
     // They had already asked me: asking back is a yes.
     if (askLive_(mine) && mine.ask_from === mate.id && mine.ask_lesson === lesson) {
       teamUp_(mate, me.student, lesson);
@@ -911,17 +955,18 @@ function askCrew_(me, lessonId, mateId) {
       boardDirty_(me.student.class_id);
       return { joined: true };
     }
-    const theirs = crewRows_('student_id', mate.id)[0];
+    const theirs = crewRow_(mate.id);
     if (theirs && theirs.crew_id && theirs.lesson_id === lesson && mine && mine.crew_id === theirs.crew_id) return { joined: true };
     if (askLive_(theirs) && theirs.ask_from !== me.student.id) throw new Error(`${mate.display_name} has another invitation to answer first.`);
     crewSave_(mate, { ask_from: me.student.id, ask_lesson: lesson, ask_at: now_() });
     crewForget_([me.student.id]);
     return { asked: true };
-  });
+  })();
 }
 function answerCrew_(me, yes) {
-  return withLock_(() => {
-    const mine = crewRows_('student_id', me.student.id)[0];
+  crewStart_();
+  return (() => {
+    const mine = crewRow_(me.student.id);
     if (!mine || !mine.ask_from) return { joined: false };
     const live = askLive_(mine);
     const from = mine.ask_from;
@@ -929,34 +974,35 @@ function answerCrew_(me, yes) {
     crewSave_(me.student, { ask_from: '', ask_lesson: '', ask_at: '' });
     crewForget_([from]);
     if (!yes || !live) return { joined: false };
-    crewOpen_(me);
     teamUp_(classmate_(me, from), me.student, lesson);
     return { joined: true };
-  });
+  })();
 }
 function leaveCrew_(me) {
-  return withLock_(() => { leaveCrewRow_(me.student); return true; });
+  crewStart_();
+  leaveCrewRow_(me.student);
+  return true;
 }
 // A team's name is shown to the class, so it is short, plain letters and numbers, and the teacher
 // can clear it. The banner is three small numbers (colour, pattern, emblem) after a letter, so a cell never reads as a date.
 const crewName_ = (name) => String(name == null ? '' : name).replace(/[^\p{L}\p{N} '!&-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
 const crewBanner_ = (b) => (/^b\d-\d-\d{1,2}$/.test(String(b || '')) ? String(b) : '');
 function nameCrew_(me, name, banner) {
-  return withLock_(() => {
-    const mine = crewRows_('student_id', me.student.id)[0];
-    if (!mine || !mine.crew_id) throw new Error('You are not on a team.');
-    const next = { name: crewName_(name), banner: crewBanner_(banner) };
-    const rows = crewRows_('crew_id', mine.crew_id);
-    rows.forEach((r) => update_('Crews', { ...r, ...next }));
-    crewForget_(rows.map((r) => r.student_id));
-    return next;
-  });
+  crewStart_();
+  const mine = crewRow_(me.student.id);
+  if (!mine || !mine.crew_id) throw new Error('You are not on a team.');
+  const next = { name: crewName_(name), banner: crewBanner_(banner) };
+  const rows = crewTeam_(mine.crew_id);
+  rows.forEach((r) => update_('Crews', { ...r, ...next }));
+  crewForget_(rows.map((r) => r.student_id));
+  return next;
 }
 /** What a student's page asks while a lesson is open: their team, and any invitation either way. */
 function myCrew_(me) {
   const key = crewKey_(me.student.id);
   try { const hit = CacheService.getScriptCache().get(key); if (hit) return JSON.parse(hit); } catch (_) { /* Read it. */ }
-  const mine = crewRows_('student_id', me.student.id)[0];
+  crewStart_();
+  const mine = crewRow_(me.student.id);
   const nameOf = (id) => { const f = findRows_('Students', 'id', id); return f.length ? readRow_('Students', f[0]).display_name : ''; };
   const out = { crew_id: (mine && mine.crew_id) || '', lesson_id: (mine && mine.crew_id && mine.lesson_id) || '', ask: null, asked: [] };
   if (askLive_(mine)) out.ask = { from: mine.ask_from, name: nameOf(mine.ask_from), lesson_id: mine.ask_lesson };
@@ -966,7 +1012,7 @@ function myCrew_(me) {
   out.shared = false;
   if (out.crew_id && SHARE_LESSONS_.indexOf(out.lesson_id) >= 0) {
     out.shared = !!sharedTeam_(me.student.id, out.lesson_id);
-    const rows = out.shared ? [] : crewRows_('crew_id', out.crew_id);
+    const rows = out.shared ? [] : crewTeam_(out.crew_id);
     const offer = rows.find((r) => r.share);
     if (offer) out.share = { lead: offer.share, agreed: rows.filter((r) => r.share === offer.share).map((r) => r.student_id) };
   }
@@ -978,7 +1024,8 @@ function myCrew_(me) {
 function crewAdmin_(me, classId, act) {
   ownedClass_(me, classId);
   const a = act || {};
-  return withLock_(() => {
+  crewStart_();
+  return (() => {
     const rows = rows_('Crews').filter((r) => r.class_id === classId && r.crew_id);
     const forget = (list) => { list.forEach((r) => { update_('Crews', { ...r, crew_id: '', name: '', banner: '', share: '' }); unshare_(r.student_id, r.lesson_id); }); crewForget_(list.map((r) => r.student_id)); };
     if (a.action === 'break') forget(rows.filter((r) => r.crew_id === String(a.crew_id)));
@@ -992,7 +1039,7 @@ function crewAdmin_(me, classId, act) {
     } else if (a.action === 'all') forget(rows);
     else throw new Error('Unknown action.');
     return true;
-  });
+  })();
 }
 
 function arcade_(me, classId) {
@@ -1570,6 +1617,7 @@ function moveStudent_(student, toClassId, googleId) {
     findRows_(name, 'student_id', student.id).forEach((r) => sheet_(name).getRange(r, col, 1, 1).setValues([[encode_('class_id', toClassId)]]));
   });
   // A team is classmates, so it does not follow a student to another class.
+  crewStart_();
   leaveCrewRow_(student);
   boardDirty_(from);
   boardDirty_(toClassId);
@@ -1766,12 +1814,14 @@ function gradeSyncStatus_(me, classId, slots) {
   if (!link) return { linked: false };
   // Dates set or changed in Classroom itself are taken in here too, so this screen, the class
   // display and students' own pages all show the date Classroom has.
-  refreshDue_(classId);
+  const fresh = refreshDue_(classId);
   const approved = approvedFor_(classId);
   let syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
   // An assignment the teacher deleted in Classroom is forgotten here, so it can be posted again
   // with new dates. Classroom is asked outside the lock, and only a clear answer removes anything.
-  const gone = goneFromClassroom_(link.course_id, syncs);
+  // The list just read for the due dates is used, so opening a class asks Classroom once, not twice.
+  const there = fresh.read ? new Set(fresh.work.map((w) => String(w.id))) : null;
+  const gone = there ? syncs.filter((g) => !there.has(String(g.coursework_id))) : goneFromClassroom_(link.course_id, syncs);
   if (gone.length) {
     const ids = gone.map((g) => g.coursework_id);
     withLock_(() => deleteRows_('GradeSync', (g) => g.class_id === classId && ids.indexOf(g.coursework_id) >= 0, SCHEMA.GradeSync));
@@ -2169,6 +2219,8 @@ function refreshDue_(classId) {
     return count(syncs);
   }
   info.read = true;
+  // Handed back so the caller need not ask Classroom for the same list again.
+  info.work = work;
   const byId = new Map(work.map((w) => [String(w.id), w]));
   const changed = [];
   const now = syncs.map((g) => {
@@ -2205,6 +2257,7 @@ function overdueList_(me, classId, slots) {
   const cls = ownedClass_(me, classId);
   const url = ScriptApp.getService().getUrl() || '';
   const dates = refreshDue_(classId);
+  delete dates.work;
   return {
     dates,
     quota: mailQuota_(),
@@ -2238,6 +2291,7 @@ function placeholderList_(me, classId, slots, percent) {
   if (!linkFor_(classId)) throw new Error('Import this course from Google Classroom first.');
   const pct = percent_(percent);
   const dates = refreshDue_(classId);
+  delete dates.work;
   return { dates, percent: pct, students: placeholderPlan_(classId, slots, pct).map((x) => ({ id: x.student.id, display_name: x.student.display_name, in_classroom: !!x.student.google_id, lessons: x.lessons.map((l) => ({ key: l.key, title: l.title, due: l.due, value: l.value, points: l.points })) })) };
 }
 function sendPlaceholders_(me, classId, slots, studentIds, opts) {

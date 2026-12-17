@@ -1708,6 +1708,23 @@ test('teams students pick: ask and accept, classmates only, three at most, and a
   assert.equal(crewOf('Ari M').lesson_id, 't3');
   assert.equal(crewOf('Ari M').id, crewOf('Bea T').id);
   assert.equal(bea('myCrew').crew_id, crewOf('Bea T').id);
+  // None of this waits for the save lock: a whole class answering the offer once made saves say
+  // "busy". With the lock held by someone else, teams still work, and they cost few Sheet calls.
+  server.fail.busyLock = true;
+  const reads = () => [...server.sheets.values()].reduce((n, sh) => n + sh.reads, 0);
+  let before = reads();
+  dee('askCrew', 't5', all['Cam R']);
+  assert.ok(reads() - before <= 6, `asking took ${reads() - before} reads`);
+  before = reads();
+  cam('answerCrew', true);
+  assert.ok(reads() - before <= 9, `saying yes took ${reads() - before} reads`);
+  assert.equal(crewOf('Dee L').id, crewOf('Cam R').id);
+  assert.equal(dee('myCrew').crew_id, crewOf('Dee L').id);
+  dee('nameCrew', 'Quick Ones', 'b2-1-3');
+  dee('leaveCrew');
+  assert.equal(crewOf('Cam R'), null);
+  denied(() => dee('saveWork', 't5', { code: 'x', assets: {} }));
+  server.fail.busyLock = false;
   // Asking someone who asked you is a yes. A third joins the team that is there.
   cam('askCrew', 't3', ids[ARI]);
   assert.deepEqual(ari('askCrew', 't3', all['Cam R']), { joined: true });

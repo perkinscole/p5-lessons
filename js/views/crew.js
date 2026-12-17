@@ -59,8 +59,11 @@ export function crewControl(lessonId, me, project = false, group = null) {
     if (document.hidden && !force) return;
     // An invitation that could not be shown over another pop-up is shown as soon as that one closes.
     if (!force && mine.ask && mine.ask.lesson_id === lessonId && !crewOn(myRow(), lessonId)) invite();
-    const busy = mine.ask || mine.asked.length || Date.now() - opened < 6 * 60000;
-    if (!force && Date.now() - last < (busy ? 28000 : 115000)) return;
+    // Often only while an invitation is out; otherwise seldom, so a whole class in a lesson is a
+    // trickle of requests and not a stream.
+    const waiting = mine.ask || mine.asked.length || mine.share;
+    const early = Date.now() - opened < 5 * 60000;
+    if (!force && Date.now() - last < (waiting ? 25000 : early ? 50000 : 180000)) return;
     last = Date.now();
     let now;
     try { now = await app.store.myCrew(); } catch (_) { return; }
