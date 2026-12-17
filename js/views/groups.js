@@ -249,7 +249,12 @@ export async function sendGradesTab(cls, reload) {
     box.disabled = true;
     const r = await attempt(() => app.store.updateAssignments(cls.id, [{ ...wireSlot(slot), ...change }]));
     box.disabled = false;
-    if (r && r.updated) { Object.assign(st, change); toast(`Saved to Classroom: ${st.title}.`); return; }
+    if (r && r.updated) {
+      Object.assign(st, change);
+      // Classroom does not take a due date that has passed, so that date is kept in Pixel Trail only.
+      toast((r.app_only || []).length ? `Saved in Pixel Trail: ${st.title}. Google Classroom does not take a due date in the past, so it is not changed there.` : `Saved to Classroom: ${st.title}.`);
+      return;
+    }
     if (r) toast([...r.skipped, ...r.failed][0] || 'Classroom did not take that change.', 'error');
     if (change.points !== undefined) box.value = st.points; else if (change.title !== undefined) box.value = st.title; else box.value = st.due || '';
   };

@@ -56,7 +56,7 @@ const SCHEMA = {
   Teams: ['id', 'class_id', 'lesson_id', 'members', 'driver_id', 'driver_until', 'blame', 'started', 'doc_at', 'created_at', 'holders', 'made_by'],
   Contributions: ['team_id', 'lesson_id', 'student_id', 'saves', 'added', 'removed', 'last_at', 'note'],
   // lesson_id holds a lesson number like L6. Roads share numbers, so one assignment covers every road.
-  GradeSync: ['class_id', 'lesson_id', 'coursework_id', 'link', 'due', 'pushed_at', 'sent', 'title', 'points', 'returned'],
+  GradeSync: ['class_id', 'lesson_id', 'coursework_id', 'link', 'due', 'pushed_at', 'sent', 'title', 'points', 'returned', 'due_app'],
   // One row for each student's like of a classmate's Arcade game: stars is 5 for a like, 0 once taken back.
   ArcadeVotes: ['student_id', 'work_id', 'stars', 'at'],
   // One row each time a student is emailed about work past its due date, so nobody is mailed twice a day.
@@ -1973,7 +1973,8 @@ function updateAssignments_(me, classId, items, opts) {
   if (!link) throw new Error('Import this course from Google Classroom first.');
   if (!Array.isArray(items) || !items.length || items.length > 40) throw new Error('Choose up to 40 lessons.');
   const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
-  const out = { updated: 0, skipped: [], failed: [] };
+  const out = { updated: 0, skipped: [], failed: [], app_only: [] };
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   // With a unit name, each assignment is also filed under that topic in Classroom.
   const unit = opts && opts.unit ? text_(opts.unit, 60).replace(/[<>]/g, '').trim() : '';
   const topicId = unit ? classroomTopic_(link.course_id, unit) : '';
@@ -2000,11 +2001,25 @@ function updateAssignments_(me, classId, items, opts) {
     if (it.due) {
       const due = String(it.due);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) { out.failed.push(`${name}: bad due date`); return; }
-      Object.assign(body, dueParts_(due)); mask.push('dueDate', 'dueTime'); keep.due = due;
+      keep.due = due;
+      // Classroom refuses a due date that has passed ("Due date must be in the future"), and one
+      // refused field loses the whole change. So a past date is kept here only (`due_app`), where the
+      // due cards, the display and the past-due tools use it, and Classroom is sent the rest.
+      if (due < today) keep.due_app = '1';
+      else { Object.assign(body, dueParts_(due)); mask.push('dueDate', 'dueTime'); keep.due_app = ''; }
     }
-    if (!mask.length) { out.failed.push(`${name}: nothing to write`); return; }
+    if (!mask.length && !keep.due_app) { out.failed.push(`${name}: nothing to write`); return; }
     try {
-      Classroom.Courses.CourseWork.patch(body, link.course_id, sync.coursework_id, { updateMask: mask.join(',') });
+      try {
+        if (mask.length) Classroom.Courses.CourseWork.patch(body, link.course_id, sync.coursework_id, { updateMask: mask.join(',') });
+      } catch (e) {
+        // The same refusal for a date this side thought was still ahead: send the rest without it.
+        if (!/must be in the future/i.test(String(e && e.message)) || mask.indexOf('dueDate') < 0) throw e;
+        const rest = mask.filter((f) => f !== 'dueDate' && f !== 'dueTime');
+        if (rest.length) Classroom.Courses.CourseWork.patch(body, link.course_id, sync.coursework_id, { updateMask: rest.join(',') });
+        keep.due_app = '1';
+      }
+      if (keep.due_app) out.app_only.push(name);
       // Remember the new points and date, so grades are scaled to them and the list shows them.
       if (Object.keys(keep).length) withLock_(() => { const row = rows_('GradeSync').find((g) => g.class_id === classId && g.lesson_id === slot.key); if (row) update_('GradeSync', { ...row, ...keep }); });
       out.updated++;
@@ -2248,7 +2263,11 @@ function refreshDue_(classId) {
     const w = byId.get(String(g.coursework_id));
     if (!w) return g;
     const at = dueTime_(w);
-    const due = at === null ? '' : Utilities.formatDate(new Date(at), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    // Classroom's date wins when it has one. With none there, the date kept here stays: the teacher
+    // once found their dates gone, and Classroom cannot hold a date that has passed. A date the
+    // teacher set here because Classroom refused it (`due_app`) is left alone too.
+    if (at === null || g.due_app) return g;
+    const due = Utilities.formatDate(new Date(at), Session.getScriptTimeZone(), 'yyyy-MM-dd');
     if (due === String(g.due || '')) return g;
     changed.push({ key: g.lesson_id, due });
     return { ...g, due };

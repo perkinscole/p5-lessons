@@ -94,6 +94,8 @@ function fakeClassroom(data) {
           if (!work) throw new Error('ProjectPermissionDenied');
           const fields = String(opts && opts.updateMask).split(',');
           if (fields.some((f) => !['description', 'title', 'dueDate', 'dueTime', 'maxPoints', 'topicId', 'state'].includes(f))) throw new Error('Invalid update mask');
+          // Like the real API: a due date that has passed is refused, and nothing is changed.
+          if (fields.includes('dueDate') && body.dueDate && Date.UTC(body.dueDate.year, body.dueDate.month - 1, body.dueDate.day, (body.dueTime || {}).hours || 0, (body.dueTime || {}).minutes || 0) < Date.now()) throw new Error('API call to classroom.courses.courseWork.patch failed with error: dueDate: Due date must be in the future.');
           fields.forEach((f) => { work[f] = body[f]; });
           data.patchedWork = (data.patchedWork || 0) + 1;
           return work;

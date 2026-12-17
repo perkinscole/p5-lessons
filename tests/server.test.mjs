@@ -1430,6 +1430,20 @@ test('Classroom assignments: descriptions, the topic, and bringing old ones up t
   assert.ok(data.created[0].dueDate && data.created[0].dueDate.year === 2030);
   const after = t('gradeSyncStatus', r.class_id, [{ key: 'L1', ids: ['t1'] }]).items[0];
   assert.equal(after.points, 25);
+  // Classroom refuses a due date that has passed. The date is kept here, the rest of the change still
+  // goes to Classroom, and a later read of Classroom does not put its own date back over it.
+  const past = t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 30, due: '2020-01-06' }]);
+  assert.equal(past.updated, 1);
+  assert.deepEqual(past.failed, []);
+  assert.equal(past.app_only.length, 1);
+  assert.equal(data.created[0].maxPoints, 30, 'the points still reached Classroom');
+  assert.equal(data.created[0].dueDate.year, 2030, 'Classroom keeps the date it had');
+  assert.equal(t('classDue', r.class_id).L1, '2020-01-06');
+  t('gradeSyncStatus', r.class_id, [{ key: 'L1', ids: ['t1'] }]);
+  assert.equal(t('classDue', r.class_id).L1, '2020-01-06', 'reading Classroom again leaves it');
+  // A date ahead goes to Classroom again and Classroom's date is followed from then on.
+  assert.deepEqual(t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 25, due: '2030-05-01' }]).app_only, []);
+  assert.equal(t('classDue', r.class_id).L1, '2030-05-01');
   assert.equal(after.due, '2030-05-01');
   assert.equal(t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 0 }]).failed.length, 1, 'points must be 1 to 1000');
   assert.equal(t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], due: 'soon' }]).failed.length, 1);
@@ -1938,7 +1952,8 @@ test('past-due tools use the due dates Google Classroom has, and say why a list 
   assert.equal(t('classDue', cid).L2, '2099-03-01');
   data.listFails = false;
   t('overdueList', cid, [L1, L2]);
-  assert.equal(t('classDue', cid).L2, undefined);
+  // With no date in Classroom, the date kept here stays: the teacher once found their dates gone.
+  assert.equal(t('classDue', cid).L2, '2099-03-01');
 });
 
 test('one assignment for a whole fork: the lesson grades added up, once every one is approved', () => {

@@ -736,7 +736,7 @@ export function createLocalStore() {
       }) };
     },
     async updateAssignments(classId, items, opts) {
-      const out = { updated: 0, skipped: [], failed: [] };
+      const out = { updated: 0, skipped: [], failed: [], app_only: [] };
       if (opts && opts.unit) { out.unit = opts.unit; out.topic = true; out.topic_error = ''; }
       for (const it of items) {
         const sync = (db.gradeSync || {})[`${classId}/${it.key}`];
