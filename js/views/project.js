@@ -268,17 +268,19 @@ function raceWorld(stops, at, busiest, lessonId) {
 let dueDates = {};
 const dueTag = (info) => (info && info.kind !== 'later' ? h('span.due-tag', { class: `due-${info.kind}` }, info.label) : null);
 const dueOfLesson = (id) => allSlots().filter((x) => x.ids.includes(id)).map((slot) => dueInfo(dueDates[slot.key])).find(Boolean) || null;
-function dueStrip(board) {
+// A card of its own on the right of the display, as in the teacher's Scratch Quest: one row for each
+// dated lesson with a count. Names stay off the projector until a row is pressed.
+function dueCard(board) {
   const rows = classDue(dueDates, board);
   if (!rows.length) return null;
-  return h('div.pj-due', h('strong', '⏰ Due dates'), rows.map((r) => h('button.pj-due-row', {
+  return h('section.pj-panel.pj-due-card', h('h2', '⏰ Due dates'), h('div.pj-due', rows.map((r) => h('button.pj-due-row', {
     class: `due-${r.info.kind}`, type: 'button', title: r.left.length ? 'See who still has to hand it in' : 'Everyone has handed it in',
     onclick: () => modal((close) => h('div.stack',
       h('h2', r.slot.fork ? r.slot.title : `Lesson ${r.slot.n}: ${r.slot.title}`),
       h('p', h('span.due-tag', { class: `due-${r.info.kind}` }, r.info.label)),
       r.left.length ? [h('p.muted', `${r.left.length} still to hand it in:`), h('ul.due-names', { translate: 'no' }, r.left.map((s) => h('li', s.display_name)))] : h('p', 'Everyone has handed it in.'),
       h('div.row.end', h('button.btn.primary', { onclick: close }, 'Done')))),
-  }, h('b', r.slot.fork ? r.slot.title : `${r.slot.n} · ${r.slot.title}`), h('span.due-tag', r.info.label), h('span.pj-due-left', r.left.length ? `${r.left.length} to hand in` : '✓ all in'))));
+  }, h('b', r.slot.fork ? r.slot.title : `${r.slot.n} · ${r.slot.title}`), h('span.due-tag', r.info.label), h('span.pj-due-left', r.left.length ? `${r.left.length} to hand in` : '✓ all in')))));
 }
 
 function focusPanel(board, numbers, focus) {
@@ -310,7 +312,6 @@ function focusPanel(board, numbers, focus) {
     h('div.pj-race-head',
       h('h2', `Today: ${range}`),
       h('span.pj-sub', `${here} on these lessons · ${at.get('start').length} earlier · ${at.get('finish').length} further on`)),
-    dueStrip(board),
     focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
     raceWorld(stops, at, busiest, `focus${numbers.join('.')}`),
     teamsStrip(board),
@@ -357,7 +358,6 @@ function racePanel(board, lessons, focus, picked) {
     h('div.pj-race-head',
       h('h2', `Today: ${lesson.title}`, ' ', dueTag(dueOfLesson(main.id))),
       h('span.pj-sub', `${working} working · ${at.get('finish').length} submitted · ${notStarted} not started`)),
-    dueStrip(board),
     focus.length > 0 && h('ul.pj-race-focus', focus.map((x) => h('li', x))),
     // The race is a little block world seen at an angle: a staircase of terraces, one for each step,
     // with the finish at the top. The land is painted on the canvas, and the signs and characters
@@ -541,14 +541,29 @@ export async function viewProject(main, classId) {
     clear(panels).append(
       showTeams ? h('section.pj-panel.pj-race-panel', h('div.pj-race-head', h('h2', '🏆 Team board'), h('span.pj-sub', 'Team XP: what a team has earned on its lesson, shared between its members')), teamBoard(board))
         : (plan.lessons || []).length ? focusPanel(board, plan.lessons, custom) : racePanel(board, lessons, custom, picked),
-      questionPanel(lessons),
-      h('section.pj-panel.pj-feed-panel', h('h2', 'Recent achievements'), achievements(board)),
+      // The right-hand column: who needs help (only while someone does), due dates, the question, the feed.
+      h('div.pj-side',
+        help.el,
+        dueCard(board),
+        questionPanel(lessons),
+        h('section.pj-panel.pj-feed-panel', h('h2', 'Recent achievements'), achievements(board))),
       standardsPanel(lessons),
     );
     setTimeout(() => settle(panels, true), 0);
   }
 
+  // Help requests are checked every few seconds, apart from the slower refresh below. The list is a
+  // card on the right with ✓ Helped on each row, so nothing has to be opened to use it. It is on the
+  // projector, so it leaves out what the student wrote.
+  needsHelp = new Set();
+  let started = false;
+  const help = helpCard(classId, { notes: false, onUpdate: (list) => {
+    const next = new Set(list.map((r) => r.student_id));
+    if (next.size !== needsHelp.size || [...next].some((x) => !needsHelp.has(x))) { needsHelp = next; if (started) draw(); }
+  } });
+
   draw();
+  started = true;
   tick();
 
   const ticker = setInterval(() => { tick(); turn(); }, 1000);
@@ -558,17 +573,6 @@ export async function viewProject(main, classId) {
     const fresh = await attempt(() => app.store.classBoard(classId));
     if (fresh) { board = fresh; draw(); }
   }, 60000);
-
-  // Help requests are checked every few seconds, apart from the slower refresh above.
-  needsHelp = new Set();
-  const helpButton = h('button.btn.small.pj-help-btn', { hidden: true, title: 'See who asked for help', onclick: () => modal((close) => h('div.stack', help.el, h('div.row.end', h('button.btn.primary', { onclick: close }, 'Done')))) });
-  const help = helpCard(classId, { onUpdate: (list) => {
-    helpButton.hidden = list.length === 0;
-    helpButton.textContent = `✋ ${list.length} need${list.length === 1 ? 's' : ''} help`;
-    helpButton.setAttribute('aria-label', `${list.length} asked for help. Open the list.`);
-    const next = new Set(list.map((r) => r.student_id));
-    if (next.size !== needsHelp.size || [...next].some((x) => !needsHelp.has(x))) { needsHelp = next; draw(); }
-  } });
 
   // The size is worked out again whenever the panel itself changes size, not only the window: the
   // header growing or the fonts arriving also move things. Positions are forgotten then, so a
@@ -583,6 +587,7 @@ export async function viewProject(main, classId) {
   document.body.classList.add('projecting');
   app.cleanup = () => {
     help.stop();
+    document.removeEventListener('click', shutOptions);
     window.removeEventListener('resize', onResize);
     if (watcher) watcher.disconnect();
     cancelAnimationFrame(settling);
@@ -597,18 +602,21 @@ export async function viewProject(main, classId) {
     if (!document.documentElement.requestFullscreen) toast('Press F11 for full screen.');
   };
 
+  // The display's switches live in one menu, so the top of the screen is not a row of buttons.
+  const options = h('details.pj-menu',
+    h('summary.btn.small', '⚙ Options'),
+    h('div.pj-menu-list',
+      teamsButton, turnsButton, scoresButton, marksButton,
+      h('button.btn.small', { title: 'Play the help doorbell, to test the sound on this computer', onclick: () => chime('doorbell') }, '🔔 Test the help doorbell')));
+  const shutOptions = (e) => { if (!options.contains(e.target)) options.open = false; };
+  document.addEventListener('click', shutOptions);
+
   return h('div.pj',
     h('header.pj-head',
       h('div', h('h1', cls.name), h('p', new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))),
-      // The red hand sits by itself, at full strength, so it is seen from anywhere in the room.
-      helpButton,
       h('div.pj-controls',
         h('button.btn.small', { onclick: setup }, 'Set up today'),
-        h('button.btn.small', { title: 'Play the help doorbell, to test the sound on this computer', 'aria-label': 'Test the help doorbell', onclick: () => chime('doorbell') }, '🔔'),
-        teamsButton,
-        turnsButton,
-        scoresButton,
-        marksButton,
+        options,
         h('button.btn.small', { onclick: fullScreen }, 'Full screen'),
         h('button.btn.small', { onclick: () => go(`/class/${classId}`) }, 'Exit')),
       clock,

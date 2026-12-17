@@ -136,7 +136,7 @@ export const helpPlace = (r) => { const l = getLesson(r.lesson_id); return l ? `
  * request arrives. onUpdate(list) lets a page react, for example to mark students on the display.
  * Returns { el, stop }.
  */
-export function helpCard(classId, { onUpdate } = {}) {
+export function helpCard(classId, { onUpdate, notes = true } = {}) {
   const el = h('section.help-card', { 'aria-live': 'polite' });
   let known = null;
   const draw = (list) => {
@@ -146,7 +146,7 @@ export function helpCard(classId, { onUpdate } = {}) {
     el.append(h('h2', `✋ ${list.length} need${list.length === 1 ? 's' : ''} help`),
       h('ul.help-list', list.map((r) => h('li',
         h('img', { src: avatarURL(r.avatar || defaultAvatar(r.student_id), 2), alt: '' }),
-        h('span.help-who', h('strong', r.display_name), h('span.small', ` ${helpPlace(r)}`), r.note && h('span.help-note', `“${r.note}”`), h('span.muted.small', ` ${ago(r.at)}`)),
+        h('span.help-who', h('strong', r.display_name), h('span.small', ` ${helpPlace(r)}`), notes && r.note && h('span.help-note', `“${r.note}”`), h('span.muted.small', ` ${ago(r.at)}`)),
         h('button.btn.small', { type: 'button', onclick: () => helped(r, list) }, '✓ Helped')))));
   };
   // The name leaves the list the moment the button is pressed. The server is told in the background,

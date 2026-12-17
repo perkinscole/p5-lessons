@@ -603,7 +603,7 @@ body.projecting .page { max-width: none; padding: 0; }
 .pj-time-note { font-size: 2vh; font-weight: 700; }
 .pj-set { font: 700 1.3rem var(--font-body); padding: 18px 8px; background: none; border: 0; color: inherit; cursor: pointer; width: 100%; }
 .pj-plus { position: absolute; top: 6px; right: 6px; font: 700 .85rem var(--font-body); background: none; color: inherit; border: 1px solid currentColor; border-radius: 3px; padding: 2px 6px; cursor: pointer; opacity: .7; }
-.pj-panels { flex: 1; min-height: 0; display: grid; gap: var(--pj-gap); grid-template-columns: 1fr 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: 'race race question' 'race race feed' 'standards standards standards'; }
+.pj-panels { flex: 1; min-height: 0; display: grid; gap: var(--pj-gap); grid-template-columns: 1fr 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: 'race race side' 'race race side' 'standards standards standards'; }
 .pj-panel { background: var(--card); border: 2px solid var(--line); box-shadow: var(--shadow); padding: 10px 16px; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
 .pj-panel h2 { font-size: 3.2vh; }
 .pj-race-panel { grid-area: race; }
@@ -637,8 +637,25 @@ body.projecting .page { max-width: none; padding: 0; }
 .pj-others { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 1.7vh; }
 .pj-other { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 2px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; }
 .pj-other img { height: 2.4vh; image-rendering: pixelated; }
-.pj-question { grid-area: question; }
-.pj-feed-panel { grid-area: feed; }
+.pj-side { grid-area: side; min-height: 0; display: flex; flex-direction: column; gap: var(--pj-gap); }
+.pj-side > .pj-question, .pj-side > .pj-feed-panel { flex: 1 1 0; }
+.pj-side > .pj-due-card { flex: 0 1 auto; max-height: 30%; overflow: auto; }
+.pj-due-card h2 { font-size: 2.6vh; }
+.pj-due-card .pj-due { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.pj-due-card .pj-due-row { display: flex; }
+.pj-due-card .pj-due-row b { flex: 1; text-align: left; }
+.pj-side > .help-card.has { flex: 0 1 auto; max-height: 38%; overflow: auto; border: .4vh solid #d92b2b; background: #fff3c4; box-shadow: var(--shadow); font-size: 2.2vh; padding: 1vh 1.6vh; }
+.pj-side > .help-card h2 { font-size: 2.8vh; color: #a01515; }
+.pj-side > .help-card .help-list img { height: 4vh; }
+.pj-side > .help-card .btn { font-size: 1.9vh; white-space: nowrap; }
+/* While someone needs help the achievements step aside, so the question is not cut short. */
+.pj-side:has(.help-card.has) > .pj-feed-panel { display: none; }
+.pj-menu { position: relative; }
+.pj-menu > summary { list-style: none; cursor: pointer; }
+.pj-menu > summary::-webkit-details-marker { display: none; }
+.pj-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 10px; min-width: 240px; background: var(--card); border: 2px solid var(--line); box-shadow: var(--shadow); }
+.pj-menu-list .btn { text-align: left; white-space: nowrap; }
+.pj-menu-list .btn[hidden] { display: none; }
 .pj-progress { grid-area: progress; }
 .pj-standards { grid-area: standards; padding: 6px 16px; }
 .pj-standards h2 { font-size: 2vh; }
