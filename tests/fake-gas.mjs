@@ -177,7 +177,7 @@ export function createServer({ owner = 'teacher@school.test', bound = true, code
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
     LockService: { getScriptLock: () => ({ waitLock() { if (fail.busyLock) throw new Error('Lock timeout: another process was holding the lock for too long.'); }, releaseLock() {} }) },
     Utilities: {
-      getUuid: () => randomUUID(), sleep() {}, formatDate: (d, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d),
+      getUuid: () => randomUUID(), sleep() {}, formatDate: (d, tz, pattern) => (pattern === 'HH:mm:ss' ? new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'UTC', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(d) : new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)),
       DigestAlgorithm: { MD5: 'md5' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, text) => [...createHash(alg).update(text, 'utf8').digest()],
       base64Encode: (bytes) => Buffer.from(bytes).toString('base64'),

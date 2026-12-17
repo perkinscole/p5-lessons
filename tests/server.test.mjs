@@ -1954,6 +1954,16 @@ test('past-due tools use the due dates Google Classroom has, and say why a list 
   t('overdueList', cid, [L1, L2]);
   // With no date in Classroom, the date kept here stays: the teacher once found their dates gone.
   assert.equal(t('classDue', cid).L2, '2099-03-01');
+  // Sheets can turn the saved text into a date of its own. Read back, it is still the same day,
+  // on the Assignments screen and everywhere else, and the next save does not lose it.
+  const tab = server.sheets.get('GradeSync');
+  const dueCol = 5;
+  const rowAt = tab.grid.findIndex((r, i) => i > 0 && r[1] === 'L2');
+  tab.grid[rowAt][dueCol - 1] = new Date('2099-03-01T05:00:00Z'); // midnight in New York
+  assert.equal(t('gradeSyncStatus', cid, [L2]).items[0].due, '2099-03-01');
+  t('updateAssignments', cid, [{ ...L2, points: 20 }]);
+  assert.equal(tab.grid[rowAt][dueCol - 1], '2099-03-01', 'saved again as text');
+  assert.equal(t('classDue', cid).L2, '2099-03-01');
 });
 
 test('one assignment for a whole fork: the lesson grades added up, once every one is approved', () => {

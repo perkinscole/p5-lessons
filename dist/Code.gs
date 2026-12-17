@@ -408,8 +408,21 @@ function encode_(field, value) {
   return encText_(String(value));
 }
 
+// Sheets turns text such as 2026-12-15 into a date of its own wherever a cell is not formatted as
+// plain text (a column added later, or a Sheet that was copied or restored by hand). Read back, that
+// is a Date and not the text that was saved, and a due date then looked like no date at all: the
+// teacher's due dates saved and were gone on the next load. So a date cell is turned back into text.
+const isDate_ = (cell) => Object.prototype.toString.call(cell) === '[object Date]' && !isNaN(cell.getTime());
+function dateText_(cell) {
+  let zone = '';
+  try { zone = db_().getSpreadsheetTimeZone(); } catch (_) { /* The script's own is used. */ }
+  const at = (pattern) => Utilities.formatDate(cell, zone || Session.getScriptTimeZone(), pattern);
+  // A day with no time was a plain date such as a due date; anything else was a moment.
+  return at('HH:mm:ss') === '00:00:00' ? at('yyyy-MM-dd') : cell.toISOString();
+}
+
 function decode_(field, cell) {
-  const s = decText_(String(cell));
+  const s = decText_(isDate_(cell) ? dateText_(cell) : String(cell));
   if (BOOLEANS.has(field)) return s === 'true';
   if (NUMBERS.has(field)) return s === '' ? 0 : Number(s);
   if (OBJECTS.has(field)) return s === '' ? null : JSON.parse(s);
@@ -436,7 +449,11 @@ const insert_ = (name, obj) => { sheet_(name).appendRow(toCells_(name, obj)); wr
 function update_(name, row) {
   const cols = SCHEMA[name];
   const sh = sheet_(name);
-  sh.getRange(row._row, 1, 1, cols.length).setValues([toCells_(name, row)]);
+  const range = sh.getRange(row._row, 1, 1, cols.length);
+  // This tab holds due dates as text, and only the teacher writes it, so the row is made plain text
+  // first: Sheets then keeps 2026-12-15 as written. It costs one call, so it is not done for every tab.
+  if (name === 'GradeSync') range.setNumberFormat('@');
+  range.setValues([toCells_(name, row)]);
   wrote_(name, row, false);
 }
 
