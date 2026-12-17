@@ -201,9 +201,23 @@ const tintCrews = (board, lessonOf) => {
   const colors = crewColors(board);
   crewTint = new Map(board.filter((s) => s.crew && colors.has(s.crew.id) && crewOn(s, lessonOf(s))).map((s) => [s.id, colors.get(s.crew.id)]));
 };
-/** The teams on the trail right now, each named under its banner. */
+// Two more choices of the teacher's, kept in this browser like the past-due marks and off unless
+// turned on: the display takes turns between the trail and the team board, and the Teams line
+// under the trail lists every team in order with its team XP.
+const TURNS = 'pixeltrail.teamturns';
+const SCORES = 'pixeltrail.teamscores';
+const kept = (key) => { try { return localStorage.getItem(key) === 'on'; } catch (_) { return false; } };
+const flip = (key) => { try { localStorage.setItem(key, kept(key) ? 'off' : 'on'); } catch (_) { toast('This browser would not keep that choice.'); } };
+// Seconds the trail shows, then seconds the team board shows, while taking turns.
+const TURN_TRAIL = 45;
+const TURN_TEAMS = 15;
+/** The teams on the trail right now, each named under its banner; with scores on, every team in order with its team XP. */
 const teamsStrip = (board) => {
-  const here = rankTeams(board).filter((t) => t.members.some((s) => crewTint.has(s.id)));
+  const all = rankTeams(board);
+  if (kept(SCORES) && all.length) {
+    return h('div.pj-teams.scores', h('strong', 'Team XP:'), all.map((t, i) => h('span.pj-team', { style: `--bc:${t.banner.hex}`, translate: 'no' }, h('b.pj-rank', i ? String(i + 1) : '🏆'), bannerEl(t.banner, '.tiny'), t.name, h('b.pj-xp', `${t.xp} XP`))));
+  }
+  const here = all.filter((t) => t.members.some((s) => crewTint.has(s.id)));
   return here.length ? h('div.pj-teams', h('strong', 'Teams:'), here.map((t) => h('span.pj-team', { style: `--bc:${t.banner.hex}`, translate: 'no' }, bannerEl(t.banner, '.tiny'), t.name))) : null;
 };
 const personChip = (s, stop, place) => {
@@ -487,7 +501,19 @@ export async function viewProject(main, classId) {
 
   // The team board takes the trail's place: every team under its banner, ranked by team XP.
   let showTeams = false;
-  const teamsButton = h('button.btn.small', { hidden: true, onclick: () => { showTeams = !showTeams; draw(); } });
+  let turnFor = 0;
+  const teamsButton = h('button.btn.small', { hidden: true, onclick: () => { showTeams = !showTeams; turnFor = 0; draw(); } });
+  const turnsButton = h('button.btn.small', { hidden: true, title: 'Show the team board for a few seconds every minute', onclick: () => { flip(TURNS); turnFor = 0; if (!kept(TURNS)) showTeams = false; draw(); } });
+  const scoresButton = h('button.btn.small', { hidden: true, title: 'List every team and its team XP under the trail', onclick: () => { flip(SCORES); draw(); } });
+  // Taking turns: counted by the clock's own one-second timer, and only while there is a team to show.
+  const turn = () => {
+    if (!kept(TURNS) || document.hidden || !rankTeams(board).length) return;
+    turnFor += 1;
+    if (turnFor < (showTeams ? TURN_TEAMS : TURN_TRAIL)) return;
+    turnFor = 0; showTeams = !showTeams;
+    if (!showTeams) spots = new Map();
+    draw();
+  };
   const marksButton = h('button.btn.small', { hidden: true, title: 'Show or hide the clock on the name of each student who is past due', onclick: () => {
     try { localStorage.setItem(MARKS, marksOn() ? 'off' : 'on'); } catch (_) { toast('This browser would not keep that choice.'); }
     draw();
@@ -505,6 +531,13 @@ export async function viewProject(main, classId) {
     const custom = plan.focus.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
     teamsButton.textContent = showTeams ? '🗺️ Back to the trail' : '🏆 Team board';
     teamsButton.hidden = !showTeams && !board.some((s) => s.crew);
+    const anyTeam = rankTeams(board).length > 0;
+    turnsButton.hidden = !anyTeam && !kept(TURNS);
+    turnsButton.textContent = kept(TURNS) ? '🔁 Team turns: on' : '🔁 Team turns: off';
+    turnsButton.setAttribute('aria-pressed', String(kept(TURNS)));
+    scoresButton.hidden = !anyTeam && !kept(SCORES);
+    scoresButton.textContent = kept(SCORES) ? '🏅 Team scores: on' : '🏅 Team scores: off';
+    scoresButton.setAttribute('aria-pressed', String(kept(SCORES)));
     clear(panels).append(
       showTeams ? h('section.pj-panel.pj-race-panel', h('div.pj-race-head', h('h2', '🏆 Team board'), h('span.pj-sub', 'Team XP: what a team has earned on its lesson, shared between its members')), teamBoard(board))
         : (plan.lessons || []).length ? focusPanel(board, plan.lessons, custom) : racePanel(board, lessons, custom, picked),
@@ -518,7 +551,7 @@ export async function viewProject(main, classId) {
   draw();
   tick();
 
-  const ticker = setInterval(tick, 1000);
+  const ticker = setInterval(() => { tick(); turn(); }, 1000);
   // Light polling: one call a minute keeps the display current without using up the class's quota.
   const poller = setInterval(async () => {
     if (document.hidden) return;
@@ -573,6 +606,8 @@ export async function viewProject(main, classId) {
         h('button.btn.small', { onclick: setup }, 'Set up today'),
         h('button.btn.small', { title: 'Play the help doorbell, to test the sound on this computer', 'aria-label': 'Test the help doorbell', onclick: () => chime('doorbell') }, '🔔'),
         teamsButton,
+        turnsButton,
+        scoresButton,
         marksButton,
         h('button.btn.small', { onclick: fullScreen }, 'Full screen'),
         h('button.btn.small', { onclick: () => go(`/class/${classId}`) }, 'Exit')),

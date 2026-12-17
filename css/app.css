@@ -1670,6 +1670,9 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .pj-person .banner.tiny > i { font-size: calc(var(--bw) * .52); filter: none; }
 .pj-teams { display: flex; flex-wrap: wrap; align-items: center; gap: .6vh 1.4vh; font-size: 1.9vh; }
 .pj-team { display: inline-flex; align-items: center; gap: .5vh; font-weight: 700; padding: .2vh 1vh .2vh .4vh; border: 2px solid var(--bc); border-radius: 999px; background: var(--card); }
+.pj-teams.scores { font-size: 2.1vh; }
+.pj-rank { min-width: 1.2em; text-align: center; }
+.pj-xp { margin-left: .6vh; padding-left: .8vh; border-left: 2px solid var(--bc); }
 .banner.big { --bw: 5rem; }
 .banner.flag { --bw: 3.2em; }
 .crew-btn .banner.tiny { --bw: 1.5em; }
