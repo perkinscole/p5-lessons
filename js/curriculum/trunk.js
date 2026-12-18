@@ -677,7 +677,7 @@ text("Bounces: " + bounces, 10, 26);   // in draw()`,
       ],
     },
   ],
-  stretch: ['Speed the ball up a little on every bounce.', 'Add a second ball with its own four variables.', 'Make the ball bounce off a paddle at your mouse.'],
+  stretch: ['Speed the ball up a little on every bounce.', 'Add a second ball with its own four variables.', 'Make the ball bounce off a paddle at your mouse.', 'Make it look 3D: let `ballZ` change the ball\'s size.'],
   // A hint and a few lines to start from for each stretch goal, in the same order.
   stretchHelp: [
     { hint: 'Times -1 turns the ball around at the same speed. Times a slightly bigger number turns it around and makes it a little faster. Try 1.05 too.', code: `// change both of your speedX bounce lines
@@ -707,6 +707,19 @@ if (ballY > 340) {
     }
   }
 }` },
+    { hint: 'A ball that is closer looks bigger. `ballZ` is how close the ball is. It bounces between far and near, just like `ballX` bounces between walls, and the size is multiplied by it.', code: `// at the top
+let ballZ = 1;
+let speedZ = 0.01;
+// in draw(), under the other two moves
+ballZ = ballZ + speedZ;
+if (ballZ > 2) {
+  speedZ = speedZ * -1;
+}
+if (ballZ < 0.5) {
+  speedZ = speedZ * -1;
+}
+// change your ellipse line to this
+ellipse(ballX, ballY, 40 * ballZ, 40 * ballZ);` },
   ],
   reflect: 'What question does your right-wall `if` ask, and what happens when the answer is true? Then name one place outside this lesson where an `if` would be useful.',
 });
