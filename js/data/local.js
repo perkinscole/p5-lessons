@@ -732,7 +732,7 @@ export function createLocalStore() {
         const grades = demoSlotGrades(classId, slot, sync ? sync.points : 12);
         const sent = sync?.sent || {};
         return { key: slot.key, approved: grades.length, synced: !!sync, waiting: grades.filter((g) => !sync || sent[g.id] !== g.value).length,
-          title: sync?.title || '', points: sync?.points ?? null, link: sync?.link || '', due: sync?.due || '' };
+          title: sync?.title || '', points: sync?.points ?? null, link: sync?.link || '', due: sync?.due || '', category: sync ? (sync.category || '') : null };
       }) };
     },
     async updateAssignments(classId, items, opts) {

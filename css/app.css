@@ -1789,3 +1789,4 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 /* Shown over everything when a newer build is installed: the page is not usable until reloaded. */
 .update-wall { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: rgba(30, 24, 60, .82); padding: 20px; }
 .update-card { background: var(--card); color: var(--ink); border: 3px solid var(--line); box-shadow: var(--shadow); padding: 24px 28px; max-width: 420px; text-align: center; align-items: center; }
+.category-list { margin: 0 0 6px; padding-left: 20px; display: grid; gap: 3px; }

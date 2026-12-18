@@ -141,6 +141,63 @@ export function unmadeCount(items) {
   }).length;
 }
 
+/**
+ * Which assignments are in the wrong grade category in Classroom, for every class. Classroom keeps
+ * the category to itself: an app can read it and cannot set it. So this lists each assignment that
+ * is not in the category the teacher names, with a link that opens it in Classroom to change there.
+ */
+const CATEGORY = 'pixeltrail.category';
+export function categoryButton(getClasses) {
+  const out = h('div.stack.tight');
+  const check = h('button.btn', { type: 'button', onclick: async () => {
+    let want = 'Classwork';
+    try { want = localStorage.getItem(CATEGORY) || want; } catch (_) { /* The usual name. */ }
+    const name = h('input', { type: 'text', value: want, maxlength: '60', 'aria-label': 'The grade category every assignment should be in' });
+    const list = h('div.stack.tight');
+    const run = async () => {
+      const target = name.value.trim();
+      try { localStorage.setItem(CATEGORY, target); } catch (_) { /* This visit only. */ }
+      clear(list).append(loading('Asking Google Classroom…'));
+      const classes = await attempt(async () => getClasses());
+      clear(list);
+      if (!classes) return;
+      const slots = allSlots().map(wireSlot);
+      let wrong = 0; let right = 0;
+      for (const c of classes) {
+        const head = h('p.small', { translate: 'no' }, h('strong', c.name), ': checking…');
+        list.append(head);
+        try {
+          const st = await app.store.gradeSyncStatus(c.id, slots);
+          if (!st.linked) { clear(head).append(h('strong', c.name), ': not linked to Google Classroom.'); continue; }
+          const made = st.items.filter((i) => i.synced);
+          if (made.some((i) => i.category === null)) { clear(head).append(h('strong', c.name), ': Classroom did not answer. Try again.'); head.className = 'small warn'; continue; }
+          const off = made.filter((i) => String(i.category || '').toLowerCase() !== target.toLowerCase());
+          wrong += off.length; right += made.length - off.length;
+          clear(head).append(h('strong', c.name), off.length ? `: ${off.length} of ${made.length} to change` : `: all ${made.length} are in ${target} ✓`);
+          if (off.length) {
+            head.className = 'small warn';
+            list.append(h('ul.category-list', { translate: 'no' }, off.map((i) => h('li',
+              i.link ? h('a', { href: i.link, target: '_blank', rel: 'noopener noreferrer' }, `${i.title} ↗`) : i.title,
+              h('span.muted.small', i.category ? ` (now: ${i.category})` : ' (no category)')))));
+          }
+        } catch (e) {
+          clear(head).append(h('strong', c.name), `: ${(e && e.message) || 'Classroom did not answer.'}`);
+          head.className = 'small warn';
+        }
+      }
+      list.append(h('p', h('strong', wrong ? `${wrong} to change, ${right} already right.` : `Every assignment is in ${target}.`)));
+    };
+    modal((close) => h('div.stack',
+      h('h2', '🏷️ Grade categories'),
+      h('p.muted.small', 'Google Classroom does not let an app set an assignment\'s grade category, only read it. This finds the ones to change. Open each link, press Edit, choose the category and save.'),
+      h('div.row', h('label.field.grow', h('span', 'Every assignment should be in'), name), h('button.btn.primary', { type: 'button', onclick: run }, 'Check again')),
+      list,
+      h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Done'))), { wide: true });
+    run();
+  } }, '🏷️ Check grade categories');
+  return { button: check, out };
+}
+
 export function allGradesButton(getClasses) {
   const out = h('div.stack.tight');
   const send = h('button.btn', { type: 'button', onclick: async () => {
@@ -488,7 +545,7 @@ export async function sendGradesTab(cls, reload) {
       h('h2', 'Past-due work'),
       h('p.muted.small', 'Finds students who have not submitted an assignment by its due date. You choose who gets an email before anything is sent.'),
       h('div.row', remind, hold),
-      h('div.row', pastDueAll(() => app.store.listClasses())),
+      h('div.row', pastDueAll(() => app.store.listClasses()), categoryButton(() => app.store.listClasses()).button),
       h('p.muted.small', 'A placeholder (50% unless you change it) stands in Classroom for work not handed in by its due date, until the work is handed in and you have reviewed it.')),
     h('section.card.stack',
       h('h2', 'Send grades to Classroom'),

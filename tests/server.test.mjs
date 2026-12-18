@@ -1430,6 +1430,10 @@ test('Classroom assignments: descriptions, the topic, and bringing old ones up t
   assert.ok(data.created[0].dueDate && data.created[0].dueDate.year === 2030);
   const after = t('gradeSyncStatus', r.class_id, [{ key: 'L1', ids: ['t1'] }]).items[0];
   assert.equal(after.points, 25);
+  // The grade category is Classroom's own to set. It is read and passed on, so the teacher can be shown which to change.
+  assert.equal(after.category, '');
+  data.created[0].gradeCategory = { id: 'g1', name: 'Classwork' };
+  assert.equal(t('gradeSyncStatus', r.class_id, [{ key: 'L1', ids: ['t1'] }]).items[0].category, 'Classwork');
   // Classroom refuses a due date that has passed. The date is kept here, the rest of the change still
   // goes to Classroom, and a later read of Classroom does not put its own date back over it.
   const past = t('updateAssignments', r.class_id, [{ key: 'L1', ids: ['t1'], points: 30, due: '2020-01-06' }]);

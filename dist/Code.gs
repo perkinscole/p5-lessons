@@ -1882,6 +1882,9 @@ function gradeSyncStatus_(me, classId, slots) {
   // with new dates. Classroom is asked outside the lock, and only a clear answer removes anything.
   // The list just read for the due dates is used, so opening a class asks Classroom once, not twice.
   const there = fresh.read ? new Set(fresh.work.map((w) => String(w.id))) : null;
+  // Each assignment's grade category, as Classroom has it. Classroom lets nobody but the teacher,
+  // on its own pages, choose one (the field is read-only to every app), so this can only be shown.
+  const category = new Map(fresh.read ? fresh.work.map((w) => [String(w.id), (w.gradeCategory && w.gradeCategory.name) || '']) : []);
   const gone = there ? syncs.filter((g) => !there.has(String(g.coursework_id))) : goneFromClassroom_(link.course_id, syncs);
   if (gone.length) {
     const ids = gone.map((g) => g.coursework_id);
@@ -1900,6 +1903,7 @@ function gradeSyncStatus_(me, classId, slots) {
         key: slot.key, approved: grades.length, synced: !!sync,
         waiting: sync ? grades.filter((g) => sent[g.student.id] !== g.value).length : grades.length,
         title: sync ? sync.title : '', points: sync ? points : null, link: sync ? sync.link : '', due: sync ? sync.due : '',
+        category: sync && fresh.read ? text_(category.get(String(sync.coursework_id)) || '', 80) : null,
       };
     }),
   };
