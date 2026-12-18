@@ -73,6 +73,8 @@ const METHODS = [
 ];
 
 // ml5 is about 4 MB and only changes when the app is redeployed, so each device keeps its own copy.
+// Set by the build (tools/build-gas.mjs): the time this copy of the app was built.
+const MY_BUILD = typeof APP_BUILD === 'undefined' ? 0 : Number(APP_BUILD) || 0;
 const ML5_KEY = `ml5-${typeof BUILD_ID === 'undefined' ? 'dev' : BUILD_ID}`;
 const idb = (mode, work) => new Promise((resolve, reject) => {
   const open = indexedDB.open('pixel-trail', 1);
@@ -132,7 +134,10 @@ export function createAppsScriptStore() {
     setPreview(on) { preview = !!on; generation++; cache.clear(); },
     async session() {
       if (preview) return cachedCall('previewStart');
-      const s = await cachedCall('session');
+      // The app's own build number goes along. The server answers with the newest build it has been
+      // told about, and a tab running an older one asks its student to reload (store.onUpdate).
+      const s = await cachedCall('session', MY_BUILD);
+      if (s && Number(s.build) > MY_BUILD && MY_BUILD > 0 && store.onUpdate) store.onUpdate(s);
       if (!s || !s.role) {
         store.lastEmail = s?.email || '';
         return null;

@@ -120,7 +120,7 @@ function api(method, argsJson) {
 }
 
 function route_(me, routes, method, args) {
-  if (method === 'session') return sessionFor_(me);
+  if (method === 'session') return { ...sessionFor_(me), build: latestBuild_(me, args && args[0]), url: appUrl_() };
   if (!Object.prototype.hasOwnProperty.call(routes, method)) throw new Error('You do not have access to that.');
   if (!Array.isArray(args)) throw new Error('Bad request.');
   try {
@@ -219,6 +219,29 @@ function wrote_(name, row, removed) {
   if (name === 'GradeSync') { try { CacheService.getScriptCache().remove(`due:${sheetId_}`); } catch (_) { /* It lapses in a few minutes. */ } }
   if (name === 'Teams') { try { CacheService.getScriptCache().remove(`teams_none:${sheetId_}`); } catch (_) { /* It lapses by itself. */ } }
 }
+
+// Tabs stay open for days, so a student can be running an old copy of the app long after a new one
+// is installed. Each copy carries the time it was built and sends it when it asks who is signed in.
+// The newest number a TEACHER's copy has sent is kept in the script's properties (a student could
+// send any number, and a made-up one would have every tab asking to reload for ever), and every
+// answer carries it, so an older tab knows to reload. Opening the app as the teacher after
+// installing a build is what tells everyone else. It is read from the cache, so it costs no more
+// than one property read every five minutes.
+function latestBuild_(me, mine) {
+  const n = Math.floor(Number(mine)) || 0;
+  try {
+    const cache = CacheService.getScriptCache();
+    const hit = cache.get('app_build');
+    let latest = hit ? Number(hit) || 0 : Number(PropertiesService.getScriptProperties().getProperty('APP_BUILD')) || 0;
+    const fresh = me.role === 'teacher' && n > latest && n < Date.now() + 86400000;
+    if (fresh) { PropertiesService.getScriptProperties().setProperty('APP_BUILD', String(n)); latest = n; }
+    if (fresh || !hit) cache.put('app_build', String(latest), 300);
+    return latest;
+  } catch (_) {
+    return 0;
+  }
+}
+const appUrl_ = () => { try { return String(ScriptApp.getService().getUrl() || ''); } catch (_) { return ''; } };
 
 function sessionFor_(me) {
   if (me.role === 'teacher') {

@@ -405,6 +405,26 @@ export async function refreshSession() {
   if (!owed && app.session && app.session.role === 'student' && app.session.diag && !app.session.preview) render();
 }
 
+// A newer build of the app has been installed while this tab was open. The work is saved, then the
+// page is covered until it is reloaded: carrying on in an old copy is how fixes fail to arrive.
+// The page sits inside Apps Script's frames, which a script may not reload by itself, so the
+// student presses a link that opens the app again in the whole tab.
+let updating = false;
+store.onUpdate = async (s) => {
+  if (updating) return;
+  updating = true;
+  if (app.cleanup) { await attempt(app.cleanup); app.cleanup = null; }
+  const again = s.url ? h('a.btn.primary.big', { href: s.url, target: '_top' }, '🔄 Reload Pixel Trail')
+    : h('button.btn.primary.big', { type: 'button', onclick: () => location.reload() }, '🔄 Reload Pixel Trail');
+  document.body.append(h('div.update-wall', { role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'Pixel Trail has an update' },
+    h('div.update-card.stack',
+      h('h2', '✨ Pixel Trail has an update'),
+      h('p', 'Your work is saved. Reload to get the new version.'),
+      again,
+      h('p.muted.small', 'If the button does nothing, press the reload button in your browser.'))));
+  again.focus();
+};
+
 window.addEventListener('hashchange', render);
 // Remembered for a moment, so a problem report can say what the page saw go wrong.
 window.addEventListener('error', (e) => noteError(`${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno || 0})`));

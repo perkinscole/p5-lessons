@@ -28,16 +28,32 @@ const b64 = (t) => gzipSync(Buffer.from(t, 'utf8'), { level: 9 }).toString('base
 // ml5 is made first, so the app can be told how long it is and say so when the ML5 files in the
 // project are from another version or were pasted cut short.
 const ml5 = `GZ1:${b64(safeInline(read('vendor/ml5.min.js')))}`;
+// Every build of the app carries a number, so an open tab can be told that a newer build has been
+// installed and ask its student to reload. The number is the time of the build, and it only moves
+// when the app's own code has changed (tools/build-stamp.json remembers the last one), so a rebuild
+// with nothing new leaves dist/ as it was.
+const BUILD_MARK = '@@PIXELTRAIL_BUILD@@';
 const app = await build({
   entryPoints: [fileURLToPath(path('js/main.js'))],
   bundle: true, minify: true, format: 'iife', write: false, target: 'es2020', legalComments: 'none',
   // BUILD_ID names this copy of ml5, so each device downloads it once and again only when it changes.
   // DEMO: false drops js/data/local.js, the demo store, which Apps Script never uses (see main.js).
-  define: { 'import.meta.url': '""', DEMO: 'false', ML5_LENGTH: String(ml5.length), BUILD_ID: JSON.stringify(createHash('sha1').update(read('vendor/ml5.min.js')).digest('hex').slice(0, 12)) },
+  define: { 'import.meta.url': '""', DEMO: 'false', APP_BUILD: JSON.stringify(BUILD_MARK), ML5_LENGTH: String(ml5.length), BUILD_ID: JSON.stringify(createHash('sha1').update(read('vendor/ml5.min.js')).digest('hex').slice(0, 12)) },
   logOverride: { 'empty-import-meta': 'silent' },
 });
+let appText = app.outputFiles[0].text;
+if (!appText.includes(BUILD_MARK)) throw new Error('The build number is not in the bundle. Check APP_BUILD in js/data/appsscript.js.');
+{
+  const stampFile = path('tools/build-stamp.json');
+  const hash = createHash('sha1').update(appText).digest('hex');
+  let last = {};
+  try { last = JSON.parse(readFileSync(stampFile, 'utf8')); } catch (_) { /* The first build. */ }
+  const stamp = last.hash === hash && last.stamp ? last.stamp : Date.now();
+  if (last.hash !== hash) writeFileSync(stampFile, `${JSON.stringify({ hash, stamp })}\n`);
+  appText = appText.split(BUILD_MARK).join(String(stamp));
+}
 // The demo store must really be gone: if a later change to main.js brings it back, say so here.
-if (app.outputFiles[0].text.includes('pixeltrail.demo.v1')) throw new Error('The demo store (js/data/local.js) is in the Apps Script bundle. Check the DEMO test in js/main.js.');
+if (appText.includes('pixeltrail.demo.v1')) throw new Error('The demo store (js/data/local.js) is in the Apps Script bundle. Check the DEMO test in js/main.js.');
 const css = await build({ stdin: { contents: read('vendor/codemirror/codemirror.css') + read('vendor/codemirror/foldgutter.css') + read('css/app.css'), loader: 'css' }, minify: true, write: false });
 
 // Apps Script rewrites inline JavaScript on its way to the browser, and that breaks some of the
@@ -101,7 +117,7 @@ const LOADER = `<script>
 })();
 </script>
 `;
-writeFileSync(path(`${OUT}/App.html`), CHECK('App', { 'cm-src': sizeOf(cm), 'app-src': sizeOf(app.outputFiles[0].text) }) + encoded(cm, 'cm-src') + encoded(app.outputFiles[0].text, 'app-src') + LOADER);
+writeFileSync(path(`${OUT}/App.html`), CHECK('App', { 'cm-src': sizeOf(cm), 'app-src': sizeOf(appText) }) + encoded(cm, 'cm-src') + encoded(appText, 'app-src') + LOADER);
 writeFileSync(path(`${OUT}/Styles.html`), `<style>${css.outputFiles[0].text}</style>\n`);
 // Apps Script rejects an HTML file that is bare script text, so libraries go inside a
 // text/plain script tag. The browser reads them out as text.

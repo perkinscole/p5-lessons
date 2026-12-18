@@ -2014,3 +2014,20 @@ test('one assignment for a whole fork: the lesson grades added up, once every on
   t('pushGrades', cid, [F1]);
   assert.deepEqual(data.madeSubs.c1.map((x) => x.assignedGrade), [91.7, 83.3, undefined]);
 });
+
+test('a newer build of the app is announced to open tabs, and only a teacher can announce one', () => {
+  const { server } = classroomSetup();
+  const t = server.as(OWNER);
+  const student = server.as('ava@school.test');
+  assert.equal(t('session', 1000).build, 1000, 'the teacher opened build 1000');
+  assert.equal(student('session', 1000).build, 1000);
+  // A student's tab can send any number. It is never taken, or every tab would be told to reload for ever.
+  assert.equal(student('session', 999999).build, 1000);
+  // The teacher installs a newer build and opens the app: students on the old one hear of it.
+  assert.equal(t('session', 2000).build, 2000);
+  assert.equal(student('session', 1000).build, 2000);
+  // An old tab of the teacher's does not take it back, and a number from the far future is refused.
+  assert.equal(t('session', 1500).build, 2000);
+  assert.equal(t('session', Date.now() * 10).build, 2000);
+  assert.equal(typeof student('session', 1000).url, 'string');
+});
