@@ -424,6 +424,24 @@ button.btn.on { background: var(--sun); color: #2b2350; }
 .lesson-head h1 { font-size: 1.9rem; }
 .save-state { font-size: .82rem; color: var(--ink-2); }
 .save-state.bad { color: var(--bad); font-weight: 700; }
+/* The rubric, for the student: what each row scored, and what a lesson is scored on. */
+.rubric-scored { border: 2px solid var(--line); border-radius: 6px; padding: 8px 12px; background: var(--card); text-align: left; }
+.rubric-total { margin: 0 0 6px; }
+.rubric-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rubric-rows li { display: flex; gap: 10px; align-items: flex-start; }
+.rubric-dots { display: inline-flex; gap: 3px; padding-top: .35em; flex: none; }
+.rubric-dots i { width: 10px; height: 10px; border: 2px solid var(--line); background: transparent; }
+.rubric-dots i.on { background: #2e9e5b; border-color: #1c6b3c; }
+.rubric-what { display: flex; flex-direction: column; min-width: 0; }
+.rubric-what > strong { display: inline; }
+.rubric-n { font-weight: 700; }
+.rubric-level { font-size: .92em; }
+.rubric-next { font-size: .85em; color: var(--ink-2); }
+.rubric-guide { border-left: 4px solid var(--sun); padding-left: 10px; }
+.rubric-top { margin: 0 0 4px; }
+.rubric-table { border-collapse: collapse; font-size: .82em; width: 100%; }
+.rubric-table th, .rubric-table td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+.rubric-table td.top { background: #d3f3e0; color: #0f4a2b; font-weight: 700; }
 .returned, .approved { padding: 6px 14px; border-bottom: 2px solid var(--line); }
 .returned { background: #ffe5c9; color: #5c3106; }
 .approved { background: #d3f3e0; color: #0f4a2b; }

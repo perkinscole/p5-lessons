@@ -1,3 +1,4 @@
+import { rubricScored } from './rubric.js';
 import { h, clear, toast, attempt, modal } from '../ui.js';
 import { readButton, getSettings } from '../settings.js';
 import { app, go, refreshSession, render } from '../main.js';
@@ -136,7 +137,7 @@ export async function viewHome() {
       h('h2', 'Badges'),
       stats.badges.length ? h('div.badges', stats.badges.map((id) => badgeChip(id, row.awards?.find((a) => a.badge_id === id)?.note))) : h('p.muted', 'Finish your first lesson to earn your first badge.'),
     ),
-    feedback.length > 0 && h('section.card.stack', h('h2', 'From your teacher'), feedback.map((w) => h('div.feedback', h('strong', getLesson(w.lesson_id).title), h('p', w.grade.feedback), h('p.muted.small', `Score: ${w.grade.total} of ${w.grade.max_total}`)))),
+    feedback.length > 0 && h('section.card.stack', h('h2', 'From your teacher'), feedback.map((w) => h('div.feedback', h('strong', getLesson(w.lesson_id).title), h('p', w.grade.feedback), rubricScored(w.lesson_id, w.grade, true) || h('p.muted.small', `Score: ${w.grade.total} of ${w.grade.max_total}`)))),
   );
 }
 

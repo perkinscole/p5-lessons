@@ -598,14 +598,22 @@ function draw() {
     },
     {
       title: 'The other walls', mins: 2,
-      say: 'The other three walls still swallow half the ball. Give each of their checks the same 23 dots of room.',
-      reveal: true,
+      // Shown, not hidden: students did not see that three lines they had already written each had
+      // to change, so the card names every wall with its old check and its new one.
+      say: 'The other three walls still swallow half the ball. Change the check for each one: three lines you already wrote.',
       edits: [
         { code: 'if (ballX < 23) {', at: { replace: 'if (ballX < 0) {' } },
         { code: 'if (ballY > height - 23) {', at: { replace: 'if (ballY > height) {' } },
         { code: 'if (ballY < 23) {', at: { replace: 'if (ballY < 0) {' } },
       ],
-      show: `if (ballX > width - 23) {   // your right wall. Do the same for the others.`,
+      show: `// left wall: was ballX < 0
+if (ballX < 23) {
+
+// bottom wall: was ballY > height
+if (ballY > height - 23) {
+
+// top wall: was ballY < 0
+if (ballY < 23) {`,
       check: [/<\s*[1-9]\d*[\s\S]*<\s*[1-9]\d*/, /height\s*-\s*\d+/],
       hint: 'The bottom wall works like the right one: height - 23. The left and top walls are at 0, so the ball should turn when it is less than 23.',
     },

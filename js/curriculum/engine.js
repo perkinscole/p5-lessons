@@ -338,6 +338,6 @@ export function shownCode(step) {
 export const DEFAULT_RUBRIC = [
   { id: 'works', label: 'It runs', levels: ['Crashes or empty', 'Runs with errors', 'Runs as expected', 'Runs smoothly, no bugs found'] },
   { id: 'concept', label: 'Uses the concept', levels: ['Not used', 'Copied without changes', 'Used correctly', 'Used in a way of their own'] },
-  { id: 'own', label: 'Made it their own', levels: ['No changes', 'Small changes', 'Clear personal choices', 'Went past the stretch goals'] },
+  { id: 'own', label: 'Made it their own', levels: ['No changes', 'Small changes', 'Clear personal choices', 'Finished a stretch goal, or more'] },
 ];
 export const rubricFor = (l) => l.rubric || DEFAULT_RUBRIC;

@@ -1,4 +1,5 @@
 // App shell and router.
+import { rubricScored } from './views/rubric.js';
 import { viewDiagnostic, viewGrowth } from './views/diagnostic.js';
 import { getLesson } from './curriculum/engine.js';
 import { h, clear, attempt, toast, loading, modal, HIKER_KEY } from './ui.js';
@@ -201,7 +202,7 @@ function praise(fresh, stamp) {
     fresh.slice(0, 4).map((w) => h('div.praise-item',
       fresh.length > 1 && h('strong', title(w)),
       w.grade.feedback ? h('blockquote', { translate: 'no' }, w.grade.feedback) : h('p.muted', 'No note this time.'),
-      w.grade.max_total > 0 && h('p.small.muted', { translate: 'no' }, `Score: ${w.grade.total} of ${w.grade.max_total}`))),
+      rubricScored(w.lesson_id, w.grade) || (w.grade.max_total > 0 && h('p.small.muted', { translate: 'no' }, `Score: ${w.grade.total} of ${w.grade.max_total}`)))),
     fresh.length > 4 && h('p.muted.small', `And ${fresh.length - 4} more on your Home page.`),
     h('div.row.end', h('button.btn.primary.big', { type: 'button', onclick: close }, 'Got it'))),
   { onClose: () => { praising = false; saveSeenFeedback(stamp); } });
@@ -262,6 +263,7 @@ function tellStudent(works, path, main) {
         h('p.eyebrow', 'From your teacher'),
         h('h2', `✋ Your teacher sent back ${title(w)}`),
         w.grade?.feedback && h('blockquote', { translate: 'no' }, w.grade.feedback),
+        rubricScored(w.lesson_id, w.grade),
         h('p', 'Fix it and submit it again.'),
         h('div.row.end', h('button.btn', { type: 'button', onclick: close }, 'Not now'), h('a.btn.primary.big', { href: `#/lesson/${w.lesson_id}`, onclick: close }, 'Open the lesson'))));
     }

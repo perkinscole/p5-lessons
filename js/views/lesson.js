@@ -1,6 +1,7 @@
 // The workspace: lesson steps on the left, code in the middle, the running game on the right.
 import { h, clear, md, toast, attempt, modal, debounce, confirmBox } from '../ui.js';
 import { app, go, noticeWorks, render } from '../main.js';
+import { rubricScored, rubricGuide } from './rubric.js';
 import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode, applyEdit, tilesFor, mixTiles, outlineOf } from '../curriculum/engine.js';
 import { checksFor } from '../curriculum/checks.js';
 import { explainError, warnings } from '../game/debug.js';
@@ -759,9 +760,9 @@ export async function viewLesson(main, id, previewPath) {
     const goals = boxes.map((box, i) => h('div.stretch-goal', box, helps[i] && h('details.hint', h('summary', 'Hint and starter code'),
       h('div.stack.tight', helps[i].hint && md(helps[i].hint), helps[i].code && snippet(helps[i].code)))));
     return h('div.stack',
-      h('p.eyebrow', 'Extra, if you have time'),
+      h('p.eyebrow', 'For the top score'),
       h('h2', '＋ Stretch goals'),
-      h('p', `Try one. Tick each one you finish for +${XP.stretch} XP. You can skip this step.`),
+      h('p', h('strong', 'Do at least one if you want the top score.'), ` Tick each one you finish for +${XP.stretch} XP. You can skip this step, but then your score stops short of full marks.`),
       h('div.stretches', goals),
       h('div.row.step-nav',
         h('button.btn', { onclick: () => { stepIndex--; drawStep(); } }, 'Back'),
@@ -796,6 +797,9 @@ export async function viewLesson(main, id, previewPath) {
       h('div.read-row', md(lesson.reflect), readButton(() => lesson.reflect)),
       reflect,
       team && h('label.field', h('span', 'What did each person in your group do?'), contribution),
+      // What the teacher gave on each row once it is scored; before that, what it will be scored on.
+      !preview && work && work.grade && (work.status === 'approved' || work.status === 'returned') ? rubricScored(id, work.grade) : null,
+      rubricGuide(id, hasStretch),
       !preview && c.passed < c.total && h('p.warn', `${c.passed} of ${c.total} steps done.`),
       !preview && work && isDone(work) && !submitting && h('p.submitted-note', '✓ Submitted. Your teacher can see it.'),
       !preview && locked && !submitting && h('div.unsubmit',
@@ -981,7 +985,7 @@ export async function viewLesson(main, id, previewPath) {
     const changing = rows && rows.some((r) => r.kind === 'gone');
     const many = rows && rows.filter((r) => r.kind === 'new').length > 1;
     const codeBlock = display !== undefined && h('div.snippet-wrap',
-      h('p.snippet-label', rows ? (changing ? 'Change the crossed-out line' : useTiles ? (many ? 'The bright lines go here' : 'The bright line goes here') : many ? 'Type the bright lines here' : 'Type the bright line here') : s.code || s.edits ? 'Add this code' : 'Look at this'),
+      h('p.snippet-label', rows ? (changing ? 'Change the crossed-out line' : useTiles ? (many ? 'The bright lines go here' : 'The bright line goes here') : many ? 'Type the bright lines here' : 'Type the bright line here') : s.edits && s.edits.every((e) => e.at && e.at.replace) ? 'Change your lines to these' : s.code || s.edits ? 'Add this code' : 'Look at this'),
       rows ? snippet(rows.map((r) => r.text).join('\n'), false, rows) : snippet(display.replace(/^\n+/, '').replace(/\n+$/, '')));
     let revealArea = codeBlock;
     // Supported mode shows the code on a step that normally hides it.
