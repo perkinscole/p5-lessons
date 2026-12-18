@@ -86,7 +86,7 @@ export const CHECKS = {
   ],
   t5: [
     first(4, 'If `speedX` is 3, what is it after this line?', ['3', '0', '-3'], 2, 'Multiplying by -1 flips the direction.', 'speedX = speedX * -1;'),
-    Q(6, 'The ball is 40 wide. Why check `width - 23`, not `width`?', ['So its edge stops at the wall', 'To make it faster', 'To make it smaller'], 0, 'ballX is the center. The edge is 20 away, and the ball moves 3 more each frame.'),
+    Q(6, 'The ball is 40 wide. Why check `width - 20`, not `width`?', ['So its edge stops at the wall', 'To make it faster', 'To make it smaller'], 0, 'ballX is the center of the ball. Its edge is half of 40 away, which is 20.'),
     // The same idea somewhere else, to see whether it travels.
     Q(10, "A door opens only if your card is valid. What is the condition?", ["The door", "Opening", "The card is valid"], 2, "A condition is the true-or-false question that decides."),
     // Added with the rewrite. Saved answers go by position, so these sit at the end.
