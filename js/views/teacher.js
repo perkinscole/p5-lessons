@@ -1,6 +1,8 @@
 // Teacher screens: classes, roster, gradebook, reviewing work, and browsing lessons.
 import { buildClassFile } from '../curriculum/classfile.js';
 import { effortOf, worthALook } from '../curriculum/effort.js';
+import { classLetters, CHECK_BELOW } from '../curriculum/letters.js';
+import { todayISO } from '../curriculum/due.js';
 import { teamsTab } from './crew.js';
 import { h, clear, toast, attempt, modal, confirmBox, download, md, later, loading } from '../ui.js';
 import { TEACHER_DISPLAY } from '../settings.js';
@@ -291,6 +293,49 @@ function lookCard(works, nameOf) {
     found.length > 30 && h('p.muted.small', `And ${found.length - 30} more.`));
 }
 
+/**
+ * A letter grade for each student, for the unit and for a term the teacher dates, with the students
+ * to check in on first. The teacher asked for it to see at a glance who needs a word. It is worked
+ * out here from scores already on the page, is never sent anywhere, and is for the teacher only.
+ */
+const TERM = 'pixeltrail.term';
+function lettersCard(cls, students, works) {
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(TERM) || '{}') || {}; } catch (_) { /* Start plain. */ }
+  const keep = () => { try { localStorage.setItem(TERM, JSON.stringify(kept)); } catch (_) { /* This visit only. */ } };
+  const from = h('input', { type: 'date', value: kept.from || '', 'aria-label': 'First day of the term' });
+  const to = h('input', { type: 'date', value: kept.to || '', 'aria-label': 'Last day of the term' });
+  const missing = h('select', { 'aria-label': 'What past-due work that is not handed in counts as' },
+    [['50', 'half credit (50%)'], ['0', 'zero'], ['', 'nothing (leave it out)']].map(([v, t]) => h('option', { value: v, selected: String(kept.missing ?? '50') === v }, t)));
+  const body = h('div.stack.tight', loading());
+  let dates = null;
+  const cell = (g) => (g && g.pct !== null ? [h('strong.letter', { class: g.pct < CHECK_BELOW ? 'low' : '' }, g.letter), h('span.muted.small', ` ${Math.round(g.pct)}%`)] : h('span.muted', '—'));
+  const draw = () => {
+    if (!dates) return;
+    kept = { from: from.value, to: to.value, missing: missing.value };
+    keep();
+    const term = !!(from.value || to.value);
+    const rows = classLetters(students, works, dates, { today: todayISO(), missing: missing.value === '' ? null : Number(missing.value), from: from.value, to: to.value });
+    const check = rows.filter((r) => r.check);
+    clear(body).append(
+      h('p', h('strong', check.length ? `${check.length} to check in on: ` : 'Nobody to check in on right now.'), check.length ? h('span', { translate: 'no' }, check.map((r) => r.student.display_name).join(', ')) : ''),
+      h('div.table-wrap', h('table.letters', h('thead', h('tr', h('th', 'Student'), h('th', 'Unit'), h('th', term ? 'This term' : 'This term (set the dates)'), h('th', 'Past due'), h('th', 'Waiting for you'))),
+        h('tbody', rows.map((r) => h('tr', { class: r.check ? 'check' : '' },
+          h('th', { translate: 'no' }, r.check ? '👋 ' : '', r.student.display_name),
+          h('td', cell(r.unit)), h('td', term ? cell(r.term) : h('span.muted', '—')),
+          h('td', r.unit.missing ? h('span.warn', { title: `Lesson${r.unit.late.length === 1 ? '' : 's'} ${r.unit.late.join(', ')}` }, String(r.unit.missing)) : ''),
+          h('td', r.unit.waiting ? String(r.unit.waiting) : '')))))));
+  };
+  [from, to, missing].forEach((el) => el.addEventListener('change', draw));
+  // Due dates say what is past due and which term a lesson belongs to. Without them the grades still show.
+  app.store.classDue(cls.id).catch(() => ({})).then((d) => { dates = d || {}; draw(); });
+  return h('details.card.stack.letters-card', { open: true },
+    h('summary', h('strong', '🔤 Letter grades and who to check in on')),
+    h('p.muted.small', `Only you see this. It is your rubric scores added up by each lesson's points: A+ is 97 and up, and under ${CHECK_BELOW} (below a C-) or two lessons past due puts a student on the check-in list. A lesson belongs to the term its due date is in.`),
+    h('div.row', h('label.field', h('span', 'Term starts'), from), h('label.field', h('span', 'Term ends'), to), h('label.field', h('span', 'Past-due work not handed in counts as'), missing)),
+    body);
+}
+
 function gradebookTab(cls, students, works) {
   const SLOTS = sequence('platformer').length;
   const byKey = new Map(works.map((w) => [`${w.student_id}:${w.lesson_id}`, w]));
@@ -326,6 +371,7 @@ function gradebookTab(cls, students, works) {
       h('div.row.between', h('h2', `Waiting for review (${queue.length})`), queue.length > 0 && h('a.btn.primary', { href: `#/review/${queue[0].id}` }, 'Start reviewing')),
       queue.length ? h('ul.queue', queue.slice(0, 8).map((w) => h('li', h('a', { href: `#/review/${w.id}` }, h('strong', nameOf.get(w.student_id)), ` · ${getLesson(w.lesson_id).title}`, w.auto_ok ? '' : h('span.warn', ` · ${w.checks_passed} of ${w.checks_total} checks`))))) : h('p.muted', 'All caught up.'),
     ),
+    lettersCard(cls, students, works),
     lookCard(works, nameOf),
     h('div.row.between', h('h2', 'Gradebook'), h('button.btn', { onclick: exportCsv }, 'Export CSV')),
     h('div.legend',
