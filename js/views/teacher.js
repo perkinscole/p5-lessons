@@ -320,7 +320,7 @@ function lettersCard(cls, students, works) {
     clear(body).append(
       h('p', h('strong', check.length ? `${check.length} to check in on: ` : 'Nobody to check in on right now.'), check.length ? h('span', { translate: 'no' }, check.map((r) => r.student.display_name).join(', ')) : ''),
       h('div.table-wrap', h('table.letters', h('thead', h('tr', h('th', 'Student'), h('th', 'Unit'), h('th', term ? 'This term' : 'This term (set the dates)'), h('th', 'Past due'), h('th', 'Waiting for you'))),
-        h('tbody', rows.map((r) => h('tr', { class: r.check ? 'check' : '' },
+        h('tbody', rows.map((r) => h('tr', { class: r.check ? 'checkin' : '' },
           h('th', { translate: 'no' }, r.check ? '👋 ' : '', r.student.display_name),
           h('td', cell(r.unit)), h('td', term ? cell(r.term) : h('span.muted', '—')),
           h('td', r.unit.missing ? h('span.warn', { title: `Lesson${r.unit.late.length === 1 ? '' : 's'} ${r.unit.late.join(', ')}` }, String(r.unit.missing)) : ''),

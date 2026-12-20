@@ -1793,7 +1793,7 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .letters { border-collapse: collapse; width: 100%; }
 .letters th, .letters td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); }
 .letters thead th { font-size: .85em; }
-.letters tr.check th, .letters tr.check td { background: #fff3c4; color: #2b2350; }
+.letters tr.checkin th, .letters tr.checkin td { background: #fff3c4; color: #2b2350; }
 .letter { display: inline-block; min-width: 2.2em; }
 .letter.low { color: #a01515; }
-.letters tr.check .muted { color: #5c4a12; }
+.letters tr.checkin .muted { color: #5c4a12; }
