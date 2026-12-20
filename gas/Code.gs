@@ -2152,6 +2152,7 @@ function pushGrades_(me, classId, slots) {
     const back = {};
     const before = sync.sent || {};
     const given = sync.returned || {};
+    const held = [];
     // Every approved grade is checked against what Classroom really holds, not against what this
     // app remembers sending: the teacher asked that the two be kept the same, and a grade changed
     // or cleared in Classroom, or a send that half failed, would otherwise never be noticed.
@@ -2194,14 +2195,10 @@ function pushGrades_(me, classId, slots) {
       } else if (before[student.id] !== value) sent[student.id] = value;
       // Return it, so the grade reaches the student. A return that fails leaves the grade in place
       // and is tried again at the next send.
-      try {
-        Classroom.Courses.CourseWork.StudentSubmissions.return({}, link.course_id, sync.coursework_id, sub.id);
-        back[student.id] = value;
-        out.returned++;
-      } catch (e) {
-        out.failed.push(`${student.display_name}: the grade was sent but the work was not returned (${text_(e && e.message, 120)})`);
-      }
+      if (returnWork_(link.course_id, sync.coursework_id, sub, student.display_name, held, true)) { back[student.id] = value; out.returned++; }
     });
+    heldNotes_(sync.title || slot.key, held).forEach((x) => out.failed.push(x));
+    out.unreturned = (out.unreturned || 0) + held.length;
     if (touched) out.assignments++;
     out.checked += todo.length;
     if (!Object.keys(sent).length && !Object.keys(back).length) return;
@@ -2424,6 +2421,35 @@ function placeholderPlan_(classId, slots, percent) {
     }).filter((l) => (l.sync.sent || {})[x.student.id] === undefined),
   })).filter((x) => x.lessons.length);
 }
+// Classroom sometimes refuses to return a student's work ("Precondition check failed") although the
+// grade was set. The teacher got one alarming line a student, thirty at a time, with nothing to say
+// why. Its description of the API does not name the cause, so the refusals are gathered into one
+// calm line for each assignment that says the grade IS there and what state Classroom holds each
+// student's work in, which is what will show the cause. Work already returned is not returned again.
+const SUB_STATE_ = { NEW: 'never opened in Classroom', CREATED: 'not turned in', TURNED_IN: 'turned in', RETURNED: 'already returned', RECLAIMED_BY_STUDENT: 'unsubmitted by the student' };
+function returnWork_(courseId, workId, sub, name, held, again) {
+  if (sub.state === 'RETURNED' && !again) return true;
+  try {
+    Classroom.Courses.CourseWork.StudentSubmissions.return({}, courseId, workId, sub.id);
+    return true;
+  } catch (e) {
+    held.push({ name, state: String(sub.state || ''), why: text_(e && e.message, 120) });
+    return false;
+  }
+}
+function heldNotes_(title, held) {
+  if (!held.length) return [];
+  const refused = held.filter((x) => /precondition/i.test(x.why));
+  const notes = held.filter((x) => !/precondition/i.test(x.why)).map((x) => `${x.name}: the grade was set but the work was not returned (${x.why})`);
+  if (refused.length) {
+    const states = {};
+    refused.forEach((x) => { const k = SUB_STATE_[x.state] || x.state || 'state unknown'; states[k] = (states[k] || 0) + 1; });
+    const names = refused.slice(0, 8).map((x) => x.name).join(', ') + (refused.length > 8 ? ` and ${refused.length - 8} more` : '');
+    notes.push(`${title}: the grade is in Classroom for ${refused.length === 1 ? 'this student' : `these ${refused.length} students`}, but Classroom would not return the work (${Object.keys(states).map((k) => `${states[k]} ${k}`).join(', ')}): ${names}. Nothing is lost. To return it, press Return for them in Classroom.`);
+  }
+  return notes;
+}
+
 function placeholderList_(me, classId, slots, percent) {
   ownerOnly_(me);
   ownedClass_(me, classId);
@@ -2455,6 +2481,7 @@ function sendPlaceholders_(me, classId, slots, studentIds, opts) {
     }
     const sent = {};
     const back = {};
+    const held = [];
     who.forEach((student) => {
       if (!student.google_id) { out.skipped.push(`${student.display_name}: not imported from Classroom`); return; }
       const sub = subs.find((x) => String(x.userId) === String(student.google_id));
@@ -2469,14 +2496,10 @@ function sendPlaceholders_(me, classId, slots, studentIds, opts) {
         return;
       }
       if (!o.giveBack) return;
-      try {
-        Classroom.Courses.CourseWork.StudentSubmissions.return({}, link.course_id, sync.coursework_id, sub.id);
-        back[student.id] = value;
-        out.returned++;
-      } catch (e) {
-        out.failed.push(`${student.display_name}: the grade was set but not returned (${text_(e && e.message, 120)})`);
-      }
+      if (returnWork_(link.course_id, sync.coursework_id, sub, student.display_name, held)) { back[student.id] = value; out.returned++; }
     });
+    heldNotes_(sync.title || key, held).forEach((x) => out.failed.push(x));
+    out.unreturned = (out.unreturned || 0) + held.length;
     if (!Object.keys(sent).length) return;
     withLock_(() => {
       const current = rows_('GradeSync').find((g) => g.class_id === classId && g.lesson_id === key);

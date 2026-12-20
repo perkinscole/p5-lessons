@@ -581,7 +581,7 @@ test('named assignments are made ahead, and grades go to them scaled to their po
   assert.equal(out.sent, 2);
   assert.equal(out.returned, 0);
   assert.equal(out.failed.length, 2);
-  assert.match(out.failed[0], /sent but the work was not returned/);
+  assert.match(out.failed[0], /set but the work was not returned/);
   data.failReturn = false;
   const again = t('pushGrades', r.class_id, [L1, L6]);
   assert.deepEqual([again.sent, again.returned], [0, 2], 'the grade is not sent twice; the work is returned');
@@ -1910,6 +1910,17 @@ test('a past-due placeholder fills only an empty grade, and the real grade repla
   const second = t('sendPlaceholders', cid, [L1], [ids['Ben T'], ids.Cy], { percent: 50, giveBack: true });
   assert.deepEqual([second.sent, second.returned], [1, 1]);
   assert.equal(data.returnedSubs[0].subId, 'subC');
+  // Classroom sometimes refuses to return work ("Precondition check failed"). The grade is still
+  // set, and the refusals come back as one line for the assignment, not one alarm a student.
+  data.refuseReturn = true;
+  const third = t('sendPlaceholders', cid, [L2], [ids['Ben T'], ids.Cy], { percent: 50, giveBack: true });
+  data.refuseReturn = false;
+  if (third.sent) {
+    assert.equal(third.returned, 0);
+    assert.equal(third.failed.length, 1);
+    assert.match(third.failed[0], /the grade is in Classroom/);
+    assert.equal(third.unreturned, third.sent);
+  }
   // Ben hands it in and it is approved: the ordinary send replaces the placeholder and returns it.
   const w = ben('submitWork', 't1', { code: 'y', assets: {}, auto_ok: true });
   t('saveGrade', w.id, { scores: {}, total: 9, max_total: 12, feedback: '', status: 'approved' });

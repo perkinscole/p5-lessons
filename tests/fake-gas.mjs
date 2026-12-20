@@ -120,6 +120,7 @@ function fakeClassroom(data) {
           return: (body, courseId, workId, subId) => {
             if (!(data.created || []).some((w) => w.id === workId)) throw new Error('ProjectPermissionDenied');
             if (data.failReturn) throw new Error('Return failed');
+            if (data.refuseReturn) throw new Error('API call to classroom.courses.courseWork.studentSubmissions.return failed with error: Precondition check failed.');
             data.returnedSubs = data.returnedSubs || [];
             data.returnedSubs.push({ courseId, workId, subId });
             const held = ((data.madeSubs || {})[courseId] || []).find((x) => x.id === subId);
