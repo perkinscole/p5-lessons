@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { font: 14px system-ui, sans-serif; width: 380px; margin: 12px; }
+  textarea { width: 100%; height: 110px; box-sizing: border-box; font: 12px monospace; }
+  input[type=text] { width: 100%; box-sizing: border-box; padding: 4px; }
+  label { display: block; margin: 8px 0 3px; font-weight: 600; }
+  button { padding: 6px 12px; margin: 8px 6px 0 0; }
+  #log { margin-top: 10px; max-height: 190px; overflow: auto; font: 12px monospace; white-space: pre-wrap; border: 1px solid #ccc; padding: 6px; }
+  .small { color: #555; font-size: 12px; }
+</style>
+<p class="small">In Pixel Trail, press <b>Check grade categories</b>, then <b>Copy the links</b>, and paste them here. Try one link first.</p>
+<label for="links">Assignment links, one on each line</label>
+<textarea id="links"></textarea>
+<label for="cat">Grade category</label>
+<input id="cat" type="text" value="Classwork">
+<div><button id="start">Start</button><button id="stop">Stop</button><button id="clear">Clear log</button></div>
+<p id="state" class="small"></p>
+<div id="log"></div>
+<script src="popup.js"></script>

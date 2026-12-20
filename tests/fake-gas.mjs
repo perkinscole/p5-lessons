@@ -65,6 +65,7 @@ function fakeClassroom(data) {
   return {
     Courses: {
       list: (o) => page(data.courses || [], 'courses', o.pageToken),
+      get: (id) => ({ id, gradebookSettings: { gradeCategories: data.categories || [] } }),
       Students: { list: (id, o) => page((data.rosters || {})[id] || [], 'students', o.pageToken) },
       // Topics need their own permission. Without `topicsAllowed`, every call fails the way Google's does.
       Topics: {
@@ -84,6 +85,9 @@ function fakeClassroom(data) {
         create: (body, courseId) => {
           data.created = data.created || [];
           if (!body.title || !body.maxPoints) throw new Error('title and maxPoints are required');
+          // Like the real API as documented: the grade category is read-only, so one that is sent is dropped
+          // (unless a test says Classroom takes it).
+          if (!data.takesCategory) { body = { ...body }; delete body.gradeCategory; } else if (body.gradeCategory) body = { ...body, gradeCategory: (data.categories || []).find((g) => g.id === body.gradeCategory.id) };
           const work = { ...body, id: `made-${data.created.length + 1}`, courseId, alternateLink: `https://classroom.google.com/c/${courseId}/a/made-${data.created.length + 1}/details` };
           data.created.push(work);
           return work;
@@ -93,7 +97,8 @@ function fakeClassroom(data) {
           const work = (data.created || []).find((w) => w.id === workId && w.courseId === courseId);
           if (!work) throw new Error('ProjectPermissionDenied');
           const fields = String(opts && opts.updateMask).split(',');
-          if (fields.some((f) => !['description', 'title', 'dueDate', 'dueTime', 'maxPoints', 'topicId', 'state'].includes(f))) throw new Error('Invalid update mask');
+          if (fields.some((f) => !['description', 'title', 'dueDate', 'dueTime', 'maxPoints', 'topicId', 'state', ...(data.takesCategory ? ['gradeCategory'] : [])].includes(f))) throw new Error('Invalid update mask');
+          if (fields.includes('gradeCategory')) body = { ...body, gradeCategory: (data.categories || []).find((g) => g.id === body.gradeCategory.id) };
           // Like the real API: a due date that has passed is refused, and nothing is changed.
           if (fields.includes('dueDate') && body.dueDate && Date.UTC(body.dueDate.year, body.dueDate.month - 1, body.dueDate.day, (body.dueTime || {}).hours || 0, (body.dueTime || {}).minutes || 0) < Date.now()) throw new Error('API call to classroom.courses.courseWork.patch failed with error: dueDate: Due date must be in the future.');
           fields.forEach((f) => { work[f] = body[f]; });

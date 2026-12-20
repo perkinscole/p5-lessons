@@ -1925,6 +1925,51 @@ function goneFromClassroom_(courseId, syncs) {
   }
 }
 
+/**
+ * The course's own grade category of this name ("Classwork" unless another is given), or null.
+ * Classroom's description of its API says an assignment's category is read-only to apps, so sending
+ * one is an attempt and no more: the teacher's grades will not export to their SIS without a
+ * category, and asked that it at least be tried on every new assignment and every old one.
+ */
+function gradeCategory_(courseId, name) {
+  try {
+    const course = Classroom.Courses.get(courseId);
+    const list = (course.gradebookSettings && course.gradebookSettings.gradeCategories) || [];
+    const want = String(name || 'Classwork').trim().toLowerCase();
+    const hit = list.find((g) => String(g.name || '').trim().toLowerCase() === want);
+    return hit ? { id: String(hit.id), name: String(hit.name) } : null;
+  } catch (e) {
+    console.warn(`GRADE_CATEGORY_READ_FAILED: ${e && e.message}`);
+    return null;
+  }
+}
+const inCategory_ = (work, cat) => !!(work && work.gradeCategory && cat && String(work.gradeCategory.id) === cat.id);
+
+/** Try to put assignments already in Classroom into a grade category. Reports plainly what Classroom did. */
+function setCategories_(me, classId, name) {
+  ownerOnly_(me);
+  ownedClass_(me, classId);
+  const link = linkFor_(classId);
+  if (!link) throw new Error('Import this course from Google Classroom first.');
+  const wanted = text_(name, 60).trim() || 'Classwork';
+  const cat = gradeCategory_(link.course_id, wanted);
+  const out = { name: wanted, found: !!cat, set: 0, refused: 0, error: '' };
+  if (!cat) return out;
+  const syncs = rows_('GradeSync').filter((g) => g.class_id === classId);
+  for (let i = 0; i < syncs.length; i++) {
+    try {
+      const got = Classroom.Courses.CourseWork.patch({ gradeCategory: { id: cat.id } }, link.course_id, syncs[i].coursework_id, { updateMask: 'gradeCategory' });
+      if (inCategory_(got, cat)) out.set++; else out.refused++;
+    } catch (e) {
+      out.refused = syncs.length - out.set;
+      out.error = text_(e && e.message, 200);
+      // The same refusal would come back for every one of them, so the rest are not tried.
+      break;
+    }
+  }
+  return out;
+}
+
 /** Make named assignments in the linked Classroom course, before or after any grading. */
 function createAssignments_(me, classId, items, opts) {
   ownerOnly_(me);
@@ -1940,6 +1985,10 @@ function createAssignments_(me, classId, items, opts) {
   out.topic = !!topicId;
   out.unit = unit;
   out.topic_error = topicId ? '' : topicError_;
+  // The grade category is asked for on every new assignment. Classroom may ignore it (see gradeCategory_),
+  // so what it actually did is counted and sent back.
+  const cat = gradeCategory_(link.course_id, opts && opts.category);
+  out.category = { name: text_(opts && opts.category, 60).trim() || 'Classwork', found: !!cat, set: 0, ignored: 0 };
   items.forEach((it) => {
     const [slot] = cleanSlots_([it]);
     const title = text_(it.title, 150).trim();
@@ -1958,7 +2007,13 @@ function createAssignments_(me, classId, items, opts) {
       // The link opens this stop for whoever clicks it: the lesson on their own road.
       const stop = stopUrl_(slot.key);
       if (stop) body.materials = [{ link: { url: stop, title: 'Open this lesson in Pixel Trail' } }];
-      const created = Classroom.Courses.CourseWork.create(body, link.course_id);
+      let created;
+      if (cat) {
+        // If Classroom objects to the category itself, the assignment is still made without it.
+        try { created = Classroom.Courses.CourseWork.create({ ...body, gradeCategory: { id: cat.id } }, link.course_id); } catch (_) { created = null; }
+      }
+      if (!created) created = Classroom.Courses.CourseWork.create(body, link.course_id);
+      if (cat) { if (inCategory_(created, cat)) out.category.set++; else out.category.ignored++; }
       withLock_(() => insert_('GradeSync', {
         class_id: classId, lesson_id: slot.key, coursework_id: String(created.id), link: created.alternateLink || '', due, pushed_at: '', sent: {}, title, points,
       }));
@@ -2547,6 +2602,7 @@ const TEACHER_ROUTES = {
   placeholderList: placeholderList_,
   sendPlaceholders: sendPlaceholders_,
   pushGrades: pushGrades_,
+  setCategories: setCategories_,
   createAssignments: createAssignments_,
   updateAssignments: updateAssignments_,
   listTeams: listTeams_,

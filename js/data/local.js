@@ -735,6 +735,7 @@ export function createLocalStore() {
           title: sync?.title || '', points: sync?.points ?? null, link: sync?.link || '', due: sync?.due || '', category: sync ? (sync.category || '') : null };
       }) };
     },
+    async setCategories(classId, name) { return { name: name || 'Classwork', found: true, set: 0, refused: Object.keys(db.gradeSync || {}).filter((k) => k.startsWith(`${classId}/`)).length, error: 'The demo has no Google Classroom.' }; },
     async updateAssignments(classId, items, opts) {
       const out = { updated: 0, skipped: [], failed: [], app_only: [] };
       if (opts && opts.unit) { out.unit = opts.unit; out.topic = true; out.topic_error = ''; }

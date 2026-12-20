@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Pixel Trail: set Classroom grade categories",
+  "version": "1.0",
+  "description": "Opens each Google Classroom assignment in a list and sets its grade category, as you, on Classroom's own edit page.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["https://classroom.google.com/*"],
+  "action": { "default_popup": "popup.html", "default_title": "Set grade categories" },
+  "content_scripts": [{ "matches": ["https://classroom.google.com/*"], "js": ["content.js"], "run_at": "document_idle" }]
+}

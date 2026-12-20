@@ -2035,3 +2035,32 @@ test('a newer build of the app is announced to open tabs, and only a teacher can
   assert.equal(t('session', Date.now() * 10).build, 2000);
   assert.equal(typeof student('session', 1000).url, 'string');
 });
+
+test('a grade category is asked for on new assignments, and what Classroom did is reported', () => {
+  const data = classroomData();
+  const server = createServer({ owner: OWNER, classroom: data });
+  const t = server.as(OWNER);
+  t('listClasses');
+  server.sheets.get('Teachers').appendRow([OTHER, 'Other', '2026-01-01']);
+  const cid = t('importCourses', ['c1'])[0].class_id;
+  const L1 = { key: 'L1', ids: ['t1'] }; const L2 = { key: 'L2', ids: ['t3'] };
+  data.categories = [{ id: 'g1', name: 'Classwork' }, { id: 'g2', name: 'Tests' }];
+  // As documented, Classroom drops a category an app sends. The assignment is still made and the count says so.
+  const a = t('createAssignments', cid, [{ ...L1, title: 'One', points: 12, due: '' }], { publish: false });
+  assert.equal(a.created, 1);
+  assert.deepEqual(a.category, { name: 'Classwork', found: true, set: 0, ignored: 1 });
+  const tried = t('setCategories', cid, 'Classwork');
+  assert.equal(tried.set, 0);
+  assert.equal(tried.refused, 1);
+  assert.ok(tried.error);
+  // If Classroom ever takes it, it is used and counted.
+  data.takesCategory = true;
+  const b = t('createAssignments', cid, [{ ...L2, title: 'Two', points: 12, due: '' }], { publish: false });
+  assert.deepEqual(b.category, { name: 'Classwork', found: true, set: 1, ignored: 0 });
+  assert.equal(t('setCategories', cid, 'classwork').set, 2);
+  assert.equal(t('gradeSyncStatus', cid, [L1]).items[0].category, 'Classwork');
+  // A class with no such category sets none, and only the owner may try.
+  assert.equal(t('setCategories', cid, 'Homework').found, false);
+  assert.equal(server.raw(OTHER, 'setCategories', [cid, 'Classwork']).ok, false);
+  assert.equal(server.raw('ava@school.test', 'setCategories', [cid, 'Classwork']).ok, false);
+});

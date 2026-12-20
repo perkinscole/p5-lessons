@@ -147,6 +147,7 @@ export function unmadeCount(items) {
  * is not in the category the teacher names, with a link that opens it in Classroom to change there.
  */
 const CATEGORY = 'pixeltrail.category';
+const wantedCategory = () => { try { return localStorage.getItem(CATEGORY) || 'Classwork'; } catch (_) { return 'Classwork'; } };
 export function categoryButton(getClasses) {
   const out = h('div.stack.tight');
   const check = h('button.btn', { type: 'button', onclick: async () => {
@@ -186,6 +187,29 @@ export function categoryButton(getClasses) {
         }
       }
       list.append(h('p', h('strong', wrong ? `${wrong} to change, ${right} already right.` : `Every assignment is in ${target}.`)));
+      if (wrong) {
+        // Classroom says apps cannot set this. It costs one request a class to find out for sure.
+        const links = [...list.querySelectorAll('.category-list a')].map((a) => a.href);
+        const tryIt = h('button.btn', { type: 'button', onclick: async () => {
+          tryIt.disabled = true;
+          const said = h('div.stack.tight');
+          list.append(said);
+          let set = 0;
+          for (const c of classes) {
+            try {
+              const r = await app.store.setCategories(c.id, target);
+              set += r.set || 0;
+              said.append(h('p.small', { translate: 'no', class: r.set && !r.refused ? '' : 'warn' }, `${c.name}: ${!r.found ? `no category called "${target}" in this class` : r.set ? `${r.set} set` : 'Classroom refused'}${r.refused && r.found ? ` (${r.refused} not set${r.error ? `: ${r.error}` : ''})` : ''}.`));
+            } catch (e) { said.append(h('p.small.warn', { translate: 'no' }, `${c.name}: ${(e && e.message) || 'Classroom did not answer.'}`)); }
+          }
+          tryIt.disabled = false;
+          if (set) run();
+        } }, 'Try to set them from here');
+        const copy = h('button.btn', { type: 'button', onclick: async () => {
+          try { await navigator.clipboard.writeText(links.join('\n')); toast(`Copied ${links.length} links.`); } catch (_) { toast('This browser would not copy. Select the links and copy them.', 'error'); }
+        } }, `Copy the ${links.length} links`);
+        list.append(h('div.row', tryIt, copy));
+      }
     };
     modal((close) => h('div.stack',
       h('h2', '🏷️ Grade categories'),
@@ -456,12 +480,17 @@ export async function sendGradesTab(cls, reload) {
     create.textContent = 'Creating...';
     const r = await attempt(() => app.store.createAssignments(cls.id, list.map((p) => ({
       ...wireSlot(p.slot), title: p.name.value.trim(), points: Number(p.points.value), due: p.due.value, description: describe(p.slot),
-    })), { publish: publish.checked, unit: unitName() }));
+    })), { publish: publish.checked, unit: unitName(), category: wantedCategory() }));
     if (!r) { drawCreate(); return; }
     toast(`Created ${r.created} assignment${r.created === 1 ? '' : 's'} in Classroom${r.created && r.topic ? `, under the unit "${r.unit || unitName()}"` : ''}.`);
     const notes = [...r.skipped, ...r.failed];
     // Say plainly when the unit could not be made, and what to do about it.
     if (r.created && !r.topic) notes.unshift(noUnit(r.topic_error));
+    // The grade category is asked for, and Classroom may not take it from an app. Say which happened.
+    const cat = r.category;
+    if (r.created && cat && !cat.found) notes.push(`This class has no grade category called "${cat.name}" in Classroom, so none was set.`);
+    else if (r.created && cat && cat.ignored) notes.push(`Classroom did not take the grade category on ${cat.ignored} of them. Set it in Classroom: see Check grade categories.`);
+    else if (r.created && cat && cat.set) toast(`${cat.set} put in the ${cat.name} grade category.`);
     if (notes.length) clear(createOut).append(...notes.map((x) => h('p.warn.small', x)));
     else reload();
   };
