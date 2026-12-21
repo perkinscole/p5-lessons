@@ -132,7 +132,12 @@ function route_(me, routes, method, args) {
   }
 }
 
-const TEACHER_READS = new Set(['overdueList', 'placeholderList', 'classLinks', 'classDue', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
+const day_ = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '');
+function termsAll_() {
+  try { const v = JSON.parse(PropertiesService.getScriptProperties().getProperty('TERMS') || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; }
+}
+const termOf_ = (me) => termsAll_()[me.email] || { from: '', to: '', missing: '50', set: false };
+const TEACHER_READS = new Set(['getTerm', 'overdueList', 'placeholderList', 'classLinks', 'classDue', 'listClasses', 'getClass', 'listStudents', 'classBoard', 'classWork', 'waitingWork', 'diagnosticResults', 'getWorkFull', 'getClassPlan', 'classroomWork',
   'classAlerts', 'alertSummary', 'getPace', 'getDigest', 'arcade', 'arcadeAll', 'arcadeGame', 'listSprites', 'listSongs', 'listTeams', 'gradeSyncStatus', 'lessonRatings',
   'helpRequests', 'markHelped', 'listGoogleCourses', 'dataInfo', 'libraryPart', 'translate', 'reportBug', 'bugReports', 'closeBug', 'previewStart', 'asStudent']);
 const BOARD_WRITES = new Set(['unsubmitWork', 'shareCrew', 'answerCrew', 'leaveCrew', 'nameCrew', 'updateProfile', 'submitWork', 'setShared', 'saveSprite', 'deleteSprite', 'rateLesson']);
@@ -2771,6 +2776,15 @@ const TEACHER_ROUTES = {
   // Work waiting for review in every class this teacher owns, for the Classes page. Three reads in
   // all, however many classes there are: asking classWork for each of ten classes made the page
   // wait on thirty or more reads and it stopped starting in time.
+  // The teacher's term: two dates and what past-due work counts as, one for all their classes. It is
+  // a small note in the script's properties, keyed by the teacher, so it is the same on any computer.
+  getTerm: (me) => termOf_(me),
+  saveTerm: (me, t) => {
+    const all = termsAll_();
+    all[me.email] = { from: day_(t && t.from), to: day_(t && t.to), missing: ['50', '0', ''].indexOf(String((t && t.missing) ?? '50')) >= 0 ? String((t && t.missing) ?? '50') : '50', set: true };
+    PropertiesService.getScriptProperties().setProperty('TERMS', JSON.stringify(all));
+    return all[me.email];
+  },
   waitingWork: (me) => {
     const names = new Map(rows_('Classes').filter((c) => c.teacher_email === me.email).map((c) => [c.id, c.name]));
     const classOf = new Map(rows_('Students').filter((s) => names.has(s.class_id)).map((s) => [s.id, s.class_id]));

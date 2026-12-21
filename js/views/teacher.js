@@ -31,6 +31,7 @@ export async function viewTeacherHome() {
   return h('div.stack',
     h('div.row.between', h('h1', 'Your classes'), h('div.row', classes.length > 0 && h('a.btn', { href: '#/growth' }, '📊 Growth quiz'), classes.length > 0 && h('a.btn', { href: '#/feedback' }, '💬 Feedback from all classes'), app.store.hasClassroom && classes.length > 0 && h('button.btn', { onclick: () => openSync(render) }, '🔄 Sync students'), app.store.hasClassroom && h('button.btn', { onclick: () => openImport(render) }, 'Import from Google Classroom'))),
     classes.length > 0 && gradingCard(classes),
+    classes.length > 0 && termCard(),
     classes.length
       ? h('div.class-grid', classes.map((c) => h('a.card.class-card', { href: `#/class/${c.id}` }, h('h2', c.name), alerts[c.id] > 0 && h('p.alert-chip', `${alerts[c.id]} need${alerts[c.id] === 1 ? 's' : ''} a check-in`), c.code && h('p', 'Class code: ', h('strong.code', c.code)))))
       : h('p.muted', 'No classes yet. Make your first one below.'),
@@ -299,23 +300,50 @@ function lookCard(works, nameOf) {
  * out here from scores already on the page, is never sent anywhere, and is for the teacher only.
  */
 const TERM = 'pixeltrail.term';
-function lettersCard(cls, students, works) {
+/**
+ * The term's two dates and what past-due work counts as. One term for all of the teacher's classes,
+ * kept with their account on the server (`getTerm`, `saveTerm`), so it is the same on every computer
+ * and is set once: on the Classes page, or from any class's letter grades. This browser's copy shows
+ * at once and is what is used if the server cannot be asked.
+ */
+function termControls(onChange) {
   let kept = {};
   try { kept = JSON.parse(localStorage.getItem(TERM) || '{}') || {}; } catch (_) { /* Start plain. */ }
-  const keep = () => { try { localStorage.setItem(TERM, JSON.stringify(kept)); } catch (_) { /* This visit only. */ } };
   const from = h('input', { type: 'date', value: kept.from || '', 'aria-label': 'First day of the term' });
   const to = h('input', { type: 'date', value: kept.to || '', 'aria-label': 'Last day of the term' });
   const missing = h('select', { 'aria-label': 'What past-due work that is not handed in counts as' },
     [['50', 'half credit (50%)'], ['0', 'zero'], ['', 'nothing (leave it out)']].map(([v, t]) => h('option', { value: v, selected: String(kept.missing ?? '50') === v }, t)));
+  const saved = h('span.muted.small', { 'aria-live': 'polite' });
+  const now = () => ({ from: from.value, to: to.value, missing: missing.value });
+  const show = (t) => { from.value = t.from || ''; to.value = t.to || ''; missing.value = String(t.missing ?? '50'); };
+  const keepHere = () => { try { localStorage.setItem(TERM, JSON.stringify(now())); } catch (_) { /* This visit only. */ } };
+  [from, to, missing].forEach((el) => el.addEventListener('change', () => {
+    keepHere();
+    if (onChange) onChange(now());
+    saved.textContent = 'Saving…';
+    app.store.saveTerm(now()).then(() => { saved.textContent = 'Saved for all your classes.'; }, () => { saved.textContent = 'Kept on this computer only. It did not save to the server.'; });
+  }));
+  const ready = app.store.getTerm().then((t) => { if (t && (t.from || t.to || t.set)) { show(t); keepHere(); } }, () => {}).then(() => now());
+  const el = h('div.row', h('label.field', h('span', 'Term starts'), from), h('label.field', h('span', 'Term ends'), to), h('label.field', h('span', 'Past-due work not handed in counts as'), missing), saved);
+  return { el, now, ready };
+}
+/** On the Classes page: set the term once for every class. */
+function termCard() {
+  const term = termControls();
+  return h('details.card.stack', h('summary', h('strong', '📅 Term dates for all classes')),
+    h('p.muted.small', 'Used for the "This term" letter grade on every class\'s Grades part. Set it once here; change it when the term changes.'),
+    term.el);
+}
+function lettersCard(cls, students, works) {
   const body = h('div.stack.tight', loading());
   let dates = null;
+  const controls = termControls(() => draw());
   const cell = (g) => (g && g.pct !== null ? [h('strong.letter', { class: g.pct < CHECK_BELOW ? 'low' : '' }, g.letter), h('span.muted.small', ` ${Math.round(g.pct)}%`)] : h('span.muted', '—'));
   const draw = () => {
     if (!dates) return;
-    kept = { from: from.value, to: to.value, missing: missing.value };
-    keep();
-    const term = !!(from.value || to.value);
-    const rows = classLetters(students, works, dates, { today: todayISO(), missing: missing.value === '' ? null : Number(missing.value), from: from.value, to: to.value });
+    const set = controls.now();
+    const term = !!(set.from || set.to);
+    const rows = classLetters(students, works, dates, { today: todayISO(), missing: set.missing === '' ? null : Number(set.missing), from: set.from, to: set.to });
     const check = rows.filter((r) => r.check);
     clear(body).append(
       h('p', h('strong', check.length ? `${check.length} to check in on: ` : 'Nobody to check in on right now.'), check.length ? h('span', { translate: 'no' }, check.map((r) => r.student.display_name).join(', ')) : ''),
@@ -326,13 +354,13 @@ function lettersCard(cls, students, works) {
           h('td', r.unit.missing ? h('span.warn', { title: `Lesson${r.unit.late.length === 1 ? '' : 's'} ${r.unit.late.join(', ')}` }, String(r.unit.missing)) : ''),
           h('td', r.unit.waiting ? String(r.unit.waiting) : '')))))));
   };
-  [from, to, missing].forEach((el) => el.addEventListener('change', draw));
   // Due dates say what is past due and which term a lesson belongs to. Without them the grades still show.
-  app.store.classDue(cls.id).catch(() => ({})).then((d) => { dates = d || {}; draw(); });
+  Promise.all([app.store.classDue(cls.id).catch(() => ({})), controls.ready]).then(([d]) => { dates = d || {}; draw(); });
   return h('details.card.stack.letters-card', { open: true },
     h('summary', h('strong', '🔤 Letter grades and who to check in on')),
     h('p.muted.small', `Only you see this. It is your rubric scores added up by each lesson's points: A+ is 97 and up, and under ${CHECK_BELOW} (below a C-) or two lessons past due puts a student on the check-in list. A lesson belongs to the term its due date is in.`),
-    h('div.row', h('label.field', h('span', 'Term starts'), from), h('label.field', h('span', 'Term ends'), to), h('label.field', h('span', 'Past-due work not handed in counts as'), missing)),
+    controls.el,
+    h('p.muted.small', 'The term is the same for all your classes.'),
     body);
 }
 

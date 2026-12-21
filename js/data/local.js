@@ -842,6 +842,8 @@ export function createLocalStore() {
       if (w) { w.shared = shared; save(); }
     },
 
+    async getTerm() { return clone(db.term || { from: '', to: '', missing: '50', set: false }); },
+    async saveTerm(t) { db.term = { from: t.from || '', to: t.to || '', missing: String(t.missing ?? '50'), set: true }; save(); return clone(db.term); },
     async waitingWork() {
       const classOf = new Map(db.students.map((s) => [s.id, s.class_id]));
       return db.works.filter((w) => w.status === 'submitted' && classOf.has(w.student_id)).map((w) => ({ id: w.id, class_id: classOf.get(w.student_id), submitted_at: w.submitted_at || w.updated_at || '' }));

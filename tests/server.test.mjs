@@ -2075,3 +2075,17 @@ test('a grade category is asked for on new assignments, and what Classroom did i
   assert.equal(server.raw(OTHER, 'setCategories', [cid, 'Classwork']).ok, false);
   assert.equal(server.raw('ava@school.test', 'setCategories', [cid, 'Classwork']).ok, false);
 });
+
+test('a teacher sets one term for all their classes, and it is theirs alone', () => {
+  const { server } = classroomSetup();
+  const t = server.as(OWNER);
+  assert.deepEqual(t('getTerm'), { from: '', to: '', missing: '50', set: false });
+  assert.deepEqual(t('saveTerm', { from: '2026-12-01', to: '2027-01-22', missing: '0' }), { from: '2026-12-01', to: '2027-01-22', missing: '0', set: true });
+  assert.equal(t('getTerm').to, '2027-01-22');
+  // Anything that is not a date or one of the three choices is dropped.
+  assert.deepEqual(t('saveTerm', { from: '<b>', to: 'tomorrow', missing: '99' }), { from: '', to: '', missing: '50', set: true });
+  // Another teacher has their own, and a student has none of it.
+  assert.equal(server.as(OTHER)('getTerm').set, false);
+  assert.equal(server.raw('ava@school.test', 'getTerm', []).ok, false);
+  assert.equal(server.raw('ava@school.test', 'saveTerm', [{ from: '2026-01-01' }]).ok, false);
+});
