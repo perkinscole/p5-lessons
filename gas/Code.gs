@@ -13,7 +13,7 @@ const MAX_SPRITE_CHARS = CELL_CHUNK * SPRITE_CELLS;
 const chunkCols_ = (n) => Array.from({ length: n }, (_, i) => `data${i + 1}`);
 // Fields added after classes started using the app go at the end of the row, after the code
 // columns, so rows already in a teacher's Sheet keep their columns. metaWorks_ reads them too.
-const WORK_TAIL = ['step_at', 'quiz_first'];
+const WORK_TAIL = ['step_at', 'quiz_first', 'claimed'];
 const WORK_META = ['id', 'student_id', 'lesson_id', 'status', 'stretch_done', 'reflection', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'auto_ok', 'shared', 'submitted_at', 'updated_at'];
 const SONG_COLS = ['id', 'class_id', 'student_id', 'teacher_email', 'author_name', 'name', 'data', 'published', 'created_at'];
 const SPRITE_META = ['id', 'class_id', 'student_id', 'teacher_email', 'author_name', 'name', 'frames', 'w', 'h', 'published', 'created_at'];
@@ -72,7 +72,7 @@ const SCHEMA = {
 };
 const NUMBERS = new Set(['best_floor', 'hop_level', 'hop_score', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
 const BOOLEANS = new Set(['run_free', 'auto_ok', 'shared', 'published', 'started', 'music_open']);
-const OBJECTS = new Set(['answers', 'extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent', 'returned']);
+const OBJECTS = new Set(['claimed', 'answers', 'extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent', 'returned']);
 const PATHS = ['platformer', 'adventure', 'arcade', 'mind'];
 const ML5_PARTS = 0; // Set by the build: how many ML5_n files it made.
 
@@ -3085,6 +3085,10 @@ function saveTeams_(me, classId, lessonId, groups) {
 }
 
 /** First tries on check questions are kept once: a later answer never replaces the first. */
+function claims_(had, sent) {
+  const all = [...(Array.isArray(had) ? had : []), ...(Array.isArray(sent) ? sent : [])].map((n) => Math.round(Number(n))).filter((n) => n >= 0 && n <= 40);
+  return all.filter((n, i) => all.indexOf(n) === i).sort((a, b) => a - b).slice(0, 41);
+}
 function firstTries_(had, sent) {
   const out = {};
   Object.keys(sent && typeof sent === 'object' ? sent : {}).slice(0, 20).forEach((k) => { if (/^\d{1,2}$/.test(k)) out[k] = !!sent[k]; });
@@ -3141,6 +3145,8 @@ function saveMyWork_(me, lessonId, patch, extra) {
       auto_ok: !!patch.auto_ok,
       // How far through the lesson's steps the student has got, for the class display.
       quiz_first: firstTries_(existing && existing.quiz_first, patch.quiz_first),
+      // Steps the student marked done themselves, because a check can be wrong. Kept once marked.
+      claimed: claims_(existing && existing.claimed, patch.claimed),
       step_at: patch.step_at === undefined ? (existing ? existing.step_at : 0) : Math.max(0, Math.min(40, Math.round(Number(patch.step_at) || 0))),
       updated_at: now_(),
       ...(extra || {}),

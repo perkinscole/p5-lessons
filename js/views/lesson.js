@@ -283,6 +283,13 @@ export async function viewLesson(main, id, previewPath) {
     const ask = mine.find((q) => q.before);
     return [{ step, n: i, ask }, ...mine.filter((q) => q !== ask).map((quiz) => ({ quiz }))];
   })];
+  // A check can be wrong: finished code the check does not recognise left a step "Not done yet" with
+  // no way for the student to say otherwise. So a student can mark a step done themselves. It then
+  // counts as done everywhere on this page, is saved (`claimed`), and the teacher is shown which
+  // steps were marked by hand when they review.
+  const claimed = new Set((work && Array.isArray(work.claimed) ? work.claimed : []).map(Number));
+  const passes = (s, code) => stepPasses(s, code) || claimed.has(lesson.steps.indexOf(s));
+  const summary = (code) => { const results = lesson.steps.map((s) => passes(s, code)); return { results, passed: results.filter(Boolean).length, total: results.length }; };
   const answered = new Set(work && work.quiz_total === asked.length && asked.length ? quizzes : quizzes.filter((q) => !asked.includes(q)));
   let quizRight = work?.quiz_right || 0;
   let stepIndex = 0;
@@ -299,11 +306,19 @@ export async function viewLesson(main, id, previewPath) {
     return 0;
   };
   let furthest = Math.min(Number(work?.step_at) || 0, lesson.steps.length);
+  // Work that has been handed in was at the end, whatever number was saved: steps added to the
+  // lesson since would otherwise open it part-way through.
+  const handedIn = !!work && (['submitted', 'approved', 'returned'].includes(work.status) || !!work.submitted_at);
+  if (handedIn) furthest = lesson.steps.length;
   if (furthest > 0) stepIndex = furthest >= lesson.steps.length ? flow.length : Math.max(0, flow.findIndex((x) => x.step && x.n === furthest));
   // Questions answered on an earlier visit stay answered, so coming back doesn't mean doing them again.
   quizzes.forEach((q, k) => {
     const own = k - (warmUp ? 1 : 0);
     if (own < 0 ? furthest > 0 : (work?.quiz_first || {})[own] !== undefined) answered.add(q);
+    // A question on a step the student is already past was added to the lesson after they did it
+    // (nobody gets past an unanswered question). It must not pull them back: students whose work
+    // was sent back were dropped at such a question, far from where they had been.
+    else if (handedIn || (typeof q.after === 'number' && q.after < furthest)) answered.add(q);
   });
   // A student can't go past a question they haven't answered. Teachers looking at a lesson can.
   const gate = () => {
@@ -622,9 +637,9 @@ export async function viewLesson(main, id, previewPath) {
   const persist = async () => {
     if (preview || locked) return;
     const src = mainCode();
-    const c = checkSummary(lesson, allCode());
+    const c = summary(allCode());
     try {
-      work = await app.store.saveWork(id, { ...codePatch(src), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: furthest, ...quizPatch() });
+      work = await app.store.saveWork(id, { ...codePatch(src), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: furthest, claimed: [...claimed], ...quizPatch() });
       dirty = false;
       if (work.team_lost) pollTeam(); // Someone else changed the project: catch up.
       status.textContent = 'All saved';
@@ -655,7 +670,7 @@ export async function viewLesson(main, id, previewPath) {
   const stepBox = h('div.step-body');
   const dots = h('ol.step-dots');
   const reflect = h('textarea', { rows: 3, value: work?.reflection || '', readOnly: locked, oninput: markDirty, 'aria-label': 'Your reflection' });
-  const progress = () => lesson.steps.map((s) => stepPasses(s, allCode()));
+  const progress = () => lesson.steps.map((s) => passes(s, allCode()));
 
   const drawDots = () => {
     const results = progress();
@@ -790,7 +805,7 @@ export async function viewLesson(main, id, previewPath) {
     render();
   };
   const finishPane = () => {
-    const c = checkSummary(lesson, allCode());
+    const c = summary(allCode());
     return h('div.stack',
       h('p.eyebrow', 'Last step'),
       h('h2', '★ Reflect and submit'),
@@ -821,7 +836,7 @@ export async function viewLesson(main, id, previewPath) {
   let placeMarks = [];
   const clearPlace = () => { placeMarks.forEach((m) => m()); placeMarks = []; };
   const stepAt = (s) => s.at || (s.edits && s.edits[0] && s.edits[0].at);
-  const placeOf = (s) => (s && !s.reveal && stepAt(s) && !(s.check && stepPasses(s, allCode())) ? placeFor(mainCode(), stepAt(s)) : null);
+  const placeOf = (s) => (s && !s.reveal && stepAt(s) && !(s.check && passes(s, allCode())) ? placeFor(mainCode(), stepAt(s)) : null);
   const placeBox = h('div.step-place');
   function showPlace(place) {
     clearPlace();
@@ -881,7 +896,7 @@ export async function viewLesson(main, id, previewPath) {
       // Marking it red told students their working code was wrong.
       if (want.includes('(') && /\)\s*;?$/.test(typed) && typed.split('(')[0] === want.split('(')[0]) continue;
       if (!want.startsWith(typed)) {
-        if (typing.step.check && stepPasses(typing.step, allCode())) { stopTyping(); return; }
+        if (typing.step.check && passes(typing.step, allCode())) { stopTyping(); return; }
         ghost(line, `   ✗ should be: ${target.trim()}`, true); return;
       }
       let pos = 0;
@@ -978,7 +993,7 @@ export async function viewLesson(main, id, previewPath) {
     const wait = pending(item);
     const { brief, more } = briefOf(s);
     if (getSettings().autoRead) speak(wait ? brief.split(/\n\s*\n/).slice(0, -1).join(' ') || brief : brief);
-    const passing = s.check && stepPasses(s, allCode());
+    const passing = s.check && passes(s, allCode());
     const display = shownCode(s);
     // Where a step has one place, the card shows the new line among the student's own lines.
     const rows = !passing && !wait && canEdit(MAIN) ? placedView(mainCode(), s) : null;
@@ -1010,7 +1025,7 @@ export async function viewLesson(main, id, previewPath) {
         },
       }, 'Add the starter code'));
     const kind = kindOf(s);
-    const nextLabel = () => (kind === 'read' ? 'Got it, next' : !s.check || stepPasses(s, allCode()) ? 'Next' : 'Skip for now');
+    const nextLabel = () => (kind === 'read' ? 'Got it, next' : !s.check || passes(s, allCode()) ? 'Next' : 'Skip for now');
     // A read-first question gets the card to itself: the idea, then the question, and nothing about
     // what to type. The teacher found a question and a coding instruction on one card confusing.
     // The coding step (the brief's last paragraph, the place and the code) comes once it is answered.
@@ -1046,7 +1061,17 @@ export async function viewLesson(main, id, previewPath) {
       s.action === 'teachable' && h('a.btn.primary', { href: 'https://teachablemachine.withgoogle.com/train/image', target: '_blank', rel: 'noopener noreferrer' }, 'Open Teachable Machine ↗'),
       s.hint && !passing && !wait && h('details.hint', h('summary', 'Hint'), md(s.hint)),
       more && !wait && h('details.hint', h('summary', 'Why?'), md(more), readButton(() => more, 'Read the explanation aloud')),
-      s.check && !wait && h('p.step-check', { class: passing ? 'ok' : 'wait' }, passing ? '✓ Done' : 'Not done yet'),
+      s.check && !wait && h('p.step-check', { class: passing ? 'ok' : 'wait' }, passing ? (claimed.has(flow[stepIndex].n) && !stepPasses(s, allCode()) ? '✓ Marked done by you' : '✓ Done') : 'Not done yet'),
+      // For when the check is wrong: the student says so, and the teacher sees that they did.
+      s.check && !wait && isStudent && !locked && h('button.btn.small.claim-step', { type: 'button', hidden: !!passing, title: 'Use this if you finished the step and it still says Not done yet. Your teacher will see that you marked it.', onclick: (e) => {
+        const n = flow[stepIndex].n;
+        claimed.add(n);
+        cheered.add(n);
+        gainXP(e.currentTarget, XP.step);
+        markDirty();
+        saveSoon();
+        drawStep();
+      } }, 'I did this step'),
       isStudent && confusingButton(id, `step:${flow[stepIndex].n}`, myFlags),
       h('div.row.step-nav',
         stepIndex > 0 && h('button.btn', { onclick: () => { stepIndex--; drawStep(); } }, 'Back'),
@@ -1172,7 +1197,7 @@ export async function viewLesson(main, id, previewPath) {
   let submitNote = '';
   async function submit() {
     if (submitting || asking) return;
-    const c = checkSummary(lesson, allCode());
+    const c = summary(allCode());
     if (c.passed < c.total) {
       asking = true;
       const sure = await confirmBox('Some checks are not passing', `${c.passed} of ${c.total} checks pass. Your teacher will see that. Sometimes the checker misses a different but correct way of doing things, so you can still submit if you think it works.`, 'Submit anyway');
@@ -1194,7 +1219,7 @@ export async function viewLesson(main, id, previewPath) {
       if (stepIndex >= flow.length) drawStep();
     }, 8000);
     try {
-      saved = await app.store.submitWork(id, { ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: lesson.steps.length, ...quizPatch() });
+      saved = await app.store.submitWork(id, { ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: lesson.steps.length, claimed: [...claimed], ...quizPatch() });
     } catch (e) {
       console.error(e);
       submitNote = `Not submitted yet: ${e.message || 'something went wrong.'} Your code is still here. Press Submit again.`;
@@ -1380,7 +1405,7 @@ export async function viewLesson(main, id, previewPath) {
     if (document.hidden || document.querySelector('.backdrop, .fx-splash')) { lastActive = Date.now(); return; }
     const idle = (Date.now() - lastActive) / 1000;
     const item = flow[stepIndex];
-    const todo = item && item.step && !pending(item) && kindOf(item.step) === 'do' && !(item.step.check && stepPasses(item.step, allCode()));
+    const todo = item && item.step && !pending(item) && kindOf(item.step) === 'do' && !(item.step.check && passes(item.step, allCode()));
     if (idle > 25 && nudged < 1) {
       nudged = 1;
       // What to look at depends on the step: where the code goes, an answer to pick, or the way on.
@@ -1398,11 +1423,11 @@ export async function viewLesson(main, id, previewPath) {
   ['pointerdown', 'keydown', 'wheel'].forEach((ev) => window.addEventListener(ev, active, true));
 
   // Steps that were already done when the lesson opened stay quiet. Finishing one chimes once.
-  const cheered = new Set(lesson.steps.map((s, i) => (s.check && stepPasses(s, allCode()) ? i : -1)));
+  const cheered = new Set(lesson.steps.map((s, i) => (s.check && passes(s, allCode()) ? i : -1)));
   const onChange = debounce(() => {
     drawDots();
     drawPlace();
-    const fresh = lesson.steps.map((s, i) => i).filter((i) => lesson.steps[i].check && !cheered.has(i) && stepPasses(lesson.steps[i], allCode()));
+    const fresh = lesson.steps.map((s, i) => i).filter((i) => lesson.steps[i].check && !cheered.has(i) && passes(lesson.steps[i], allCode()));
     fresh.forEach((i) => cheered.add(i));
     if (fresh.length && !applyingRemote) {
       chime('step');
@@ -1417,8 +1442,10 @@ export async function viewLesson(main, id, previewPath) {
     const item = flow[stepIndex];
     const el = stepBox.querySelector('.step-check');
     if (item?.step?.check && el) {
-      const ok = stepPasses(item.step, allCode());
+      const ok = passes(item.step, allCode());
       el.className = `step-check ${ok ? 'ok' : 'wait'}`;
+      const mark = stepBox.querySelector('.claim-step');
+      if (mark) mark.hidden = !!ok;
       el.textContent = ok ? '✓ Done' : 'Not done yet';
       const next = stepBox.querySelector('.step-next');
       if (next) { next.textContent = ok ? 'Next' : 'Skip for now'; next.classList.toggle('primary', ok); }

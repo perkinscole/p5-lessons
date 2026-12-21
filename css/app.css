@@ -1797,3 +1797,5 @@ a.due-row:hover, a.due-row:focus-visible { outline: 2px solid var(--dc); }
 .letter { display: inline-block; min-width: 2.2em; }
 .letter.low { color: #a01515; }
 .letters tr.checkin .muted { color: #5c4a12; }
+.claim-step { align-self: flex-start; }
+.claim-step[hidden] { display: none; }

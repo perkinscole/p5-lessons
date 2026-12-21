@@ -807,6 +807,7 @@ export async function viewReview(main, workId) {
         h('p.small', `Stretch goals claimed: ${w.stretch_done}`),
         w.quiz_total > 0 && h('p.small', `Quick checks right on the first try: ${w.quiz_right} of ${w.quiz_total}`),
         effortPanel(w),
+        claimedPanel(w, lesson),
       ),
       h('section.stack', h('h2', 'Code'), host),
       w.team && teamPanel(w.team),
@@ -827,6 +828,15 @@ export async function viewReview(main, workId) {
 }
 
 /** On the review page: what this work shows about the effort behind it. */
+/** Steps the student marked done themselves because the check said otherwise: worth a glance at those. */
+function claimedPanel(w, lesson) {
+  const marked = (Array.isArray(w.claimed) ? w.claimed : []).filter((n) => lesson.steps[n] && !checkSummary(lesson, w.code).results[n]);
+  if (!marked.length) return null;
+  return h('div.stack.tight.effort.look', h('h3', `Marked done by the student (${marked.length})`),
+    h('p.small', 'The check did not pass these, and the student said they did them. Either the check is wrong or the step is not done.'),
+    h('ul.look-notes', marked.map((n) => h('li', `Step ${n + 1}: ${lesson.steps[n].title}`))));
+}
+
 function effortPanel(w) {
   const effort = effortOf(w, w.code);
   return h('div.stack.tight.effort', { class: effort.level },

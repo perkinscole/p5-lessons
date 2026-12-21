@@ -2089,3 +2089,14 @@ test('a teacher sets one term for all their classes, and it is theirs alone', ()
   assert.equal(server.raw('ava@school.test', 'getTerm', []).ok, false);
   assert.equal(server.raw('ava@school.test', 'saveTerm', [{ from: '2026-01-01' }]).ok, false);
 });
+
+test('a student can mark a step done themselves, and the teacher is shown which', () => {
+  const { server, teacher, ids, cls } = setup();
+  const ari = server.as(ARI);
+  ari('saveWork', 't1', { code: 'x', assets: {}, claimed: [3, 3, 1, 99, -2, 'x'] });
+  assert.deepEqual(ari('myWorks', ['t1'])[0].claimed, [1, 3]);
+  // A later save that sends none keeps them; more are added.
+  ari('saveWork', 't1', { code: 'y', assets: {}, claimed: [5] });
+  assert.deepEqual(ari('myWorks', ['t1'])[0].claimed, [1, 3, 5]);
+  assert.deepEqual(teacher('classWork', cls.id).find((w) => w.student_id === ids[ARI] && w.lesson_id === 't1').claimed, [1, 3, 5]);
+});
