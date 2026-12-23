@@ -169,10 +169,16 @@ export function later(work, failed, onFail) {
 }
 export const savesInFlight = () => saving;
 
-export function debounce(fn, ms) {
+/** With `most`, it runs at least that often while calls keep coming, and not only once they stop. */
+export function debounce(fn, ms, most = Infinity) {
   let t;
-  const wrapped = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
-  wrapped.cancel = () => clearTimeout(t);
+  let since = 0;
+  const wrapped = (...a) => {
+    clearTimeout(t);
+    since = since || Date.now();
+    t = setTimeout(() => { since = 0; fn(...a); }, Math.max(0, Math.min(ms, since + most - Date.now())));
+  };
+  wrapped.cancel = () => { clearTimeout(t); since = 0; };
   return wrapped;
 }
 

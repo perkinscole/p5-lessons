@@ -760,6 +760,7 @@ test('step progress is saved at the end of the row, so existing rows keep their 
   assert.equal(ari('myWorks').find((w) => w.lesson_id === 't3').step_at, 3);
   ari('saveWork', 't3', { code: 'let x = 2;', assets: {} });
   assert.equal(ari('myWorks').find((w) => w.lesson_id === 't3').step_at, 3, 'a save without a step keeps the old one');
+  assert.equal(ari('saveWork', 't3', { code: 'let x = 1;', assets: {}, step_at: 1 }).step_at, 3, 'an old tab cannot take progress back');
   assert.equal(ari('saveWork', 't3', { code: 'x', assets: {}, step_at: 999 }).step_at, 40);
   const board = teacher('classBoard', cls.id).find((s) => s.id === ids[ARI]);
   assert.equal(board.works.find((w) => w.lesson_id === 't3').step_at, 40);

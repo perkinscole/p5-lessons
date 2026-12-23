@@ -25,6 +25,7 @@ import { onSettings, getSettings, readButton, speak, stopSpeaking } from '../set
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { dueFor } from '../curriculum/due.js';
 import { crewControl } from './crew.js';
+import { draftKey, keepDraft, readDraft, dropDraft, restoreDraft, restoreTeamFiles } from '../draft.js';
 import { isProject, allSlots, slotDone } from '../curriculum/classroom.js';
 
 /**
@@ -176,6 +177,13 @@ function standardChips(id, panel) {
 // A teacher looking at a lesson can switch on what a student in supported mode sees.
 let previewSupport = false;
 
+// The page that has each lesson open now. A page that was left keeps trying to send work that would
+// not save, but not once the same lesson has been opened again: that page has the newer work.
+const openPages = new Map();
+
+// This browser's own storage, or nothing where it is refused.
+const storage = (() => { try { return window.localStorage; } catch (_) { return null; } })();
+
 export async function viewLesson(main, id, previewPath) {
   const lesson = getLesson(id);
   if (!lesson) throw new Error('That lesson does not exist.');
@@ -190,6 +198,11 @@ export async function viewLesson(main, id, previewPath) {
   let code;
   let assets = {};
   let startFiles = {};
+  // A copy of what has not reached the server yet, kept in this browser (js/draft.js), so a reload
+  // cannot lose it. Not for a teacher's Student view, where starting over must start clean.
+  const pageId = Math.random().toString(36).slice(2);
+  const draftAt = isStudent && storage && !app.session.preview ? draftKey(app.session.student.id, id) : '';
+  let restored = false;
 
   if (isStudent) {
     let flagList;
@@ -207,6 +220,8 @@ export async function viewLesson(main, id, previewPath) {
     doneLink = mine.length ? links[mine[0].key] : '';
     myFlags = new Map(flagList.map((f) => [f.target, f.reason]));
     helpOpen = !!helpNow.open;
+    // Another page was opened while this one was loading. It must not take over from it.
+    if (!main.isConnected) return null;
     path = me.student.path;
     const roadOrder = sequence(path);
     if (team) {
@@ -223,7 +238,19 @@ export async function viewLesson(main, id, previewPath) {
     noticeWorks(me.works);
     // Never open the editor on a lesson whose code did not arrive: an empty editor would be saved over real work.
     if (me.works.some((w) => needCode.includes(w.lesson_id) && w.full === false)) throw new Error('Your code did not load. Reload the page to try again.');
-    if (work) {
+    const draft = draftAt ? readDraft(storage, draftAt) : null;
+    if (draft && team) {
+      const doc = restoreTeamFiles(team.doc, team.holders, me.student.id, draft);
+      if (doc) { team = { ...team, doc }; restored = true; }
+      const { code: _c, files: _f, assets: _a, ...rest } = draft.work;
+      const own = restoreDraft(work && { ...work, contribution: team.my_note }, { ...draft, work: rest });
+      if (own) { work = own; team = { ...team, my_note: own.contribution ?? team.my_note }; restored = true; }
+    } else if (draft) {
+      const back = restoreDraft(work, draft);
+      if (back) { work = back; restored = true; }
+    }
+    if (draft && !restored) dropDraft(storage, draftAt);
+    if (work && work.code !== undefined) {
       code = work.code;
       assets = work.assets || {};
       startFiles = work.files || {};
@@ -256,13 +283,14 @@ export async function viewLesson(main, id, previewPath) {
   // main.js reads this: a lesson locked as approved is opened again if the teacher sends it back.
   // Handed-in work is read only until the student unsubmits it. The teacher asked for this so what
   // they grade is what was handed in. `locked` also turns on when the student submits on this page.
+  let submitting = false; // Read only while it is being sent too: what is typed then would not be in it.
   let locked = isStudent && (work?.status === 'approved' || work?.status === 'submitted');
   app.openLesson = { id, locked };
   // Group projects: each file has its own keyboard, so group members can work at the same time in
   // different files. holders says who is editing each file right now.
   let holders = (team && team.holders) || {};
   const iHold = (name) => !!team && holders[name] === me.student.id;
-  const canEdit = (name) => !locked && (!team || iHold(name));
+  const canEdit = (name) => !locked && !submitting && (!team || iHold(name));
   let driving = !!team && Object.values(holders).includes(me.student.id);
   let readOnly = !canEdit('sketch.js');
   let applyingRemote = false;
@@ -331,6 +359,9 @@ export async function viewLesson(main, id, previewPath) {
   const kindOf = (step) => (step.check || step.code !== undefined || step.edits || step.skeleton || step.provides || step.action ? 'do' : 'read');
   let stretchDone = work?.stretch_done || 0;
   let dirty = false;
+  let edits = 0; // Counts changes, so a save knows whether more was typed while it was on its way.
+  let closed = false;
+  openPages.set(id, pageId);
   const stdPanel = standardsPanel(id, preview);
   const status = h('span.save-state', { 'aria-live': 'polite' }, preview ? 'Teacher preview: nothing is saved' : approved ? 'Approved: read only' : locked ? 'Submitted: read only' : 'All saved');
 
@@ -634,16 +665,31 @@ export async function viewLesson(main, id, previewPath) {
     ].filter(Boolean));
   }
 
+  // Everything about this lesson that is the student's, as it is on the page now.
+  const workNow = () => ({ ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, step_at: furthest, claimed: [...claimed], ...quizPatch() });
+  const keepNow = () => {
+    keepSoon.cancel();
+    if (draftAt && dirty && !locked && openPages.get(id) === pageId) keepDraft(storage, draftAt, workNow(), { base: work?.updated_at, owner: pageId });
+  };
+  const keepSoon = debounce(keepNow, 400, 2000);
   const persist = async () => {
-    if (preview || locked) return;
-    const src = mainCode();
+    if (preview || locked || (closed && openPages.get(id) !== pageId)) return true;
     const c = summary(allCode());
+    const upTo = edits;
+    keepNow();
     try {
-      work = await app.store.saveWork(id, { ...codePatch(src), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: furthest, claimed: [...claimed], ...quizPatch() });
-      dirty = false;
-      if (work.team_lost) pollTeam(); // Someone else changed the project: catch up.
-      status.textContent = 'All saved';
+      const saved = await app.store.saveWork(id, { ...workNow(), checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total });
+      if (locked) return true; // Handed in meanwhile, and that answer is the newer one.
+      work = saved;
+      if (work.team_lost && !closed) pollTeam(); // Someone else changed the project: catch up.
       status.classList.remove('bad');
+      // Typed while the save was on its way: that part still has to go.
+      if (edits !== upTo) { keepNow(); saveSoon(); return true; }
+      dirty = false;
+      keepSoon.cancel();
+      if (draftAt) dropDraft(storage, draftAt, pageId);
+      status.textContent = 'All saved';
+      return true;
     } catch (e) {
       // A busy server is not the student's problem: say it calmly and keep trying.
       const busy = /busy/i.test(e.message || '');
@@ -651,6 +697,7 @@ export async function viewLesson(main, id, previewPath) {
       status.classList.toggle('bad', !busy);
       console.error(e);
       saveSoon(); // Try again, so a busy moment can't lose a student's work.
+      return false;
     }
   };
   // The first try on each of the lesson's own questions, for the teacher's feedback report.
@@ -658,10 +705,14 @@ export async function viewLesson(main, id, previewPath) {
   const ownIndex = (q) => quizzes.indexOf(q) - (warmUp ? 1 : 0);
   function quizPatch() { return { quiz_right: quizRight, quiz_total: answered.size === quizzes.length ? asked.length : 0, quiz_first: quizFirst }; }
   // Groups save more often, so partners see each other's work sooner.
-  const saveSoon = debounce(persist, team ? Math.min(10000, app.store.saveDelay || 1500) : (app.store.saveDelay || 1500));
+  // It also saves that often while a student keeps typing, and not only once they pause.
+  const saveEvery = team ? Math.min(10000, app.store.saveDelay || 1500) : (app.store.saveDelay || 1500);
+  const saveSoon = debounce(persist, saveEvery, saveEvery);
   const markDirty = () => {
     if (preview || locked || applyingRemote) return;
     dirty = true;
+    edits += 1;
+    keepSoon();
     status.textContent = 'Not saved yet';
     saveSoon();
   };
@@ -1192,7 +1243,6 @@ export async function viewLesson(main, id, previewPath) {
 
   // One submit at a time. On a busy server a submit can take a while, and a second press used to
   // send it again, which played the celebration once for every press.
-  let submitting = false;
   let asking = false;
   let submitNote = '';
   async function submit() {
@@ -1208,7 +1258,11 @@ export async function viewLesson(main, id, previewPath) {
     if (submitting) return;
     submitting = true;
     submitNote = '';
+    keepNow();
     saveSoon.cancel();
+    cm.setOption('readOnly', true);
+    reflect.readOnly = true;
+    contribution.readOnly = true;
     if (stepIndex >= flow.length) drawStep();
     const before = statsFor({ ...me.row, path, works: me.row.works });
     let saved = null;
@@ -1228,9 +1282,19 @@ export async function viewLesson(main, id, previewPath) {
     clearTimeout(slow);
     submitting = false;
     if (saved) submitNote = '';
-    if (!saved) { if (stepIndex >= flow.length) drawStep(); return; }
+    if (!saved) {
+      readOnly = !canEdit(activeFile);
+      cm.setOption('readOnly', readOnly);
+      reflect.readOnly = false;
+      contribution.readOnly = false;
+      markDirty(); // Keep saving it until they press Submit again.
+      if (stepIndex >= flow.length) drawStep();
+      return;
+    }
     work = saved;
     dirty = false;
+    keepSoon.cancel();
+    if (draftAt) dropDraft(storage, draftAt);
     status.textContent = 'Submitted: read only';
     status.classList.remove('bad');
     // Lock it now: the code is read only until they unsubmit.
@@ -1561,6 +1625,22 @@ export async function viewLesson(main, id, previewPath) {
 
   const beforeUnload = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', beforeUnload);
+  // The page may be about to go: keep a copy here at once, and send the work while there is time.
+  const leaving = () => {
+    if (!dirty || locked || submitting) return;
+    keepNow();
+    saveSoon.cancel();
+    persist();
+  };
+  const onHide = () => { if (document.hidden) leaving(); };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', keepNow);
+  if (restored && !locked) {
+    markDirty();
+    saveSoon.cancel();
+    persist();
+    toast('Your latest work was brought back.');
+  }
   drawTeamBar();
   const teamTimer = team ? setInterval(() => { if (!document.hidden) pollTeam(); }, 15000) : null;
   app.cleanup = async () => {
@@ -1570,12 +1650,17 @@ export async function viewLesson(main, id, previewPath) {
     clearInterval(nudgeTimer);
     ['pointerdown', 'keydown', 'wheel'].forEach((ev) => window.removeEventListener(ev, active, true));
     window.removeEventListener('beforeunload', beforeUnload);
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', keepNow);
     document.body.classList.remove('in-workspace');
     if (watchSize) watchSize.disconnect();
     window.removeEventListener('resize', fitPage);
     delete app.lessonTools;
+    closed = true;
     saveSoon.cancel();
-    if (dirty) await persist();
+    const sent = dirty ? await persist() : true;
+    // Typed while that was being sent: send the rest too.
+    if (dirty && sent) { saveSoon.cancel(); await persist(); }
     if (team && driving) app.store.passKeyboard(id).catch(() => {});
     cm.stopSettings();
     stopSpeaking();

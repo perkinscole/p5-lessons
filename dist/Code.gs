@@ -3147,7 +3147,8 @@ function saveMyWork_(me, lessonId, patch, extra) {
       quiz_first: firstTries_(existing && existing.quiz_first, patch.quiz_first),
       // Steps the student marked done themselves, because a check can be wrong. Kept once marked.
       claimed: claims_(existing && existing.claimed, patch.claimed),
-      step_at: patch.step_at === undefined ? (existing ? existing.step_at : 0) : Math.max(0, Math.min(40, Math.round(Number(patch.step_at) || 0))),
+      // It never goes back: a page left open in another tab must not undo progress.
+      step_at: Math.max(existing ? Number(existing.step_at) || 0 : 0, Math.min(40, Math.round(Number(patch.step_at) || 0))),
       updated_at: now_(),
       ...(extra || {}),
     };

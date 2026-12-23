@@ -396,7 +396,12 @@ export async function refreshSession() {
   // (a lesson saves itself first).
   if (before && teacherSet(app.session) !== before) {
     const mine = app.session.student.extras;
-    if (takeTeacherDisplay(mine.display, mine.display_at)) { location.reload(); return; }
+    if (takeTeacherDisplay(mine.display, mine.display_at)) {
+      // Save the lesson that is open before the page goes.
+      if (app.cleanup) { await attempt(app.cleanup); app.cleanup = null; }
+      location.reload();
+      return;
+    }
     render();
     return;
   }

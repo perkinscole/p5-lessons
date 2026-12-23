@@ -824,7 +824,7 @@ export function createLocalStore() {
       }
       if (w.status === 'approved') throw new Error('This lesson was approved. Ask your teacher to reopen it.');
       const firstTries = { ...(patch.quiz_first || {}), ...(w.quiz_first || {}) }; // a first try is kept once
-      Object.assign(w, patch, { quiz_first: firstTries, updated_at: now() });
+      Object.assign(w, patch, { quiz_first: firstTries, step_at: Math.max(Number(w.step_at) || 0, Number(patch.step_at) || 0), updated_at: now() });
       save();
       return { ...clone(w), team_lost: lost };
     },
