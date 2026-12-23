@@ -2,6 +2,7 @@
 // Every lesson must build into working code that passes its own checks.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PATHS, PATH_IDS, STAGES, SIDE_TRAILS, sequence, coreSequence, mapLayout, previousGameLesson } from '../js/curriculum/graph.js';
 import { ALIGNMENT } from '../js/curriculum/alignment.js';
 import { checksFor } from '../js/curriculum/checks.js';
@@ -92,6 +93,13 @@ test('every lesson is aligned, using real standard codes', () => {
     assert.equal(new Set([...a.anchor, ...a.support]).size, a.anchor.length + a.support.length, `${l.id} lists a code twice`);
   }
   assert.equal(Object.keys(ALIGNMENT).length, allLessons().length);
+});
+
+test('standards are quoted exactly as Massachusetts wrote them', () => {
+  // The PDF breaks lines after a hyphen, so a line break there is closed up. Everything else must match.
+  const state = readFileSync(new URL('./fixtures/ma-dlcs-6-8.txt', import.meta.url), 'utf8')
+    .replace(/-\s*\n\s*/g, '-').replace(/\s+/g, ' ');
+  assert.deepEqual(STANDARDS.filter((s) => !state.includes(s.text)).map((s) => s.code), []);
 });
 
 test('try-first steps state a goal instead of pointing at hidden code', () => {
