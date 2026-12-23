@@ -10,7 +10,7 @@ Pixel Trail teaches middle schoolers to make games in p5.js. A teacher runs clas
 - **Students get overwhelmed by on-screen text.** Lessons are walkthroughs: one short instruction per step, explanations folded under "Why?", and check questions. Apply this to any new lesson or student screen.
 - The core must stay at 10 to 15 lessons per student, each 30 to 40 minutes. Extra material goes in Beyond the Summit.
 - Points, ranks, and badges are visible to classmates, so they must never be calculated from grades.
-- Standard text in `js/curriculum/standards.js` is quoted verbatim from Massachusetts. Never reword it.
+- Standard text in `js/curriculum/standards.js` is quoted verbatim from Massachusetts. Never reword it. `tests/fixtures/ma-dlcs-6-8.txt` is the state's text, and a test compares them.
 
 ## Commands
 
