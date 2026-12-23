@@ -384,12 +384,12 @@ ellipse(keyX - 4, keyY + bob - 4, 5, 5);` },
 
 lesson({
   id: 'a4', title: 'Restart and Repeat', mins: 35, concepts: ['functions', 'for loops'], path: 'adventure',
-  hook: 'You just learned about functions at the Crossing. Now use them in your game, then meet the for loop, which grows a whole forest from one line.',
+  hook: 'You have been writing functions since Forest Maker. Now use them in your game, then meet the for loop, which grows a whole forest from one line.',
   steps: [
     {
       title: 'Write a resetGame function', mins: 7,
       reveal: true,
-      say: 'Use what you learned at the Crossing: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
+      say: 'Use what you learned in Forest Maker: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
       code: `function resetGame() {
   playerX = 60;
   playerY = 60;

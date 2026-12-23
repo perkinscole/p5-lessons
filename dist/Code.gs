@@ -13,7 +13,8 @@ const MAX_SPRITE_CHARS = CELL_CHUNK * SPRITE_CELLS;
 const chunkCols_ = (n) => Array.from({ length: n }, (_, i) => `data${i + 1}`);
 // Fields added after classes started using the app go at the end of the row, after the code
 // columns, so rows already in a teacher's Sheet keep their columns. metaWorks_ reads them too.
-const WORK_TAIL = ['step_at', 'quiz_first', 'claimed'];
+// rev: which version of the lesson this work was started in. Blank is the first one.
+const WORK_TAIL = ['step_at', 'quiz_first', 'claimed', 'rev'];
 const WORK_META = ['id', 'student_id', 'lesson_id', 'status', 'stretch_done', 'reflection', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'auto_ok', 'shared', 'submitted_at', 'updated_at'];
 const SONG_COLS = ['id', 'class_id', 'student_id', 'teacher_email', 'author_name', 'name', 'data', 'published', 'created_at'];
 const SPRITE_META = ['id', 'class_id', 'student_id', 'teacher_email', 'author_name', 'name', 'frames', 'w', 'h', 'published', 'created_at'];
@@ -34,7 +35,8 @@ const SCHEMA = {
   Flags: ['student_id', 'class_id', 'lesson_id', 'target', 'reason', 'note', 'at'],
   // Open "I'm stuck" requests: at most one per student, cleared when the teacher has helped.
   // helper_id is the class wizard who said they are coming, if any. It is last, where older rows have nothing.
-  Help: ['student_id', 'class_id', 'lesson_id', 'step', 'note', 'at', 'helper_id'],
+  // rev is the version of the lesson they are in, since `step` means a different step in another version.
+  Help: ['student_id', 'class_id', 'lesson_id', 'step', 'note', 'at', 'helper_id', 'rev'],
   // One row per student who has played Trail Quest. Coins come from play, never from grades.
   World: ['student_id', 'class_id', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'run_free', 'updated_at',
     // A student's best run, replayed for classmates as a ghost: the world it was in, and the path walked.
@@ -70,7 +72,7 @@ const SCHEMA = {
   // Problems people reported. who is a student id or a teacher's email; details is what the page noticed.
   Bugs: ['id', 'at', 'role', 'who', 'name', 'class_id', 'page', 'note', 'details', 'status'],
 };
-const NUMBERS = new Set(['best_floor', 'hop_level', 'hop_score', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
+const NUMBERS = new Set(['rev', 'best_floor', 'hop_level', 'hop_score', 'stars', 'step', 'ghost_seed', 'world_mins', 'seconds_used', 'best_coins', 'total_coins', 'runs', 'started_ms', 'run_allowed', 'step_at', 'stretch_done', 'checks_passed', 'checks_total', 'quiz_right', 'quiz_total', 'total', 'max_total', 'frames', 'w', 'h', 'driver_until', 'saves', 'added', 'removed']);
 const BOOLEANS = new Set(['run_free', 'auto_ok', 'shared', 'published', 'started', 'music_open']);
 const OBJECTS = new Set(['claimed', 'answers', 'extras', 'details', 'quiz_first', 'confusing', 'holders', 'avatar', 'scores', 'plan', 'members', 'blame', 'sent', 'returned']);
 const PATHS = ['platformer', 'adventure', 'arcade', 'mind'];
@@ -248,15 +250,17 @@ function latestBuild_(me, mine) {
 }
 const appUrl_ = () => { try { return String(ScriptApp.getService().getUrl() || ''); } catch (_) { return ''; } };
 
+// `revs` tells the app this server keeps the version of a lesson with the work (WORK_TAIL). App.html
+// can be newer than this file if only one of them was pasted, and then it must not start new versions.
 function sessionFor_(me) {
   if (me.role === 'teacher') {
     const owner = me.email === ownerEmail_();
     if (owner) maybeBackup_();
-    return { role: 'teacher', teacher: { id: me.email, display_name: me.teacher.display_name, owner } };
+    return { role: 'teacher', teacher: { id: me.email, display_name: me.teacher.display_name, owner }, revs: true };
   }
   if (me.role === 'student') {
     const cls = rows_('Classes').find((c) => c.id === me.student.class_id);
-    return { role: 'student', student: publicStudent_(me.student), class: cls, diag: diagDue_(me.student, cls) };
+    return { role: 'student', student: publicStudent_(me.student), class: cls, diag: diagDue_(me.student, cls), revs: true };
   }
   return { role: null, email: me.email };
 }
@@ -418,12 +422,35 @@ function sheetNow_(ss, name) {
   if (!sh) {
     sh = ss.insertSheet(name);
     const cols = SCHEMA[name];
+    widen_(sh, cols.length);
     // Plain text format stops Sheets from turning student text into dates or formulas.
     sh.getRange(1, 1, 1000, cols.length).setNumberFormat('@');
     sh.getRange(1, 1, 1, cols.length).setValues([cols]);
     sh.setFrozenRows(1);
-  }
+  } else if (SCHEMA[name].length > 26) roomFor_(sh, name);
   return sh;
+}
+
+/** A new tab has 26 columns. Works needs more, so make sure the last ones are there to write to. */
+function widen_(sh, n) {
+  const have = sh.getMaxColumns();
+  if (have < n) sh.insertColumnsAfter(have, n - have);
+}
+/**
+ * A tab made before a column was added to its schema gets the room and the heading, once. It is
+ * noted in a script property for this Sheet and this many columns, so every later request costs
+ * one property read. Columns are only ever added at the end, and nothing already there is touched.
+ */
+function roomFor_(sh, name) {
+  const cols = SCHEMA[name];
+  const props = PropertiesService.getScriptProperties();
+  const note = `${sheetId_}:${cols.length}`;
+  if (props.getProperty(`COLS_${name}`) === note) return;
+  widen_(sh, cols.length);
+  const top = sh.getRange(1, 1, 1, cols.length);
+  const now = top.getValues()[0];
+  if (now[0] === cols[0]) top.setValues([cols.map((c, i) => (now[i] === '' ? c : now[i]))]);
+  props.setProperty(`COLS_${name}`, note);
 }
 
 /** Text starting with these could run as a formula if a teacher ever re-pastes the Sheet. */
@@ -656,7 +683,7 @@ function helpBoard_(me) {
   const names = new Map(rows_('Students').filter((x) => x.class_id === me.student.class_id).map((x) => [x.id, x.display_name]));
   return rows_('Help').filter((h) => h.class_id === me.student.class_id && helpOpen_(h) && h.student_id !== me.student.id && names.has(h.student_id))
     .sort((a, b) => a.at.localeCompare(b.at))
-    .map((h) => ({ student_id: h.student_id, display_name: names.get(h.student_id), lesson_id: h.lesson_id, step: h.step, mine: h.helper_id === me.student.id, taken: !!h.helper_id && h.helper_id !== me.student.id }));
+    .map((h) => ({ student_id: h.student_id, display_name: names.get(h.student_id), lesson_id: h.lesson_id, rev: h.rev, step: h.step, mine: h.helper_id === me.student.id, taken: !!h.helper_id && h.helper_id !== me.student.id }));
 }
 
 function offerHelp_(me, studentId) {
@@ -801,7 +828,7 @@ function buildBoard_(classId) {
   // Progress only: never code, grades, feedback, reflections, or emails.
   return students.map((s) => ({
     id: s.id, display_name: s.display_name, avatar: s.avatar, path: s.path, game_name: s.game_name, wizard: extrasOf_(s).wizard, crew: crews.get(s.id) || null,
-    works: works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, status: w.status, step_at: w.step_at, checks_passed: w.checks_passed, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
+    works: works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, rev: w.rev, status: w.status, step_at: w.step_at, checks_passed: w.checks_passed, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
     awards: awards.filter((a) => a.student_id === s.id).map((a) => ({ badge_id: a.badge_id, note: a.note, created_at: a.created_at })),
     sprites_shared: sprites.filter((sp) => sp.student_id === s.id && sp.published).length,
     // How many lessons they rated (not what they said): rating earns a little XP.
@@ -1343,12 +1370,15 @@ const myFlags_ = (me, lessonId) => rows_('Flags').filter((f) => f.student_id ===
 // "I'm stuck" ---------------------------------------------------------------------------------------
 const helpOpen_ = (h) => Date.now() - new Date(h.at).getTime() < HELP_TTL_MS;
 
-function askHelp_(me, lessonId, step, note) {
+/** A lesson version from the browser: 1 unless it is a sensible number. Kept for good once work has one. */
+const rev_ = (v) => { const n = Math.round(Number(v)); return n >= 1 && n <= 99 ? n : 1; };
+
+function askHelp_(me, lessonId, step, note, rev) {
   const lesson = String(lessonId);
   if (!/^[a-z]\d{1,2}$/.test(lesson)) throw new Error('Unknown lesson.');
   const n = Math.max(0, Math.min(40, Math.round(Number(step)) || 0));
   withLock_(() => {
-    const row = { student_id: me.student.id, class_id: me.student.class_id, lesson_id: lesson, step: n, note: text_(note, 140), at: now_(), helper_id: '' };
+    const row = { student_id: me.student.id, class_id: me.student.class_id, lesson_id: lesson, step: n, note: text_(note, 140), at: now_(), helper_id: '', rev: rev_(rev) };
     const old = rows_('Help').find((h) => h.student_id === me.student.id);
     if (old) update_('Help', { ...row, _row: old._row });
     else insert_('Help', row);
@@ -1381,7 +1411,7 @@ function helpRequests_(me, classId) {
   const students = new Map(rows_('Students').filter((x) => x.class_id === classId).map((x) => [x.id, x]));
   return rows_('Help').filter((h) => h.class_id === classId && helpOpen_(h) && students.has(h.student_id))
     .sort((a, b) => a.at.localeCompare(b.at))
-    .map((h) => ({ student_id: h.student_id, display_name: students.get(h.student_id).display_name, avatar: students.get(h.student_id).avatar, lesson_id: h.lesson_id, step: h.step, note: h.note, at: h.at }));
+    .map((h) => ({ student_id: h.student_id, display_name: students.get(h.student_id).display_name, avatar: students.get(h.student_id).avatar, lesson_id: h.lesson_id, rev: h.rev, step: h.step, note: h.note, at: h.at }));
 }
 
 function markHelped_(me, classId, studentId) {
@@ -1398,15 +1428,21 @@ function lessonRatings_(me, classId) {
   ownedClass_(me, classId);
   const ids = new Set(rows_('Students').filter((x) => x.class_id === classId).map((x) => x.id));
   const byLesson = new Map();
-  const of = (lessonId) => {
-    if (!byLesson.has(lessonId)) {
-      byLesson.set(lessonId, { lesson_id: lessonId, started: 0, finished: 0, count: 0, total: 0, stars: [0, 0, 0, 0, 0], confusing: {}, steps: {},
+  // Steps and questions are counted by position, which means something else in another version of the
+  // lesson. A student has one version of a lesson, so what they said goes with the one they were in.
+  const works = metaWorks_().filter((w) => ids.has(w.student_id));
+  const revs = new Map(works.map((w) => [`${w.student_id}|${w.lesson_id}`, rev_(w.rev)]));
+  const of = (lessonId, studentId) => {
+    const rev = revs.get(`${studentId}|${lessonId}`) || 1;
+    const key = `${lessonId}@${rev}`;
+    if (!byLesson.has(key)) {
+      byLesson.set(key, { lesson_id: lessonId, rev, started: 0, finished: 0, count: 0, total: 0, stars: [0, 0, 0, 0, 0], confusing: {}, steps: {},
         comments: [], hardest: [], better: [], flags: {}, help: {}, quiz: {} });
     }
-    return byLesson.get(lessonId);
+    return byLesson.get(key);
   };
-  metaWorks_().filter((w) => ids.has(w.student_id)).forEach((w) => {
-    const t = of(w.lesson_id);
+  works.forEach((w) => {
+    const t = of(w.lesson_id, w.student_id);
     t.started++;
     if (w.status !== 'in_progress') t.finished++;
     Object.keys(w.quiz_first || {}).forEach((q) => {
@@ -1418,7 +1454,7 @@ function lessonRatings_(me, classId) {
     });
   });
   rows_('Ratings').filter((r) => r.class_id === classId).forEach((r) => {
-    const t = of(r.lesson_id);
+    const t = of(r.lesson_id, r.student_id);
     t.count++;
     t.total += r.stars;
     t.stars[r.stars - 1]++;
@@ -1429,7 +1465,7 @@ function lessonRatings_(me, classId) {
     if (r.better) t.better.push(r.better);
   });
   rows_('Flags').filter((f) => f.class_id === classId).forEach((f) => {
-    const t = of(f.lesson_id);
+    const t = of(f.lesson_id, f.student_id);
     if (f.reason === 'help') { const n = f.target.split(':')[1]; t.help[n] = (t.help[n] || 0) + 1; return; }
     const tally = t.flags[f.target] || { count: 0, reasons: {}, notes: [] };
     tally.count++;
@@ -2909,12 +2945,12 @@ function teamDoc_(team) {
 }
 
 /** Copy the shared code to each member's own record, so grading and later lessons work as usual. */
-function mirrorDoc_(team, docText, skipId) {
+function mirrorDoc_(team, docText, skipId, rev) {
   const metas = metaWorks_();
   team.members.filter((id) => id !== skipId).forEach((id) => {
     const meta = metas.find((w) => w.student_id === id && w.lesson_id === team.lesson_id);
     if (meta && meta.status === 'approved') return;
-    const row = meta ? readRow_('Works', meta._row) : { id: uuid_(), student_id: id, lesson_id: team.lesson_id, status: 'in_progress', stretch_done: 0, reflection: '', checks_passed: 0, checks_total: 0, quiz_right: 0, quiz_total: 0, auto_ok: false, shared: false, submitted_at: null, updated_at: now_() };
+    const row = meta ? readRow_('Works', meta._row) : { id: uuid_(), student_id: id, lesson_id: team.lesson_id, status: 'in_progress', stretch_done: 0, reflection: '', checks_passed: 0, checks_total: 0, quiz_right: 0, quiz_total: 0, auto_ok: false, shared: false, submitted_at: null, updated_at: now_(), rev: rev_(rev) };
     packChunks_(row, docText, WORK_CELLS);
     if (meta) update_('Works', row);
     else insert_('Works', row);
@@ -3104,6 +3140,9 @@ function saveMyWork_(me, lessonId, patch, extra) {
     // A first save puts a new lesson on the class board.
     if (!existing) boardDirty_(me.student.class_id);
     if (existing && existing.status === 'approved') throw new Error('This lesson was approved. Ask your teacher to reopen it.');
+    // The version it was started in stays with it, or a student's place, answers and marked steps would
+    // all point at the wrong things. A page opened before versions existed sends none: the first one.
+    const rev = rev_(existing ? existing.rev : patch.rev);
     let written = docText;
     let lostTurn = false;
     const team = teamOf_(me.student.id, lessonId);
@@ -3120,7 +3159,7 @@ function saveMyWork_(me, lessonId, patch, extra) {
         if (mergedText !== currentText) {
           const who = team.members.indexOf(me.student.id) + 1;
           const credit = attribute_(docFiles_(current), team.blame || {}, docFiles_(merged.doc), who);
-          mirrorDoc_(team, mergedText, me.student.id);
+          mirrorDoc_(team, mergedText, me.student.id, rev);
           next.blame = safeBlame_(credit.blame);
           next.doc_at = now_();
           creditMember_(team, me.student.id, (c) => ({ saves: c.saves + 1, added: c.added + credit.added, removed: c.removed + credit.removed, last_at: now_() }));
@@ -3150,6 +3189,7 @@ function saveMyWork_(me, lessonId, patch, extra) {
       // It never goes back: a page left open in another tab must not undo progress.
       step_at: Math.max(existing ? Number(existing.step_at) || 0 : 0, Math.min(40, Math.round(Number(patch.step_at) || 0))),
       updated_at: now_(),
+      rev,
       ...(extra || {}),
     };
     packChunks_(row, written, WORK_CELLS);

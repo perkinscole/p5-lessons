@@ -1,13 +1,14 @@
 // THE CROSSINGS: where the three roads meet. Everyone learns a new idea here together.
 // A lesson without `starter` continues the student's own game, whichever road they took.
-import { lesson } from './engine.js';
+import { inFunction, lesson } from './engine.js';
 
+// Moved from the First Crossing to fourth in the trail, and rewritten, when the teacher asked for
+// functions to be taught early and used in every lesson after. Its earlier version is in earlier.js.
 lesson({
-  id: 'c1', title: 'Forest Maker', mins: 35, concepts: ['functions', 'parameters', 'return values'],
-  hook: 'All the roads meet here. Whatever game you are building, you have probably noticed your code getting long. Functions are how programmers name a chunk of code and reuse it. You will use them in your own game next.',
+  id: 'c1', rev: 2, title: 'Forest Maker', mins: 40, concepts: ['functions', 'parameters', 'decomposition', 'top-down design'],
+  hook: 'Programs get long fast. Today you learn how programmers keep them easy to read: they break a big job into small ones, give each a name, and write each one as a function.',
   starter: `function setup() {
   createCanvas(400, 400);
-  noLoop();
 }
 
 function draw() {
@@ -16,209 +17,198 @@ function draw() {
   fill(100, 170, 90);
   rect(0, 300, 400, 100);
 
-  // one tree
   fill(110, 70, 40);
   rect(90, 220, 20, 80);
   fill(40, 130, 70);
   ellipse(100, 200, 80, 90);
+
+  fill(200, 120, 90);
+  rect(120, 220, 90, 80);
+  fill(120, 60, 50);
+  triangle(110, 220, 165, 170, 220, 220);
 }
 `,
   steps: [
     {
-      title: 'Name some code', mins: 5,
-      say: 'You have been *calling* functions like `rect()` for weeks. Now you will **write** one. Move your tree code into a new function at the bottom:',
-      edits: [
-        { code: '  drawTree();', at: { replace: `  // one tree
-  fill(110, 70, 40);
-  rect(90, 220, 20, 80);
-  fill(40, 130, 70);
-  ellipse(100, 200, 80, 90);` } },
-        { code: `function drawTree() {
-  fill(110, 70, 40);
-  rect(90, 220, 20, 80);
-  fill(40, 130, 70);
-  ellipse(100, 200, 80, 90);
-}`, at: { end: true } },
-      ],
-      show: `// in draw():
-drawTree();
-
-// at the bottom:
-function drawTree() {
+      title: 'Find the tree', mins: 2,
+      say: 'Press Run. The scene has a tree and a house, but nothing in `draw()` says which lines make which. Find the four lines that draw the tree.',
+    },
+    {
+      title: 'Plan the jobs', mins: 2,
+      say: 'Breaking a big job into smaller named jobs is called **decomposition**. This scene has two: draw the tree, and draw the house. Each will be a function named after its job.',
+    },
+    {
+      title: 'Write drawTree', mins: 4,
+      say: 'A **function** is a named set of instructions. Write one at the bottom of the file, below the last `}` of `draw()`:',
+      code: `function drawTree() {
   fill(110, 70, 40);
   rect(90, 220, 20, 80);
   fill(40, 130, 70);
   ellipse(100, 200, 80, 90);
 }`,
-      check: /function\s+(?!setup|draw\b)\w+\s*\(/,
-      hint: 'Writing a function does nothing by itself. You also have to call it from draw().',
+      at: { end: true },
+      check: /function\s+(?!setup\b|draw\b)\w+\s*\([^)]*\)\s*\{[^}]*ellipse/,
+      hint: 'It goes after the very last } in the file, not inside draw().',
     },
     {
-      title: 'A function waits to be called', mins: 2,
-      say: 'Writing a function only teaches the computer what to do. Put `//` in front of the `drawTree();` line in `draw()` and press Run. The tree is gone, though its function is still there. Then take the `//` away.',
-    },
-    {
-      title: 'Give it a parameter', mins: 6,
-      say: 'Calling `drawTree()` twice just draws the same tree on top of itself. A **parameter** is a variable the caller fills in. Add `x` in the parentheses, and use it in the math. The numbers are relative to `x` now.',
-      edits: [
-        { code: `function drawTree(x) {
-  fill(110, 70, 40);
-  rect(x - 10, 220, 20, 80);
-  fill(40, 130, 70);
-  ellipse(x, 200, 80, 90);
-}`, at: { replace: `function drawTree() {
-  fill(110, 70, 40);
+      title: 'Call it from draw()', mins: 3,
+      say: 'Writing a function draws nothing. It runs when a line **calls** it by name. Take the four tree lines out of `draw()` and put this one line in their place:',
+      code: '  drawTree();',
+      at: { replace: `  fill(110, 70, 40);
   rect(90, 220, 20, 80);
   fill(40, 130, 70);
-  ellipse(100, 200, 80, 90);
-}` } },
-        { code: `drawTree(100);
-  drawTree(220);`, at: { replace: 'drawTree();' } },
-      ],
-      show: `function drawTree(x) {
-  fill(110, 70, 40);
-  rect(x - 10, 220, 20, 80);
-  fill(40, 130, 70);
-  ellipse(x, 200, 80, 90);
-}
-
-// in draw():
-drawTree(100);
-drawTree(220);`,
-      check: /function\s+(?!setup|draw\b)\w+\s*\(\s*\w+/,
+  ellipse(100, 200, 80, 90);` },
+      check: inFunction(/ellipse/),
+      hint: 'The four tree lines are the two with 110, 70, 40 and 90, 220 and the two below them. Leave the ones at the bottom, inside drawTree.',
     },
     {
-      title: 'Change what you pass in', mins: 2,
-      say: 'The number in the parentheses of a call is handed to `x`. Change `drawTree(220);` to `drawTree(350);` and press Run. Only that tree moves. Then put `220` back.',
+      title: 'Turn the call off', mins: 2,
+      say: 'Put `//` in front of `drawTree();` in `draw()` and press Run. The tree is gone, though its function is still there. Then take the `//` away.',
     },
     {
-      title: 'More parameters', mins: 5,
-      say: 'Add a `size` parameter too, so you can have big trees and small trees. Multiply every measurement by `size`. A size of 1 is normal, and 2 is double.',
-      edits: [
-        { code: `function drawTree(x, size) {
-  fill(110, 70, 40);
-  rect(x - 10 * size, 300 - 80 * size, 20 * size, 80 * size);
-  fill(40, 130, 70);
-  ellipse(x, 300 - 100 * size, 80 * size, 90 * size);
-}`, at: { replace: `function drawTree(x) {
-  fill(110, 70, 40);
-  rect(x - 10, 220, 20, 80);
-  fill(40, 130, 70);
-  ellipse(x, 200, 80, 90);
-}` } },
-        { code: `drawTree(100, 1);
-  drawTree(220, 1.6);
-  drawTree(320, 0.7);`, at: { replace: `drawTree(100);
-  drawTree(220);` } },
-      ],
-      show: `function drawTree(x, size) {
-  fill(110, 70, 40);
-  rect(x - 10 * size, 300 - 80 * size, 20 * size, 80 * size);
-  fill(40, 130, 70);
-  ellipse(x, 300 - 100 * size, 80 * size, 90 * size);
-}
-
-drawTree(100, 1);
-drawTree(220, 1.6);
-drawTree(320, 0.7);`,
-      check: /function\s+(?!setup|draw\b)\w+\s*\(\s*\w+\s*,\s*\w+/,
-    },
-    {
-      title: 'A function that answers', mins: 5,
-      say: 'Some functions **return** an answer rather than drawing anything. This one picks a shade of green from a size. `return` hands the value back to wherever the function was called. Use it in your tree.',
-      edits: [
-        { code: `function leafGreen(size) {
-  return 100 + size * 50;
-}`, at: { end: true } },
-        { code: 'fill(40, leafGreen(size), 70);', at: { replace: 'fill(40, 130, 70);' } },
-      ],
-      show: `function leafGreen(size) {
-  return 100 + size * 50;
-}
-
-// in your tree function:
-fill(40, leafGreen(size), 70);`,
-      check: /return\s+[^;]+;/,
-    },
-    {
-      title: 'See what comes back', mins: 2,
-      say: 'You cannot see what a function returns unless you print it. Type `text(leafGreen(1), 20, 30);` at the end of `draw()` and press Run. It prints 150. Change the `1` to `2` and it prints 200. Then delete that line.',
-    },
-    {
-      title: 'Grow your forest', mins: 4,
-      say: 'Write a **second function of your own**, like `drawRock`, `drawHouse`, or `drawCloud`, with at least one parameter. Call it a few times to finish your scene. In your next lesson you will use functions in your own game.',
+      title: 'Write drawHouse', mins: 6,
+      say: 'Now do the same for the house: a function of its own, and a call in `draw()`.',
       reveal: true,
       edits: [
-        { code: `function drawCloud(x, y) {
-  fill(255);
-  ellipse(x, y, 70, 30);
-  ellipse(x + 25, y - 8, 50, 30);
+        { code: `function drawHouse() {
+  fill(200, 120, 90);
+  rect(120, 220, 90, 80);
+  fill(120, 60, 50);
+  triangle(110, 220, 165, 170, 220, 220);
 }`, at: { end: true } },
-        { code: '  drawCloud(90, 60);\n  drawCloud(290, 100);', at: { after: 'drawTree(320, 0.7);' } },
+        { code: '  drawHouse();', at: { replace: `  fill(200, 120, 90);
+  rect(120, 220, 90, 80);
+  fill(120, 60, 50);
+  triangle(110, 220, 165, 170, 220, 220);` } },
       ],
-      show: `function drawCloud(x, y) {
-  fill(255);
-  ellipse(x, y, 70, 30);
-  ellipse(x + 25, y - 8, 50, 30);
+      show: `// at the bottom of the file:
+function drawHouse() {
+  fill(200, 120, 90);
+  rect(120, 220, 90, 80);
+  fill(120, 60, 50);
+  triangle(110, 220, 165, 170, 220, 220);
 }
 
-drawCloud(90, 60);
-drawCloud(290, 100);`,
-      check: /(?:function\s+(?!setup|draw\b)\w+\s*\(\s*\w+[\s\S]*){3,}/,
-      hint: 'You need one more function with a parameter, for 3 in total.',
+// in draw(), replace the house lines:
+drawHouse();`,
+      check: inFunction(/triangle/),
+      hint: 'Cut the four house lines out of draw(). Paste them between the { } of a new function at the bottom. Then call it by name in draw().',
     },
     {
-      title: 'Bug hunt', mins: 4,
-      reveal: true,
-      say: 'Press **Add the starter code**. Three bushes should appear in three places, but you only see one. The function gets `x` and never uses it. Find it and fix it.',
+      title: 'Swap two jobs', mins: 3,
+      say: 'Now `draw()` reads like a list of jobs. Swap the lines `drawTree();` and `drawHouse();` and press Run. The tree is now in front of the house.',
+    },
+    {
+      title: 'Add a parameter', mins: 4,
+      say: 'A **parameter** is a variable in the function\'s `( )`. The call fills it in. Change the four lines to use `x`:',
       edits: [
-        { code: `function drawBush(x) {
-  fill(50, 140, 80);
-  ellipse(x, 310, 50, 36);
-}`, at: { end: true } },
-        { code: `  drawBush(60);
-  drawBush(170);
-  drawBush(340);`, at: { endOf: 'function draw' } },
+        { code: 'function drawTree(x) {', at: { replace: 'function drawTree() {' } },
+        { code: 'rect(x - 10, 220, 20, 80);', at: { replace: 'rect(90, 220, 20, 80);' } },
+        { code: 'ellipse(x, 200, 80, 90);', at: { replace: 'ellipse(100, 200, 80, 90);' } },
+        { code: 'drawTree(100);', at: { replace: 'drawTree();' } },
       ],
-      check: /ellipse\s*\(\s*x\s*,\s*310/,
-      hint: 'Which number in `ellipse` should change from bush to bush?',
+      show: `// was function drawTree() {
+function drawTree(x) {
+
+// was rect(90, 220, 20, 80);
+rect(x - 10, 220, 20, 80);
+
+// was ellipse(100, 200, 80, 90);
+ellipse(x, 200, 80, 90);
+
+// in draw(), was drawTree();
+drawTree(100);`,
+      check: [/function\s+(?!setup\b|draw\b)\w+\s*\(\s*\w+/, /ellipse\s*\(\s*[a-zA-Z_]\w*\s*,/],
+      hint: 'Four lines change: the function\'s first line, its rect, its ellipse, and the call in draw().',
+    },
+    {
+      title: 'Plant more trees', mins: 3,
+      say: 'The function is written once, and each call can plant a tree somewhere else. Add two more calls below the first:',
+      code: '  drawTree(260);\n  drawTree(350);',
+      at: { after: 'drawTree(100);' },
+      check: /(?:\b(?!rect|ellipse|fill|background|text|stroke)[a-z]\w*\s*\(\s*\d+\s*\)\s*;[\s\S]*){3,}/,
+    },
+    {
+      title: 'Name the job first', mins: 2,
+      say: 'You can work from the top down: name the job first and write it after. Call `drawCloud`, press Run, and read the error.',
+      code: '  drawCloud(90);',
+      at: { after: 'drawHouse();' },
+      check: /drawCloud\s*\(/i,
+    },
+    {
+      title: 'An empty function', mins: 2,
+      say: 'An empty function is enough to make the error go away. The job has a place now, even though it does nothing yet.',
+      code: `function drawCloud(x) {
+}`,
+      at: { end: true },
+      check: /function\s+drawCloud\s*\(/i,
+    },
+    {
+      title: 'Fill in the job', mins: 4,
+      say: 'Draw a cloud inside your empty function, using `x` to place it.',
+      reveal: true,
+      code: `function drawCloud(x) {
+  fill(255);
+  ellipse(x, 70, 70, 30);
+  ellipse(x + 25, 60, 50, 30);`,
+      at: { replace: 'function drawCloud(x) {' },
+      check: /function\s+drawCloud\s*\(\s*(\w+)[^)]*\)\s*\{[^}]*\w+\s*\([^;]*\b\1\b/i,
+      hint: 'Start with a white fill. Then draw an ellipse whose first number is x. Add a second one a little to the right, at x + 25.',
+    },
+    {
+      title: 'Bug hunt', mins: 3,
+      reveal: true,
+      say: 'Press **Add the starter code**. It writes a function that draws a sun, but no sun shows. Find what is missing and add it.',
+      edits: [
+        { code: `function drawSun() {
+  fill(255, 220, 80);
+  ellipse(330, 70, 60, 60);
+}`, at: { end: true } },
+        { code: '  drawSun();', at: { after: 'drawHouse();' } },
+      ],
+      check: [/function\s+drawSun\b/, /function\s+draw\s*\(\s*\)\s*\{[^}]*\bdrawSun\s*\(/],
+      hint: 'The function is fine. Remember what happened when you turned the drawTree call off.',
       skeleton: [
-        { code: `// TODO: Bug hunt! Why do all three bushes land in one spot?
-function drawBush(x) {
-  fill(50, 140, 80);
-  ellipse(60, 310, 50, 36);
+        { code: `// TODO: Bug hunt! No sun shows. Why?
+function drawSun() {
+  fill(255, 220, 80);
+  ellipse(330, 70, 60, 60);
 }`, at: { end: true } },
-        { code: `  drawBush(60);
-  drawBush(170);
-  drawBush(340);`, at: { endOf: 'function draw' } },
       ],
     },
   ],
-  stretch: ['Add a `color` parameter to your tree.', 'Remove `noLoop()`, and make the trees sway using `frameCount`.', 'Use `randomSeed(42)` and `random()` to place a forest of 10 trees.'],
+  stretch: ['Add a second parameter, `size`, so some trees are bigger than others.', 'Make your clouds drift across the sky.', 'Plan and write a job of your own, such as `drawRock(x)`, and call it three times.'],
   // A hint and a few lines to start from for each stretch goal, in the same order.
   stretchHelp: [
-    { hint: 'Add a third name inside the parentheses of `drawTree`. Use it in the `fill` for the leaves, then give every call a color.', code: `// add color to the top line of drawTree
-// function drawTree(x, size, color) {
+    { hint: 'Put `size` after `x`, with a comma between them. Multiply the width and height of the leaves by it. A size of 1 is normal, and 2 is double.', code: `// in place of your drawTree function
+function drawTree(x, size) {
+  fill(110, 70, 40);
+  rect(x - 10, 220, 20, 80);
+  fill(40, 130, 70);
+  ellipse(x, 200, 80 * size, 90 * size);
+}
 
-// change the leaf fill line to this
-fill(color);
+// in draw(), give each tree a size
+drawTree(100, 1);
+drawTree(260, 1.4);` },
+    { hint: 'Hand `drawCloud` a variable that grows a little every frame, like the saucer did. The function does not change at all.', code: `// at the top
+let cloudX = 90;
 
-// in draw(), give each tree a color
-drawTree(100, 1, 'darkgreen');
-drawTree(220, 1.6, 'orange');` },
-    { hint: 'Delete the `noLoop();` line so `draw()` repeats. `sin` swings between -1 and 1, so it can push the leaves left and right.', code: `// in drawTree(), above the leaf ellipse
-let sway = sin(frameCount / 20) * 6;
+// in draw(), in place of drawCloud(90);
+cloudX = cloudX + 0.5;
+drawCloud(cloudX);` },
+    { hint: 'Work from the top down. Write the three calls first, then an empty function, then draw one rock inside it using `x`.', code: `// in draw()
+drawRock(40);
+drawRock(230);
+drawRock(380);
 
-// change the leaf ellipse line to this
-ellipse(x + sway, 300 - 100 * size,
-  80 * size, 90 * size);` },
-    { hint: 'A loop can call `drawTree` ten times. `randomSeed(42)` makes `random` pick the same numbers every time, so the forest stays the same.', code: `// in draw(), in place of your drawTree lines
-randomSeed(42);
-for (let i = 0; i < 10; i = i + 1) {
-  drawTree(random(400), random(0.5, 1.5));
+// at the bottom of the file
+function drawRock(x) {
+  fill(130);
+  ellipse(x, 310, 40, 24);
 }` },
   ],
-  reflect: 'Look at your game. Which chunk of code would you turn into a function first, and what would you call it? Then name one place outside this lesson where a function with parameters would be useful.',
+  reflect: 'What does `draw()` look like now, compared with when you started? Then name one big job outside this lesson that you would break into smaller jobs, and name two of them.',
 });
 
 lesson({

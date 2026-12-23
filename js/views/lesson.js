@@ -2,7 +2,7 @@
 import { h, clear, md, toast, attempt, modal, debounce, confirmBox } from '../ui.js';
 import { app, go, noticeWorks, render } from '../main.js';
 import { rubricScored, rubricGuide } from './rubric.js';
-import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode, applyEdit, tilesFor, mixTiles, outlineOf } from '../curriculum/engine.js';
+import { getLesson, stepPasses, checkSummary, buildSolution, buildThrough, fallbackStarter, rubricFor, applySkeleton, briefOf, filesThrough, placeFor, placedView, shownCode, applyEdit, tilesFor, mixTiles, outlineOf, lessonKey, revOf } from '../curriculum/engine.js';
 import { checksFor } from '../curriculum/checks.js';
 import { explainError, warnings } from '../game/debug.js';
 import { ratingBox, confusingButton, helpBox } from './feedback.js';
@@ -11,7 +11,7 @@ import { openCodeCards } from './cards.js';
 import { chime, sparkle, pop, countUp, markCelebrated, correct, incorrect, splash, popBadge, popRank, flyXP, gainXP } from '../celebrate.js';
 import { downloadFaceTemplate } from '../game/facetemplate.js';
 import { colorMixer, openColorMixer } from './colors.js';
-import { PATHS, PATH_IDS, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond, SIDE_TRAILS, sideTrail } from '../curriculum/graph.js';
+import { PATHS, PATH_IDS, needsPathChoice, previousGameLesson, sequence, stageOf, currentLesson, isSideTrail, sideTrailOpen, isBeyond, SIDE_TRAILS, sideTrail } from '../curriculum/graph.js';
 import { createPlayer } from '../sandbox.js';
 import { todayFor } from '../curriculum/today.js';
 import { demoFor } from '../curriculum/materials.js';
@@ -185,7 +185,10 @@ const openPages = new Map();
 const storage = (() => { try { return window.localStorage; } catch (_) { return null; } })();
 
 export async function viewLesson(main, id, previewPath) {
-  const lesson = getLesson(id);
+  // `key` is the version of the lesson this student is in (see versions in engine.js), found once
+  // their work has loaded. Everything about the lesson's content uses it; saving uses `id`.
+  let key = id;
+  let lesson = getLesson(id);
   if (!lesson) throw new Error('That lesson does not exist.');
   const isStudent = app.session.role === 'student';
   let me = null;
@@ -229,9 +232,13 @@ export async function viewLesson(main, id, previewPath) {
     } else if (isSideTrail(id)) {
       if (!sideTrailOpen(id, me.done)) { toast('This detour opens after the lesson before it.'); go('/map'); return null; }
     } else {
-      if (!roadOrder.includes(id)) { go(me.done.has('t6') && !path ? '/road' : '/'); return null; }
+      if (!roadOrder.includes(id)) { go(needsPathChoice(me.done, path) ? '/road' : '/'); return null; }
       const current = currentLesson(path, me.done);
-      if (!me.done.has(id) && id !== current) { toast('Finish the lesson before this one first.'); go('/map'); return null; }
+      if (!me.done.has(id) && id !== current) {
+        // A lesson put into the trail behind them: take them to it, and say their work is safe.
+        if (me.works.some((w) => w.lesson_id === id)) { toast(`There is a new lesson to do first: ${getLesson(current).title}. Your work in ${lesson.title} is saved.`); go(`/lesson/${current}`); return null; }
+        toast('Finish the lesson before this one first.'); go('/map'); return null;
+      }
     }
     work = me.works.find((w) => w.lesson_id === id) || null;
     // New praise from the teacher shows here too, since this is where students spend their time.
@@ -250,6 +257,9 @@ export async function viewLesson(main, id, previewPath) {
       if (back) { work = back; restored = true; }
     }
     if (draft && !restored) dropDraft(storage, draftAt);
+    // A server older than this page would not keep the version, so new work there starts in the first one.
+    key = lessonKey(id, work ? work.rev : app.session.revs ? revOf(id) : 1);
+    lesson = getLesson(key);
     if (work && work.code !== undefined) {
       code = work.code;
       assets = work.assets || {};
@@ -297,13 +307,13 @@ export async function viewLesson(main, id, previewPath) {
   const preview = !isStudent;
   // The walkthrough: steps with short questions woven in, one screen at a time.
   const warmUp = reviewFor(id, path);
-  const quizzes = [...(warmUp ? [warmUp] : []), ...checksFor(id)];
+  const quizzes = [...(warmUp ? [warmUp] : []), ...checksFor(key)];
   // Supported mode, set by the teacher for one student: the same lesson, made lighter. Tiles (build
   // a line by tapping its pieces into order) come with it, and any student can turn them on in Display.
   const support = isStudent ? !!(app.session.student.extras && app.session.student.extras.support) : previewSupport;
   const useTiles = support || (isStudent && !!getSettings().tiles);
   // It asks fewer questions: the ones about a line a step is about to add, and the last one.
-  const own = checksFor(id);
+  const own = checksFor(key);
   const asked = support ? quizzes.filter((q) => q !== warmUp && (q.before || q === own[own.length - 1])) : quizzes;
   const flow = [...(warmUp && asked.includes(warmUp) ? [{ quiz: warmUp }] : []), ...lesson.steps.flatMap((step, i) => {
     const mine = asked.filter((q) => q.after === i);
@@ -507,7 +517,7 @@ export async function viewLesson(main, id, previewPath) {
     // The code as it should be when this step begins: every earlier step done, this one still to do.
     const doneSteps = flow.slice(0, stepIndex).filter((x) => x.step).length;
     let toHere = null;
-    try { toHere = doneSteps > 0 && doneSteps < lesson.steps.length ? buildThrough(id, path, doneSteps) : null; } catch (_) { toHere = null; }
+    try { toHere = doneSteps > 0 && doneSteps < lesson.steps.length ? buildThrough(key, path, doneSteps) : null; } catch (_) { toHere = null; }
     modal((close) => h('div.stack',
       h('h2', 'Reset the code'),
       h('p', 'This only replaces the code in sketch.js. Your answers, XP, images, and place in the lesson stay.'),
@@ -666,7 +676,7 @@ export async function viewLesson(main, id, previewPath) {
   }
 
   // Everything about this lesson that is the student's, as it is on the page now.
-  const workNow = () => ({ ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, step_at: furthest, claimed: [...claimed], ...quizPatch() });
+  const workNow = () => ({ ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, step_at: furthest, claimed: [...claimed], rev: revOf(key), ...quizPatch() });
   const keepNow = () => {
     keepSoon.cancel();
     if (draftAt && dirty && !locked && openPages.get(id) === pageId) keepDraft(storage, draftAt, workNow(), { base: work?.updated_at, owner: pageId });
@@ -1027,7 +1037,7 @@ export async function viewLesson(main, id, previewPath) {
     return box;
   }
 
-  const todayIdeas = (todayFor(id) || { ideas: [] }).ideas;
+  const todayIdeas = (todayFor(key) || { ideas: [] }).ideas;
   const drawStep = () => {
     clearPlace();
     stopTyping();
@@ -1051,7 +1061,7 @@ export async function viewLesson(main, id, previewPath) {
     const changing = rows && rows.some((r) => r.kind === 'gone');
     const many = rows && rows.filter((r) => r.kind === 'new').length > 1;
     const codeBlock = display !== undefined && h('div.snippet-wrap',
-      h('p.snippet-label', rows ? (changing ? 'Change the crossed-out line' : useTiles ? (many ? 'The bright lines go here' : 'The bright line goes here') : many ? 'Type the bright lines here' : 'Type the bright line here') : s.edits && s.edits.every((e) => e.at && e.at.replace) ? 'Change your lines to these' : s.code || s.edits ? 'Add this code' : 'Look at this'),
+      h('p.snippet-label', rows ? (changing ? (rows.filter((r) => r.kind === 'gone').length > 1 ? 'Put the bright line in place of the crossed-out ones' : 'Change the crossed-out line') : useTiles ? (many ? 'The bright lines go here' : 'The bright line goes here') : many ? 'Type the bright lines here' : 'Type the bright line here') : s.edits && s.edits.every((e) => e.at && e.at.replace) ? 'Change your lines to these' : s.code || s.edits ? 'Add this code' : 'Look at this'),
       rows ? snippet(rows.map((r) => r.text).join('\n'), false, rows) : snippet(display.replace(/^\n+/, '').replace(/\n+$/, '')));
     let revealArea = codeBlock;
     // Supported mode shows the code on a step that normally hides it.
@@ -1273,7 +1283,7 @@ export async function viewLesson(main, id, previewPath) {
       if (stepIndex >= flow.length) drawStep();
     }, 8000);
     try {
-      saved = await app.store.submitWork(id, { ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: lesson.steps.length, claimed: [...claimed], ...quizPatch() });
+      saved = await app.store.submitWork(id, { ...codePatch(mainCode()), ...teamPatch(), stretch_done: stretchDone, reflection: reflect.value, checks_passed: c.passed, checks_total: c.total, auto_ok: c.passed === c.total, step_at: lesson.steps.length, claimed: [...claimed], rev: revOf(key), ...quizPatch() });
     } catch (e) {
       console.error(e);
       submitNote = `Not submitted yet: ${e.message || 'something went wrong.'} Your code is still here. Press Submit again.`;
@@ -1352,7 +1362,7 @@ export async function viewLesson(main, id, previewPath) {
         app.session?.class?.world_mode && h('a.btn', { href: '#/quest', onclick: close }, 'Play Trail Quest'),
         h('a.btn', { href: '#/map', onclick: close }, 'See the map'),
         nextId
-          ? h('a.btn.primary', { href: `#/${!path && me.done.has('t6') ? 'road' : `lesson/${nextId}`}`, onclick: close }, id === 'c6' ? 'Go Beyond the Summit' : 'Next lesson')
+          ? h('a.btn.primary', { href: `#/${needsPathChoice(me.done, path) ? 'road' : `lesson/${nextId}`}`, onclick: close }, id === 'c6' ? 'Go Beyond the Summit' : 'Next lesson')
           : (!path ? h('a.btn.primary', { href: '#/road', onclick: close }, 'Choose your road') : h('a.btn.primary', { href: '#/arcade', onclick: close }, 'Open the Arcade')),
       ),
     ));
@@ -1361,10 +1371,10 @@ export async function viewLesson(main, id, previewPath) {
   // "Today": what this lesson builds and the few ideas it turns on. Shown once when a student first
   // opens the lesson, and again whenever they press Key ideas. Kept short on purpose.
   const openToday = (focus) => {
-    const today = todayFor(id);
+    const today = todayFor(key);
     let demo = null;
     // Only a finished version that runs with nothing but its own code: no sprites, camera or model to load.
-    const finished = demoFor(id, path);
+    const finished = demoFor(key, path);
     const showable = !!finished;
     modal((close) => {
       const frame = h('div.today-frame');
@@ -1517,7 +1527,7 @@ export async function viewLesson(main, id, previewPath) {
   }, 350);
   cm.on('change', () => { clearPlace(); markDirty(); onChange(); updateTyping(); });
 
-  const stuck = isStudent && !approved ? helpBox(id, () => Math.min(stepNumberAt(stepIndex), lesson.steps.length - 1), helpOpen) : null;
+  const stuck = isStudent && !approved ? helpBox(id, () => Math.min(stepNumberAt(stepIndex), lesson.steps.length - 1), helpOpen, revOf(key)) : null;
   const feedback = work?.grade?.feedback || (work?.status === 'returned');
   // Panels a student can resize: drag a divider, or focus it and use the arrow keys. Double-click
   // puts it back. Sizes are kept in this browser only.

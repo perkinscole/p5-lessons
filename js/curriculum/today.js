@@ -83,6 +83,15 @@ const TODAY = {
     ],
   },
   t5: {
+    build: 'A ball that bounces off all four walls, built from small functions.',
+    ideas: [
+      { term: 'conditional', means: 'An if statement. It lets your code decide what to do.' },
+      { term: 'condition', means: 'A question with a true or false answer, like ballX > 400.' },
+      { term: 'comparison', means: '> means greater than, and < means less than. They compare two values.' },
+      { term: 'decomposition', means: 'Breaking a big job into small ones, each with its own function.' },
+    ],
+  },
+  't5@1': {
     build: 'A ball that bounces off all four walls and counts its bounces.',
     ideas: [
       { term: 'conditional', means: 'An if statement. It lets your code decide what to do.' },
@@ -92,6 +101,16 @@ const TODAY = {
     ],
   },
   t6: {
+    build: 'Your first whole game: catch falling stars, keep score, and do not run out of lives.',
+    ideas: [
+      { term: '&& means "and"', means: 'Both sides must be true. It checks two conditions at once.' },
+      { term: 'random(low, high)', means: 'Gives a different number each time, so the game is not the same twice.' },
+      { term: 'collision', means: 'Checking whether two things are touching, by comparing their positions.' },
+      { term: 'return', means: 'Hands an answer back to the line that called the function.' },
+      { term: '|| means "or"', means: 'True if either side is true. It ends the game on no lives or 20 points.' },
+    ],
+  },
+  't6@1': {
     build: 'Your first whole game: catch falling stars, keep score, and do not run out of lives.',
     ideas: [
       { term: '&& means "and"', means: 'Both sides must be true. It checks two conditions at once.' },
@@ -319,6 +338,16 @@ const TODAY = {
     ],
   },
   c1: {
+    build: 'A forest scene where every part is a function you wrote.',
+    ideas: [
+      { term: 'function', means: 'A named set of instructions. You write it once and call it whenever you need it.' },
+      { term: 'call', means: 'A line that runs a function by its name, like drawTree();' },
+      { term: 'parameter', means: "A variable in the function's ( ). It takes a different value on each call." },
+      { term: 'decomposition', means: 'Breaking a big job into small ones that each have a name.' },
+      { term: 'top-down', means: 'Name the jobs first. Then write each one.' },
+    ],
+  },
+  'c1@1': {
     build: 'A forest of trees drawn by one function you write.',
     ideas: [
       { term: 'function', means: 'A named set of instructions. You write it once and call it whenever you need it.' },

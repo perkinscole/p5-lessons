@@ -1,11 +1,11 @@
 // Turns a class's lesson feedback into a Markdown report a teacher can paste to Claude (or anyone)
 // to improve the lessons. It names each lesson's source file and numbers steps the way students
 // see them. It never includes student names; the totals it is given have none.
-import { allLessons, getLesson } from './engine.js';
+import { allLessons, getLesson, workKey } from './engine.js';
 import { checksFor } from './checks.js';
 
 const FILES = { t: 'trunk.js', p: 'platformer.js', a: 'adventure.js', s: 'arcade.js', m: 'mind.js', c: 'crossings.js', d: 'lowpoly.js', e: 'sound.js' };
-export const sourceFile = (lessonId) => `js/curriculum/${FILES[String(lessonId)[0]] || 'trunk.js'}`;
+export const sourceFile = (lessonId) => String(lessonId).includes('@') ? 'js/curriculum/earlier.js' : `js/curriculum/${FILES[String(lessonId)[0]] || 'trunk.js'}`;
 export const REASONS = { unclear: 'the instructions were unclear', broken: "the code didn't work", hard: 'too hard', easy: 'too easy', other: 'other' };
 const OLD_REASONS = { instructions: 'the instructions', where: 'where the code goes', code: 'the code itself', errors: 'error messages', questions: 'the check questions' };
 
@@ -15,7 +15,7 @@ const reasonList = (reasons) => Object.entries(reasons).sort((a, b) => b[1] - a[
 
 /** Steps worth a look, worst first: a "confusing" flag counts double a help request. */
 export function troubleSteps(entry) {
-  const lesson = getLesson(entry.lesson_id);
+  const lesson = getLesson(workKey(entry));
   const rows = new Map();
   const row = (i) => { if (!rows.has(i)) rows.set(i, { index: i, title: lesson?.steps[i]?.title || 'Step', flags: 0, reasons: {}, notes: [], help: 0 }); return rows.get(i); };
   for (const [target, tally] of Object.entries(entry.flags || {})) {
@@ -29,17 +29,20 @@ export function troubleSteps(entry) {
 
 /** Each of the lesson's own check questions, with how many missed it on the first try. */
 export function quizRows(entry) {
-  return checksFor(entry.lesson_id).map((q, i) => {
+  return checksFor(workKey(entry)).map((q, i) => {
     const tally = (entry.quiz || {})[i] || { tries: 0, missed: 0 };
     const flag = (entry.flags || {})[`quiz:${i}`];
     return { index: i, q: q.q, tries: tally.tries, missed: tally.missed, rate: tally.tries ? tally.missed / tally.tries : 0, flags: flag ? flag.count : 0, notes: flag ? flag.notes : [] };
   });
 }
 
+/** Said after a lesson's title when this feedback is about the version before the one in use now. */
+export const versionNote = (entry) => (workKey(entry).includes('@') ? ' (earlier version)' : '');
+
 function lessonSection(entry) {
-  const lesson = getLesson(entry.lesson_id);
+  const lesson = getLesson(workKey(entry));
   if (!lesson) return '';
-  const out = [`## ${lesson.title} (lesson \`${lesson.id}\`)`, '', `File: \`${sourceFile(lesson.id)}\` (the lesson with id \`${lesson.id}\`)`, ''];
+  const out = [`## ${lesson.title}${versionNote(entry)} (lesson \`${lesson.id}\`)`, '', `File: \`${sourceFile(lesson.id)}\` (the lesson with id \`${lesson.id}\`)`, ''];
   out.push(`- Students started: ${entry.started}, finished: ${entry.finished}`);
   out.push(entry.count
     ? `- Rating: ${entry.average} / 5 from ${entry.count} student${entry.count === 1 ? '' : 's'} (${entry.stars.map((n, i) => `${i + 1}★ ${n}`).join(', ')})`
@@ -92,7 +95,7 @@ export function stalledList(works, now = Date.now(), after = 5, before = 50) {
   const out = [];
   for (const { at, w } of newest.values()) {
     const minutes = (now - at) / 60000;
-    if (w.status === 'in_progress' && minutes >= after && minutes <= before) out.push({ student_id: w.student_id, lesson_id: w.lesson_id, step_at: Number(w.step_at) || 0, minutes: Math.floor(minutes) });
+    if (w.status === 'in_progress' && minutes >= after && minutes <= before) out.push({ student_id: w.student_id, lesson_id: w.lesson_id, rev: w.rev, step_at: Number(w.step_at) || 0, minutes: Math.floor(minutes) });
   }
   return out.sort((a, b) => b.minutes - a.minutes);
 }
@@ -124,10 +127,12 @@ export function mergeFeedback(lists) {
   const add = (into, from) => { for (const [k, n] of Object.entries(from || {})) into[k] = (into[k] || 0) + n; };
   for (const e of (lists || []).flat()) {
     if (!e || !e.lesson_id) continue;
-    if (!byLesson.has(e.lesson_id)) {
-      byLesson.set(e.lesson_id, { lesson_id: e.lesson_id, started: 0, finished: 0, count: 0, sum: 0, stars: [0, 0, 0, 0, 0], confusing: {}, steps: {}, comments: [], hardest: [], better: [], flags: {}, help: {}, quiz: {} });
+    // Two versions of a lesson have different steps and questions, so they are never added together.
+    const key = workKey(e);
+    if (!byLesson.has(key)) {
+      byLesson.set(key, { lesson_id: e.lesson_id, rev: e.rev, started: 0, finished: 0, count: 0, sum: 0, stars: [0, 0, 0, 0, 0], confusing: {}, steps: {}, comments: [], hardest: [], better: [], flags: {}, help: {}, quiz: {} });
     }
-    const t = byLesson.get(e.lesson_id);
+    const t = byLesson.get(key);
     t.started += e.started || 0;
     t.finished += e.finished || 0;
     t.count += e.count || 0;
@@ -155,7 +160,7 @@ export function mergeFeedback(lists) {
 
 export function buildReport(entries, info, only) {
   const order = allLessons().map((l) => l.id);
-  const list = entries.filter((e) => getLesson(e.lesson_id) && (!only || e.lesson_id === only)).sort((a, b) => order.indexOf(a.lesson_id) - order.indexOf(b.lesson_id));
+  const list = entries.filter((e) => getLesson(e.lesson_id) && (!only || workKey(e) === only)).sort((a, b) => order.indexOf(a.lesson_id) - order.indexOf(b.lesson_id) || (b.rev || 1) - (a.rev || 1));
   const head = [
     '# Pixel Trail lesson feedback', '',
     `${info.className} · ${info.date} · ${info.students} student${info.students === 1 ? '' : 's'} · student names removed`, '',

@@ -7,7 +7,7 @@ import { teamsTab } from './crew.js';
 import { h, clear, toast, attempt, modal, confirmBox, download, md, later, loading } from '../ui.js';
 import { TEACHER_DISPLAY } from '../settings.js';
 import { app, go, render } from '../main.js';
-import { getLesson, rubricFor, checkSummary } from '../curriculum/engine.js';
+import { getLesson, rubricFor, checkSummary, workKey } from '../curriculum/engine.js';
 import { pointsFor, asPoints, isProject, lessonSlots, allSlots, wireSlot } from '../curriculum/classroom.js';
 import { alignmentFor, standardByCode } from '../curriculum/alignment.js';
 import { PATHS, PATH_IDS, STAGES, SIDE_TRAILS, sequence, stageOf, isBeyond } from '../curriculum/graph.js';
@@ -30,6 +30,9 @@ export async function viewTeacherHome() {
   const name = h('input', { required: true, maxlength: 80, placeholder: 'Period 3: Game Design', 'aria-label': 'New class name' });
   return h('div.stack',
     h('div.row.between', h('h1', 'Your classes'), h('div.row', classes.length > 0 && h('a.btn', { href: '#/growth' }, '📊 Growth quiz'), classes.length > 0 && h('a.btn', { href: '#/feedback' }, '💬 Feedback from all classes'), app.store.hasClassroom && classes.length > 0 && h('button.btn', { onclick: () => openSync(render) }, '🔄 Sync students'), app.store.hasClassroom && h('button.btn', { onclick: () => openImport(render) }, 'Import from Google Classroom'))),
+    // App.html was replaced and Code.gs was not. New work stays in the old lesson versions until it is.
+    !app.session.revs && h('section.card.stack.alert', h('h2', 'Code.gs is from an older build'),
+      h('p', 'The app was updated but Code.gs was not. Paste the new Code.gs into the Apps Script editor, then deploy a new version. Until then, students get the earlier versions of the rewritten lessons. No work is lost.')),
     classes.length > 0 && gradingCard(classes),
     classes.length > 0 && termCard(),
     classes.length
@@ -713,7 +716,8 @@ export async function viewReview(main, workId) {
   const kept = classOf.has(workId) ? lists.get(classOf.get(workId)) : null;
   const w = await first;
   if (!w) throw new Error('That work was not found.');
-  const lesson = getLesson(w.lesson_id);
+  // The version they did, so the checks and steps shown here are the ones they had.
+  const lesson = getLesson(workKey(w));
   const rubric = rubricFor(lesson);
   const scores = { ...(w.grade?.scores || {}) };
   const feedback = h('textarea', { rows: 4, value: w.grade?.feedback || '', 'aria-label': 'Feedback', placeholder: 'Name one thing that works well, and one thing to try next.' });

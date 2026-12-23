@@ -20,7 +20,14 @@ export const pointsFor = (ids) => (isProject(ids) ? PROJECT_POINTS : LESSON_POIN
 /** A rubric total as points, the way the server scales it when grades are sent. */
 export const asPoints = (total, max, points) => Math.round((total / (max || 1)) * points * 10) / 10;
 
-/** Lesson numbers, as in the gradebook. Roads share numbers, so a road number lists each road's lesson. */
+// The label each stop is known by in Google Classroom, in stop order. Due dates, sent grades and links
+// (?stop=L7) are all kept under it, so it stays with its lesson for good. It was the lesson's number
+// until Forest Maker (L9) moved to fourth: numbering again would have given its assignment to another
+// lesson. When stops move, reorder this list with them; a new stop takes the next unused number.
+const STOP_KEYS = [1, 2, 3, 9, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15].map((k) => `L${k}`);
+const stopKey = (n) => STOP_KEYS[n - 1] || `L${n}`;
+
+/** Lesson numbers, as in the gradebook. `key` is the stop's label above and never changes; `n` is its place today. Roads share numbers, so a road number lists each road's lesson. */
 export function lessonSlots() {
   const slots = [];
   let n = 0;
@@ -31,7 +38,7 @@ export function lessonSlots() {
       n++;
       const ids = shared ? [st.lessons[i]] : PATH_IDS.map((p) => st.branches[p][i]);
       const slot = {
-        key: `L${n}`, n, ids, beyond: !!st.beyond, stage: st.name, theme: st.theme || '', project: isProject(ids), points: pointsFor(ids),
+        key: stopKey(n), n, ids, beyond: !!st.beyond, stage: st.name, theme: st.theme || '', project: isProject(ids), points: pointsFor(ids),
         title: shared ? getLesson(ids[0]).title : `${st.name} ${i + 1}`,
         detail: shared ? '' : [...new Set(ids.map((id) => getLesson(id).title))].join(' · '),
       };

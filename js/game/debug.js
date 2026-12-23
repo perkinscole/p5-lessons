@@ -159,6 +159,10 @@ export function explainError(raw, code, line) {
         ? `The computer doesn't know \`${name}\`. Did you mean \`${guess}\`? Capital letters matter.`
         : `The computer doesn't know \`${name}\`. Did you mean \`${guess}\`?` };
     }
+    // A job called before it is written, which lessons ask for when working from the top down.
+    if (/^[A-Za-z_$][\w$]*$/.test(name) && new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}\\s*\\(`).test(code)) {
+      return { line, message: `\`${name}\` is not defined yet. Your code calls it, but there is no function with that name. Write the function, or check the spelling.` };
+    }
     return null;
   }
   const notFunction = text.match(/(\S+) is not a function/);

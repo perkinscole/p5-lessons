@@ -263,7 +263,7 @@ test('pace rules agree with the real trail about what counts as core', () => {
 test('keeping up: pace, inactivity, and sent-back work are flagged correctly', () => {
   const now = new Date('2026-03-18T12:00:00');
   const pace = { term_start: '2026-01-05', term_end: '2026-05-29' };
-  const done = (n, when) => ['t1', 't3', 't4', 't5', 't6', 'p1', 'p2', 'p3', 'c1', 'c2', 'p4', 'p5', 'c4', 'c5', 'c6'].slice(0, n).map((lesson_id) => ({ lesson_id, status: 'approved', updated_at: when }));
+  const done = (n, when) => ['t1', 't3', 't4', 'c1', 't5', 't6', 'p1', 'p2', 'p3', 'c2', 'p4', 'p5', 'c4', 'c5', 'c6'].slice(0, n).map((lesson_id) => ({ lesson_id, status: 'approved', updated_at: when }));
   const recent = '2026-03-17T12:00:00Z';
   const old = '2026-02-20T12:00:00Z';
   const list = paceAlerts_([
@@ -619,7 +619,7 @@ test('the stalled list finds students who were working and stopped', async () =>
     { student_id: 'f', lesson_id: 't3', status: 'in_progress', step_at: 5, updated_at: ago(21) },
     { student_id: 'g', lesson_id: 't3', status: 'in_progress', updated_at: '' },
   ];
-  assert.deepEqual(stalledList(works, now), [{ student_id: 'f', lesson_id: 't3', step_at: 5, minutes: 21 }, { student_id: 'a', lesson_id: 't1', step_at: 2, minutes: 8 }]);
+  assert.deepEqual(stalledList(works, now), [{ student_id: 'f', lesson_id: 't3', rev: undefined, step_at: 5, minutes: 21 }, { student_id: 'a', lesson_id: 't1', rev: undefined, step_at: 2, minutes: 8 }]);
   assert.deepEqual(stalledList([], now), []);
 });
 
@@ -787,7 +787,7 @@ test('every Classroom assignment describes its stop on the trail and quotes its 
   const slots = lessonSlots();
   const core = slots.filter((s) => !s.beyond).length;
   assert.ok(core >= 10 && core <= 15);
-  assert.deepEqual(slots.map((s) => s.key), slots.map((_, i) => `L${i + 1}`));
+  assert.deepEqual(slots.map((s) => s.n), slots.map((_, i) => i + 1)); // The labels (L6) are held in versions.test.mjs.
   for (const slot of slots) {
     const text = slot.description;
     const where = `${slot.key} (${slot.title})`;

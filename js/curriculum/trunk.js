@@ -1,5 +1,5 @@
 // BASE CAMP: everyone takes these six lessons together before the first fork.
-import { lesson } from './engine.js';
+import { inFunction, lesson } from './engine.js';
 
 lesson({
   id: 't1', title: 'Hello, Canvas', mins: 40, concepts: ['coordinates', 'code blocks', 'function calls', 'color'],
@@ -508,9 +508,11 @@ strokeWeight(1);` },
   reflect: 'Who changes `mouseX`: you or p5? Who changed `saucerX` last lesson? What is the same about the two? Then name one place outside this lesson where input from a person would be useful.',
 });
 
+// Rewritten around functions: draw() is a list of jobs and every job is a function. The version
+// before is in earlier.js, for students who had started it.
 lesson({
-  id: 't5', title: 'Bounce House', mins: 35, concepts: ['conditionals', 'comparison'],
-  hook: 'Your saucer flew off the edge and never came back. Today your objects learn about walls, and your code starts making decisions.',
+  id: 't5', rev: 2, title: 'Bounce House', mins: 40, concepts: ['conditionals', 'comparison', 'decomposition', 'the game loop'],
+  hook: 'Right now a ball would fly off the edge and never come back. Today your code learns to make decisions, and you build it one small job at a time.',
   starter: `let ballX = 200;
 let ballY = 100;
 let speedX = 3;
@@ -537,54 +539,117 @@ function draw() {
       say: 'Run it. The ball leaves forever. To stop that, the code has to ask a question every frame: **has the ball passed the wall?**',
     },
     {
-      title: 'See where the ball is', mins: 3,
-      say: 'You can see the ball, but not the number that places it. Print `ballX` on the canvas and watch it climb past 400, the width of the canvas.',
-      code: `
-  // show what ballX holds
-  fill(255);
-  textSize(16);
-  text("ballX is " + ballX, 10, 390);`,
-      at: { endOf: 'function draw' },
-      check: /text\s*\(/,
+      title: 'Plan the jobs', mins: 2,
+      say: 'Break the program into jobs before you write any code: move the ball, bounce the ball, draw the ball. Each becomes a function: `moveBall`, `bounceBall` and `drawBall`.',
     },
     {
-      title: 'Ask a true or false question', mins: 3,
-      say: '`ballX > width` is a question with a `true` or `false` answer, called a **condition**. `>` means greater than, and `width` is the canvas width, provided by p5. Print the answer and watch it flip.',
+      title: 'Write moveBall', mins: 4,
+      say: 'Two lines in `draw()` move the ball. Give that job its own function at the bottom of the file, and call it where the lines were:',
+      edits: [
+        { code: '  moveBall();', at: { replace: `  ballX = ballX + speedX;
+  ballY = ballY + speedY;
+` } },
+        { code: `function moveBall() {
+  ballX = ballX + speedX;
+  ballY = ballY + speedY;
+}`, at: { end: true } },
+      ],
+      show: `// in draw(), replace the two lines:
+moveBall();
+
+// at the bottom of the file:
+function moveBall() {
+  ballX = ballX + speedX;
+  ballY = ballY + speedY;
+}`,
+      check: inFunction(/ballX\s*(?:=\s*ballX\s*\+|\+=)/),
+      hint: 'Cut the two lines out of draw(). They belong inside the { } of moveBall, below the end of draw().',
+    },
+    {
+      title: 'Write drawBall', mins: 3,
+      say: 'Do the same for the lines that draw the ball: a function of their own, and a call in `draw()`.',
+      reveal: true,
+      edits: [
+        { code: '  drawBall();', at: { replace: `  fill(255, 220, 80);
+  noStroke();
+  ellipse(ballX, ballY, 40, 40);` } },
+        { code: `function drawBall() {
+  noStroke();
+  fill(255, 220, 80);
+  ellipse(ballX, ballY, 40, 40);
+}`, at: { end: true } },
+      ],
+      show: `// in draw(), replace the three:
+drawBall();
+
+// at the bottom of the file:
+function drawBall() {
+  noStroke();
+  fill(255, 220, 80);
+  ellipse(ballX, ballY, 40, 40);
+}`,
+      check: inFunction(/ellipse\s*\(\s*ballX/),
+      hint: 'It works like moveBall. Three lines move this time: fill, noStroke and ellipse.',
+    },
+    {
+      title: 'See its number', mins: 3,
+      say: 'You can see the ball, but not the number that places it. Showing numbers is one more job, so it gets a function too:',
+      edits: [
+        { code: '  showNumbers();', at: { after: 'drawBall();' } },
+        { code: `function showNumbers() {
+  fill(255);
+  textSize(16);
+  text("ballX is " + ballX, 10, 390);
+}`, at: { end: true } },
+      ],
+      show: `// in draw(), below drawBall();
+showNumbers();
+
+// at the bottom of the file:
+function showNumbers() {
+  fill(255);
+  textSize(16);
+  text("ballX is " + ballX, 10, 390);
+}`,
+      check: inFunction(/text\s*\(/),
+    },
+    {
+      title: 'True or false?', mins: 2,
+      say: '`ballX > width` is a question with a `true` or `false` answer, called a **condition**. Print the answer inside `showNumbers()` and watch it flip.',
       code: '  text("past the wall: " + (ballX > width), 10, 370);',
       at: { after: 'text("ballX is " + ballX, 10, 390);' },
-      check: /text\s*\([^)]*>\s*width/,
+      check: /text\s*\([^)]*>\s*(?:width|400)/,
       hint: 'Put the question in its own parentheses: (ballX > width).',
     },
     {
-      title: 'A minus sign means backwards', mins: 3,
+      title: 'Go backwards', mins: 2,
       say: 'Change `let speedX = 3;` to `let speedX = -3;` and press Run. A positive speed moves the ball right, and a negative speed moves it left. Then put `3` back.',
     },
     {
-      title: 'Bounce off the right wall', mins: 5,
-      say: 'If the ball is past the right edge, flip its direction. Multiplying speed by `-1` turns 3 into -3, which moves it left.',
-      code: `
-  if (ballX > width) {
-    speedX = speedX * -1;
-  }`,
-      at: { after: 'ballY = ballY + speedY;' },
-      check: /if\s*\([^)]*>[^)]*\)/,
+      title: 'Call bounceBall first', mins: 2,
+      say: 'Work from the top down. Call the job in `draw()`, then give it an empty function so the program still runs:',
+      edits: [
+        { code: '  bounceBall();', at: { after: 'moveBall();' } },
+        { code: `function bounceBall() {
+}`, at: { end: true } },
+      ],
+      show: `// in draw(), below moveBall();
+bounceBall();
+
+// at the bottom of the file:
+function bounceBall() {
+}`,
+      check: /function\s+(?!setup\b|draw\b|moveBall\b|drawBall\b|showNumbers\b)\w+\s*\(/,
     },
     {
-      title: 'All four walls', mins: 5,
-      say: 'Now do the other walls yourself. You need **four** checks in all. `<` means less than, and `height` is the canvas height. Remember the top of the canvas is `y = 0`.',
-      reveal: true,
-      code: `  if (ballX < 0) {
+      title: 'The right wall', mins: 4,
+      say: 'Fill in the job. If the ball is past the right edge, flip its direction. Multiplying speed by `-1` turns 3 into -3, which moves it left.',
+      code: `  if (ballX > width) {
     speedX = speedX * -1;
-  }
-  if (ballY > height) {
-    speedY = speedY * -1;
-  }
-  if (ballY < 0) {
-    speedY = speedY * -1;
   }`,
-      at: { before: '  fill(255, 220, 80);' },
-      check: /(?:if\s*\([^)]*[<>][^)]*\)[\s\S]*){4,}/,
-      hint: 'The left wall is ballX < 0. Which variable and which comparison handle the bottom?',
+      at: { after: 'function bounceBall() {' },
+      check: inFunction(/if\s*\(\s*ballX\s*>/, /speedX\s*(?:=|\*=)/),
+      hint: 'The three lines go between the { and the } of bounceBall.',
     },
     {
       title: 'Fix the sinking edge', mins: 2,
@@ -593,33 +658,30 @@ function draw() {
       say: 'Look closely. The ball goes halfway through the wall, because `ballX` is its **center**. Its edge is 20 dots from the center, and it moves 3 dots a frame, so turn it around 23 dots early.',
       code: 'if (ballX > width - 23) {',
       at: { replace: 'if (ballX > width) {' },
-      check: /width\s*-\s*\d+/,
+      check: /(?:width|400)\s*-\s*\d+|>\s*37\d/,
       hint: 'Your ball might be a different size. Use half of its width, plus its speed.',
     },
     {
-      title: 'The other walls', mins: 2,
-      // Shown, not hidden: students did not see that three lines they had already written each had
-      // to change, so the card names every wall with its old check and its new one.
-      say: 'The other three walls still swallow half the ball. Change the check for each one: three lines you already wrote.',
-      edits: [
-        { code: 'if (ballX < 23) {', at: { replace: 'if (ballX < 0) {' } },
-        { code: 'if (ballY > height - 23) {', at: { replace: 'if (ballY > height) {' } },
-        { code: 'if (ballY < 23) {', at: { replace: 'if (ballY < 0) {' } },
-      ],
-      show: `// left wall: was ballX < 0
-if (ballX < 23) {
-
-// bottom wall: was ballY > height
-if (ballY > height - 23) {
-
-// top wall: was ballY < 0
-if (ballY < 23) {`,
-      check: [/<\s*[1-9]\d*[\s\S]*<\s*[1-9]\d*/, /height\s*-\s*\d+/],
-      hint: 'The bottom wall works like the right one: height - 23. The left and top walls are at 0, so the ball should turn when it is less than 23.',
+      title: 'The other walls', mins: 5,
+      say: 'Now do the left, bottom and top walls yourself, inside `bounceBall()`. You need **four** checks in all, each one 23 dots early.',
+      reveal: true,
+      code: `
+  if (ballX < 23) {
+    speedX = speedX * -1;
+  }
+  if (ballY > height - 23) {
+    speedY = speedY * -1;
+  }
+  if (ballY < 23) {
+    speedY = speedY * -1;
+  }`,
+      at: { endOf: 'function bounceBall' },
+      check: [/ballX\s*<=?\s*\d+/, /ballY\s*>=?\s*(?:height|\d+)/, /ballY\s*<=?\s*\d+/, /speedY\s*(?:=\s*-|=\s*speedY\s*\*|\*=)/],
+      hint: 'The left wall is ballX < 23. The bottom wall works like the right one, with ballY and height - 23. The top and bottom flip speedY.',
     },
     {
-      title: 'Change color when it bounces', mins: 4,
-      say: 'A condition can do anything, not just flip the speed. Make the ball change color on the bottom half of the canvas. **else** handles the other case:',
+      title: 'Change its color', mins: 3,
+      say: 'A condition can do anything, not just flip the speed. Only one job changes: `drawBall`. **else** handles the other case:',
       code: `  if (ballY > height / 2) {
     fill(255, 100, 120);
   } else {
@@ -629,88 +691,106 @@ if (ballY < 23) {`,
       check: /\belse\b/,
     },
     {
-      title: 'Add a bounce counter', mins: 3,
-      say: 'Add a variable that counts bounces off the right wall, and show it with `text`. Inside your if, add 1 to it. This is the same trick every score in every game uses.',
+      title: 'Count the bounces', mins: 4,
+      say: 'Count the bounces off the right wall and show the count. The counting goes inside your right-wall `if`. Showing it is a new job, so write a new function and call it.',
       reveal: true,
       edits: [
         { code: 'let bounces = 0;', at: { after: 'let speedY = 2;' } },
         { code: '    bounces = bounces + 1;', at: { after: 'if (ballX > width - 23) {' } },
-        { code: `
+        { code: '  showBounces();', at: { after: 'showNumbers();' } },
+        { code: `function showBounces() {
   fill(255);
   textSize(18);
-  text("Bounces: " + bounces, 10, 26);`, at: { endOf: 'function draw' } },
+  text("Bounces: " + bounces, 10, 26);
+}`, at: { end: true } },
       ],
-      show: `let bounces = 0;      // at the top
+      show: `// at the top:
+let bounces = 0;
 
-bounces = bounces + 1;   // inside your if
+// inside your right-wall if:
+bounces = bounces + 1;
 
-text("Bounces: " + bounces, 10, 26);   // in draw()`,
-      // A variable that goes up by 1 and is shown with text, in either order. It once counted three
-      // text lines with a +, which failed a correct text(bounces, ...) and anyone who had deleted a readout.
+// in draw():
+showBounces();
+
+// at the bottom of the file:
+function showBounces() {
+  fill(255);
+  textSize(18);
+  text("Bounces: " + bounces, 10, 26);
+}`,
+      // A variable that goes up by 1 and is shown with text, in either order.
       check: /(\w+)\s*(?:=\s*\1\s*\+\s*1\b|\+=\s*1\b|\+\+)[\s\S]*text\s*\([^;]*\b\1\b|text\s*\([^;]*?\b([a-zA-Z_]\w*)\b[^;]*;[\s\S]*\b\2\s*(?:=\s*\2\s*\+\s*1\b|\+=\s*1\b|\+\+)/,
-      hint: 'Three lines: make the variable at the top, add 1 to it inside the if, and show it with text.',
+      hint: 'Four pieces: make the variable at the top, add 1 to it inside the if, write a function that shows it with text, and call that function in draw().',
     },
     {
-      title: 'Bug hunt', mins: 3,
+      title: 'Bug hunt', mins: 2,
       reveal: true,
       say: 'Press **Add the starter code**. It has a bug: the square should turn red when the mouse is on the right half of the canvas. Find the wrong number and fix it.',
-      code: `
-  // mouse side light
+      edits: [
+        { code: '  drawLight();', at: { after: 'showBounces();' } },
+        { code: `function drawLight() {
   if (mouseX > 200) {
     fill(220, 60, 60);
   } else {
     fill(60, 120, 220);
   }
-  rect(10, 40, 30, 30);`,
-      at: { endOf: 'function draw' },
-      check: /mouseX\s*>\s*(?:200|width\s*\/\s*2)/,
+  rect(10, 40, 30, 30);
+}`, at: { end: true } },
+      ],
+      check: /mouseX\s*>=?\s*(?:200|width\s*\/\s*2)/,
       hint: 'The canvas is 400 wide. Where is its middle?',
       skeleton: [
-        { code: `
-  // TODO: Bug hunt! This square should turn red on the right half of the canvas. It never does.
+        { code: '  drawLight();', at: { endOf: 'function draw' } },
+        { code: `// TODO: Bug hunt! This square should turn red on the right half of the canvas. It never does.
+function drawLight() {
   if (mouseX > 600) {
     fill(220, 60, 60);
   } else {
     fill(60, 120, 220);
   }
-  rect(10, 40, 30, 30);`, at: { endOf: 'function draw' } },
+  rect(10, 40, 30, 30);
+}`, at: { end: true } },
       ],
     },
   ],
-  stretch: ['Speed the ball up a little on every bounce.', 'Add a second ball with its own four variables.', 'Make the ball bounce off a paddle at your mouse.', 'Make it look 3D: let `ballZ` change the ball\'s size.'],
+  stretch: ['Speed the ball up a little on every bounce.', 'Add a second ball, in its own function.', 'Add a paddle at your mouse that the ball bounces off.', 'Make it look 3D: let `ballZ` change the ball\'s size.'],
   // A hint and a few lines to start from for each stretch goal, in the same order.
   stretchHelp: [
-    { hint: 'Times -1 turns the ball around at the same speed. Times a slightly bigger number turns it around and makes it a little faster. Try 1.05 too.', code: `// change both of your speedX bounce lines
+    { hint: 'Times -1 turns the ball around at the same speed. Times a slightly bigger number turns it around and makes it a little faster. Try 1.05 too.', code: `// in bounceBall(), change both speedX lines
 speedX = speedX * -1.1;
 
-// change both of your speedY bounce lines
+// and both speedY lines
 speedY = speedY * -1.1;` },
-    { hint: 'Make four new variables with new names, and move and draw the second ball with them. One wall is done here. Write three more `if`s for the other walls.', code: `// at the top
-let ball2X = 100;
-let ball2Y = 300;
-let speed2X = -2;
-let speed2Y = 3;
-
-// at the end of draw()
-ball2X = ball2X + speed2X;
-ball2Y = ball2Y + speed2Y;
-if (ball2X > width) {
-  speed2X = speed2X * -1;
-}
-ellipse(ball2X, ball2Y, 40, 40);` },
-    { hint: 'Draw a paddle that follows `mouseX`. The ball should go up only when it is low enough and between the two ends of the paddle. That is three questions, one inside the next.', code: `// at the end of draw()
-rect(mouseX - 40, 350, 80, 10);
-if (ballY > 340) {
-  if (ballX > mouseX - 40) {
-    if (ballX < mouseX + 40) {
-      speedY = -2;
+    { hint: 'Make four new variables, then a new function that moves, bounces and draws the second ball. One wall is done here. Write three more `if`s for the others.', code: `// at the top
+let twoX = 100;
+let twoY = 300;
+let twoSpeedX = -2;
+let twoSpeedY = 3;
+// at the bottom (call it in draw() too)
+function moveSecondBall() {
+  twoX = twoX + twoSpeedX;
+  twoY = twoY + twoSpeedY;
+  if (twoX > width) {
+    twoSpeedX = twoSpeedX * -1;
+  }
+  ellipse(twoX, twoY, 40, 40);
+}` },
+    { hint: 'The ball should go up only when it is low enough and between the two ends of the paddle. That is three questions, one inside the next.', code: `// at the bottom (call it in draw() too)
+function drawPaddle() {
+  rect(mouseX - 40, 350, 80, 10);
+  if (ballY > 340) {
+    if (ballX > mouseX - 40) {
+      if (ballX < mouseX + 40) {
+        speedY = -2;
+      }
     }
   }
 }` },
-    { hint: 'A ball that is closer looks bigger. `ballZ` is how close the ball is. It bounces between far and near, just like `ballX` bounces between walls, and the size is multiplied by it.', code: `// at the top
+    { hint: 'A ball that is closer looks bigger. `ballZ` is how close it is. It bounces between far and near, and the size is multiplied by it.', code: `// at the top
 let ballZ = 1;
 let speedZ = 0.01;
-// in draw(), under the other two moves
+// in moveBall(), under the other two lines
 ballZ = ballZ + speedZ;
 if (ballZ > 2) {
   speedZ = speedZ * -1;
@@ -718,15 +798,17 @@ if (ballZ > 2) {
 if (ballZ < 0.5) {
   speedZ = speedZ * -1;
 }
-// change your ellipse line to this
+// in drawBall(), change your ellipse line
 ellipse(ballX, ballY, 40 * ballZ, 40 * ballZ);` },
   ],
-  reflect: 'What question does your right-wall `if` ask, and what happens when the answer is true? Then name one place outside this lesson where an `if` would be useful.',
+  reflect: 'What question does your right-wall `if` ask, and which function is it in? Then name one place outside this lesson where an `if` would be useful.',
 });
 
+// Rewritten around functions: every step adds a job to the list in draw(). The version before is in
+// earlier.js, for students who had started it.
 lesson({
-  id: 't6', title: 'Catch the Star', mins: 40, concepts: ['logical operators', 'random', 'collision'],
-  hook: 'Everything so far adds up to this: your first real game. It has a player, a goal, a score, and a way to lose. After today you pick your own path.',
+  id: 't6', rev: 2, title: 'Catch the Star', mins: 40, concepts: ['logical operators', 'random', 'collision', 'return values'],
+  hook: 'Everything so far adds up to this: your first real game. It has a player, a goal, a score, and a way to lose. You will plan it as a list of jobs and write them one at a time.',
   starter: `let basketX = 200;
 let starX = 200;
 let starY = 0;
@@ -737,14 +819,18 @@ function setup() {
 
 function draw() {
   background(20, 24, 60);
+  moveBasket();
+  dropStar();
+}
 
-  // basket follows the mouse
+function moveBasket() {
   basketX = mouseX;
-  fill(200, 140, 80);
   noStroke();
+  fill(200, 140, 80);
   rect(basketX - 40, 360, 80, 24);
+}
 
-  // falling star
+function dropStar() {
   starY = starY + 4;
   fill(255, 230, 90);
   ellipse(starX, starY, 24, 24);
@@ -752,159 +838,261 @@ function draw() {
 `,
   steps: [
     {
-      title: 'Send another star', mins: 4,
-      say: 'Only one star falls, and then nothing. When it passes the bottom, put it back at the top in a **random** spot. `random(a, b)` gives a number between a and b.',
-      code: `
-  if (starY > height) {
-    starY = 0;
-    starX = random(20, 380);
-  }`,
-      at: { endOf: 'function draw' },
-      check: /random\s*\(/,
+      title: 'Plan the game', mins: 2,
+      say: 'Two jobs are written: `moveBasket` and `dropStar`. The game still needs four more: check for a miss, check for a catch, show the score, and check for game over. You will add them to the list in `draw()` one at a time.',
     },
     {
-      title: 'Squeeze the random range', mins: 3,
+      title: 'Check for a miss', mins: 4,
+      say: 'Only one star falls, and then nothing. When it passes the bottom, that is a miss, and a new star should start. Name that second job now and write it next.',
+      edits: [
+        { code: '  checkMiss();', at: { after: 'dropStar();' } },
+        { code: `function checkMiss() {
+  if (starY > height) {
+    resetStar();
+  }
+}`, at: { end: true } },
+      ],
+      show: `// in draw(), below dropStar();
+checkMiss();
+
+// at the bottom of the file:
+function checkMiss() {
+  if (starY > height) {
+    resetStar();
+  }
+}`,
+      check: inFunction(/if\s*\(\s*starY\s*>=?\s*(?:height|\d+)/),
+    },
+    {
+      title: 'Write resetStar', mins: 3,
+      say: 'Now write the job you named. It puts the star back at the top in a **random** spot. `random(a, b)` gives a number between a and b.',
+      code: `function resetStar() {
+  starY = 0;
+  starX = random(20, 380);
+}`,
+      at: { end: true },
+      check: inFunction(/random\s*\(/),
+    },
+    {
+      title: 'Squeeze the random range', mins: 2,
       say: 'Change `random(20, 380)` to `random(180, 220)` and press Run. Every star now falls near the middle, because the two numbers are the lowest and highest it can pick. Then put `20, 380` back.',
     },
     {
-      title: 'Add a score', mins: 3,
-      say: 'Make a variable for the score and display it.',
+      title: 'Show the score', mins: 3,
+      say: 'Make a variable for the score, and a job that shows it.',
       edits: [
         { code: 'let score = 0;', at: { after: 'let starY = 0;' } },
-        { code: `
+        { code: '  showScore();', at: { after: 'checkMiss();' } },
+        { code: `function showScore() {
   fill(255);
   textSize(20);
-  text("Score: " + score, 10, 28);`, at: { endOf: 'function draw' } },
+  text("Score: " + score, 10, 28);
+}`, at: { end: true } },
       ],
-      show: `let score = 0;    // at the top
+      show: `// at the top:
+let score = 0;
 
-text("Score: " + score, 10, 28);    // in draw()`,
-      check: /text\s*\([^)]*\+/,
+// in draw(), below checkMiss();
+showScore();
+
+// at the bottom of the file:
+function showScore() {
+  fill(255);
+  textSize(20);
+  text("Score: " + score, 10, 28);
+}`,
+      check: inFunction(/text\s*\([^;]*score/i),
     },
     {
-      title: 'Is the star low enough?', mins: 4,
-      say: 'Start with one question: has the star fallen as low as the basket? Score a point when it has. Run it and notice the flaw: you score even when the basket is nowhere near.',
-      code: `
+      title: 'Check for a catch', mins: 4,
+      say: 'Start with one question: has the star fallen as low as the basket? Score a point when it has, and use `resetStar()` again. Run it and notice the flaw: you score even when the basket is nowhere near.',
+      edits: [
+        { code: '  checkCatch();', at: { before: '  checkMiss();' } },
+        { code: `function checkCatch() {
   if (starY > 350) {
     score = score + 1;
-    starY = 0;
-    starX = random(20, 380);
-  }`,
-      at: { before: '  if (starY > height) {' },
-      check: /if\s*\(\s*starY\s*>\s*\d+/,
+    resetStar();
+  }
+}`, at: { end: true } },
+      ],
+      show: `// in draw(), above checkMiss();
+checkCatch();
+
+// at the bottom of the file:
+function checkCatch() {
+  if (starY > 350) {
+    score = score + 1;
+    resetStar();
+  }
+}`,
+      check: inFunction(/score\s*(?:=\s*score\s*\+|\+=|\+\+)/),
     },
     {
-      title: 'Did we catch it?', mins: 6,
+      title: 'A function that answers', mins: 4,
+      say: 'Some functions do a job. Others **answer a question**. `return` hands the answer back to the line that called. This one answers `true` or `false`:',
+      edits: [
+        { code: '  if (isCaught()) {', at: { replace: '  if (starY > 350) {' } },
+        { code: `function isCaught() {
+  return starY > 350;
+}`, at: { end: true } },
+      ],
+      show: `// in checkCatch(), change the if:
+if (isCaught()) {
+
+// at the bottom of the file:
+function isCaught() {
+  return starY > 350;
+}`,
+      check: inFunction(/return\s+[^;]*starY/),
+    },
+    {
+      title: 'Did we catch it?', mins: 4,
       say: 'This is **collision detection**. A catch means *all* of these are true: the star is low enough, **and** it is right of the basket\'s left side, **and** it is left of the right side.\n\n`&&` means **and**: every part must be true.',
-      code: '  if (starY > 350 && starX > basketX - 40 && starX < basketX + 40) {',
-      at: { replace: '  if (starY > 350) {' },
-      check: /if\s*\([^)]*&&[^)]*\)/,
+      code: '  return starY > 350 && starX > basketX - 40 && starX < basketX + 40;',
+      at: { replace: '  return starY > 350;' },
+      check: /(?:return|if)\b[^;{]*&&[^;{]*&&/,
       hint: 'Put && between each of the three comparisons.',
     },
     {
-      title: 'Add lives', mins: 5,
-      say: 'A missed star should cost something. Add `lives`, subtract one in the "passed the bottom" check, and display it.',
+      title: 'Lose a life', mins: 3,
+      say: 'A missed star should cost something. Two jobs you already wrote each get one new line: `checkMiss` takes a life away, and `showScore` shows how many are left.',
       edits: [
         { code: 'let lives = 3;', at: { after: 'let score = 0;' } },
         { code: '    lives = lives - 1;', at: { after: 'if (starY > height) {' } },
         { code: '  text("Lives: " + lives, 300, 28);', at: { after: 'text("Score: " + score, 10, 28);' } },
       ],
-      show: `let lives = 3;           // at the top
-lives = lives - 1;       // when the star hits the bottom
+      show: `// at the top:
+let lives = 3;
+
+// in checkMiss(), above resetStar();
+lives = lives - 1;
+
+// in showScore(), below the score line:
 text("Lives: " + lives, 300, 28);`,
       check: /(\w+)\s*(?:=\s*\1\s*-|-=|--)/,
     },
     {
-      title: 'Game over', mins: 3,
-      say: 'The round should end when lives run out. `noLoop()` stops `draw()` from repeating, so everything freezes. Add this at the end of `draw()`:',
-      code: `
+      title: 'Check for game over', mins: 3,
+      say: 'The round should end when lives run out. `noLoop()` stops `draw()` from repeating, so everything freezes. It is the last job in the plan:',
+      edits: [
+        { code: '  checkGameOver();', at: { after: 'showScore();' } },
+        { code: `function checkGameOver() {
   if (lives <= 0) {
     textSize(40);
     textAlign(CENTER);
     text("GAME OVER", 200, 200);
     noLoop();
-  }`,
-      at: { endOf: 'function draw' },
-      check: /noLoop\s*\(\s*\)/,
+  }
+}`, at: { end: true } },
+      ],
+      show: `// in draw(), below showScore();
+checkGameOver();
+
+// at the bottom of the file:
+function checkGameOver() {
+  if (lives <= 0) {
+    textSize(40);
+    textAlign(CENTER);
+    text("GAME OVER", 200, 200);
+    noLoop();
+  }
+}`,
+      check: inFunction(/noLoop\s*\(\s*\)/),
     },
     {
-      title: 'Or reach 20 points', mins: 3,
+      title: 'Or reach 20 points', mins: 2,
       say: 'The round should also end when the player reaches 20 points. `||` means **or**: the condition is true if either side is true.',
       code: '  if (lives <= 0 || score >= 20) {',
       at: { replace: '  if (lives <= 0) {' },
       check: /\|\|/,
     },
     {
-      title: 'Make it get harder', mins: 5,
-      say: 'A good game gets harder as you improve. Add a `fallSpeed` variable, use it in place of the `4`, and raise it a little on each catch. Then change the colors and theme so it is your game, not mine.',
+      title: 'Make it get harder', mins: 3,
+      say: 'A good game gets harder as you improve. Give the speed a variable, and write a small function, with a name you choose, that raises it a little. Call it on every catch.',
       reveal: true,
       edits: [
         { code: 'let fallSpeed = 4;', at: { after: 'let lives = 3;' } },
         { code: 'starY = starY + fallSpeed;', at: { replace: 'starY = starY + 4;' } },
-        { code: '    fallSpeed = fallSpeed + 0.3;', at: { after: 'score = score + 1;' } },
+        { code: '    speedUp();', at: { after: 'score = score + 1;' } },
+        { code: `function speedUp() {
+  fallSpeed = fallSpeed + 0.3;
+}`, at: { end: true } },
       ],
-      show: `let fallSpeed = 4;               // at the top
-starY = starY + fallSpeed;        // instead of + 4
-fallSpeed = fallSpeed + 0.3;      // on each catch`,
-      check: /\w+\s*(?:=\s*\w+\s*\+\s*\d*\.\d+|\+=\s*\d*\.\d+)|fallSpeed/i,
-      hint: 'Create a variable for the speed, then add a small amount to it inside the catch check.',
+      show: `// at the top:
+let fallSpeed = 4;
+
+// in dropStar(), in place of + 4:
+starY = starY + fallSpeed;
+
+// in checkCatch(), when you score:
+speedUp();
+
+// at the bottom of the file:
+function speedUp() {
+  fallSpeed = fallSpeed + 0.3;
+}`,
+      check: [/starY\s*(?:=\s*starY\s*\+|\+=)\s*[a-zA-Z_]/, /\b(?!starY\b|score\b)([a-zA-Z_]\w*)\s*(?:=\s*\1\s*\+|\+=|\+\+|=\s*\1\s*\*|\*=)/],
+      hint: 'Make a variable for the speed and use it in dropStar instead of 4. Your new function adds a small amount to it, like 0.3. Call the function where you add a point.',
     },
     {
-      title: 'Bug hunt', mins: 4,
+      title: 'Bug hunt', mins: 3,
       reveal: true,
       say: 'Press **Add the starter code**, then catch some stars. Your score gets stuck! Add `console.log(score);` above the bug to watch the number below your game. One `=` **sets** a value, and `===` **compares** two values. Fix the `if`.',
-      code: `
-  // halfway message
+      edits: [
+        { code: '  showHalfway();', at: { after: 'checkGameOver();' } },
+        { code: `function showHalfway() {
   if (score === 5) {
     text("Halfway!", 160, 60);
-  }`,
-      at: { endOf: 'function draw' },
-      check: /score\s*(?:===|==|>=)\s*5/,
+  }
+}`, at: { end: true } },
+      ],
+      check: /score\s*(?:===|==|>=)\s*5\b/,
       hint: 'Look at what is between `score` and `5` in the `if`.',
       skeleton: [
-        { code: `
-  // halfway message
-  // TODO: Bug hunt! Catch a star and watch your score get stuck. Fix the if.
+        { code: '  showHalfway();', at: { endOf: 'function draw' } },
+        { code: `// TODO: Bug hunt! Catch a star and watch your score get stuck. Fix the if.
+function showHalfway() {
   if (score = 5) {
     text("Halfway!", 160, 60);
-  }`, at: { endOf: 'function draw' } },
+  }
+}`, at: { end: true } },
       ],
     },
   ],
   stretch: ['Add a bad star (a different color) that costs a life when you catch it.', 'Let players restart: look up `keyPressed()` and `loop()`.', 'Keep and show a best score.'],
   // A hint and a few lines to start from for each stretch goal, in the same order.
   stretchHelp: [
-    { hint: 'Give the bad star its own two variables and its own catch check, which takes a life away. Then add an `if` that sends it back to the top when it falls past the bottom.', code: `// at the top
+    { hint: 'Give the bad star two variables and a function, and call it in `draw()`. Then add an `if` that sends it back to the top when it falls past the bottom.', code: `// at the top
 let badX = 100;
 let badY = 0;
-
-// in draw(), above your first "if" line
-badY = badY + 3;
-fill(255, 60, 60);
-ellipse(badX, badY, 24, 24);
-if (badY > 350 && badX > basketX - 40
-    && badX < basketX + 40) {
-  lives = lives - 1;
-  badY = 0;
-  badX = random(20, 380);
+// at the bottom of the file
+function dropBadStar() {
+  badY = badY + 3;
+  fill(255, 60, 60);
+  ellipse(badX, badY, 24, 24);
+  if (badY > 350 && badX > basketX - 40
+      && badX < basketX + 40) {
+    lives = lives - 1;
+    badY = 0;
+  }
 }` },
-    { hint: 'p5 runs a function named `keyPressed()` once each time a key goes down. Put every variable back to its starting number there, then call `loop()` to start `draw()` again.', code: `// at the bottom, below draw()
+    { hint: 'p5 runs a function named `keyPressed()` once each time a key goes down. Put every variable back to its starting number there, then call `loop()` to start `draw()` again.', code: `// at the bottom of the file
 function keyPressed() {
   score = 0;
   lives = 3;
-  fallSpeed = 4;
-  starY = 0;
+  resetStar();
   textAlign(LEFT);
   loop();
 }` },
     { hint: 'Make one more variable. Whenever `score` is bigger than it, copy `score` into it. It matters once players can restart, so leave it out of your restart code.', code: `// at the top
 let best = 0;
 
-// in draw(), below your "Lives" text line
+// in showScore(), below the "Lives" line
 if (score > best) {
   best = score;
 }
 text("Best: " + best, 150, 28);` },
   ],
-  reflect: 'Write out the catch check in plain English. What is one bug you found in your game? Then name one place outside this lesson where two conditions that must both be true would be useful.',
+  reflect: 'Read your `draw()` out loud. Which job was hardest to write, and what does its function do? Then name one place outside this lesson where two conditions that must both be true would be useful.',
 });
+

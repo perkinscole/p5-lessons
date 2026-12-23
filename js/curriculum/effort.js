@@ -4,7 +4,7 @@
 // These are things worth a look, never a verdict: a checker can miss a correct answer, and a
 // student can guess badly and still have learned. Nothing here may feed points, ranks, or badges,
 // and none of it belongs on the projected display.
-import { getLesson } from './engine.js';
+import { getLesson, workKey } from './engine.js';
 import { checksFor } from './checks.js';
 
 const wordsIn = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
@@ -17,7 +17,7 @@ const squash = (code) => String(code || '').replace(/\s+/g, '');
  * Returns { level: 'ok' | 'look' | 'rushed', notes: [why it is worth a look], facts: [what was done] }.
  */
 export function effortOf(work, code) {
-  const lesson = work && getLesson(work.lesson_id);
+  const lesson = work && getLesson(workKey(work));
   if (!lesson) return { level: 'ok', notes: [], facts: [] };
   const notes = [];
   const facts = [];

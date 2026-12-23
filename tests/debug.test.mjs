@@ -36,6 +36,11 @@ test('it suggests the name the student probably meant', () => {
   assert.equal(closestName('zebraStripes'), null, 'no wild guesses');
   assert.match(explainError('Uncaught ReferenceError: elipse is not defined', SCENE, 7).message, /Did you mean `ellipse`/);
   assert.match(explainError('Uncaught ReferenceError: Rect is not defined', SCENE, 7).message, /Capital letters matter/);
+  // Lessons call a function before it is written, and name what the message says.
+  const early = 'function draw() {\n  drawTree(100);\n  drawHouse();\n  drawCloud(90);\n}\nfunction drawTree(x) {\n}\nfunction drawHouse() {\n}';
+  assert.match(explainError('Uncaught ReferenceError: drawCloud is not defined', early, 4).message, /`drawCloud` is not defined yet/);
+  const miss = 'function draw() {\n  dropStar();\n  checkMiss();\n}\nfunction dropStar() {\n}\nfunction checkMiss() {\n  resetStar();\n}';
+  assert.match(explainError('Uncaught ReferenceError: resetStar is not defined', miss, 8).message, /`resetStar` is not defined yet/);
 });
 
 test('p5 commands outside setup and draw get their own explanation', () => {

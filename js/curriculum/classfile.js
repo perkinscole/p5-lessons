@@ -17,7 +17,7 @@ export function buildClassFile(cls, students, board, works, full, now = new Date
       works: works.filter((w) => w.student_id === s.id).map((w) => {
         const f = full.get(w.id) || {};
         return {
-          lesson_id: w.lesson_id, status: w.status, code: f.code || '', assets: f.assets || {}, files: f.files || {},
+          lesson_id: w.lesson_id, rev: w.rev || 1, status: w.status, code: f.code || '', assets: f.assets || {}, files: f.files || {},
           reflection: f.reflection ?? w.reflection ?? '', stretch_done: w.stretch_done || 0, quiz_right: w.quiz_right || 0, quiz_total: w.quiz_total || 0,
           quiz_first: f.quiz_first || w.quiz_first || {}, step_at: w.step_at || 0, submitted_at: w.submitted_at || '', updated_at: w.updated_at || '',
           grade: f.grade ? { scores: f.grade.scores || {}, total: f.grade.total || 0, max_total: f.grade.max_total || 0, feedback: f.grade.feedback || '', graded_at: f.grade.graded_at || '' } : null,

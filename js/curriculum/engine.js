@@ -11,7 +11,25 @@ export function lesson(def) {
   return def;
 }
 
-export const getLesson = (id) => REGISTRY.get(id);
+// Versions. A lesson that is rewritten while classes are using it gets a new `rev`, and the version
+// before it moves to earlier.js with an id like t5@1. Work remembers the version it was started in,
+// so a student carries on with the steps, checks and questions they know. Work with no version is
+// the first one. Anything that reads a lesson for a piece of work uses workKey; anything about the
+// lesson as it is today (the map, a title, the teacher's Lessons page) uses the plain id.
+const EARLIER = new Map();
+export function earlier(def) {
+  if (!/^[a-z]\d{1,2}@\d+$/.test(def.id) || EARLIER.has(def.id)) throw new Error(`Bad earlier lesson: ${def.id}`);
+  EARLIER.set(def.id, def);
+  return def;
+}
+export const earlierLessons = () => [...EARLIER.values()];
+export const baseId = (key) => String(key).split('@')[0];
+export const lessonKey = (id, rev) => { const key = `${id}@${Number(rev) || 1}`; return EARLIER.has(key) ? key : id; };
+export const workKey = (w) => lessonKey(w.lesson_id, w.rev);
+/** The version to save with work on this lesson: t5 is the newest, t5@1 the first. */
+export const revOf = (key) => Number(String(key).split('@')[1]) || (getLesson(key) || {}).rev || 1;
+
+export const getLesson = (id) => REGISTRY.get(id) || EARLIER.get(id);
 export const allLessons = () => [...REGISTRY.values()];
 
 /** Remove comments so checks can't be satisfied by commented-out code. */
@@ -179,8 +197,10 @@ export function placedView(src, step) {
     // The new text takes the old line's indent, since a replace swaps only part of a line.
     const indent = lines[at].match(/^\s*/)[0];
     news = fresh.map((text) => ({ text: /^\s/.test(text) ? text : indent + text, kind: 'new' }));
-    before = [...old(at - 1, at), { text: lines[at], kind: 'gone', n: at + 1 }];
-    after = old(at + 1, at + 2);
+    // Every line that goes is crossed out, not only the first.
+    const span = String(step.at.replace).split('\n').length;
+    before = [...old(at - 1, at), ...old(at, at + span).map((r) => ({ ...r, kind: 'gone' }))];
+    after = old(at + span, at + span + 1);
   } else if (place.how === 'top') { before = []; after = old(0, 2); }
   else if (place.how === 'after' || place.how === 'end') { before = old(at - 1, at + 1); after = old(at + 1, at + 2); }
   else { before = old(at - 2, at); after = old(at, at + 1); }
@@ -293,6 +313,24 @@ export function filesThrough(id, path, count = Infinity) {
   for (const s of l.steps.slice(0, count)) if (s.provides) files[s.provides.name] = s.provides.code;
   return files;
 }
+
+/**
+ * A check that a job is in a function of its own and that the function is called. It passes when
+ * some function other than setup() and draw() has every one of `inside` in its body and its name is
+ * called somewhere outside itself, whatever the student named it.
+ */
+export const inFunction = (...inside) => ({
+  test(code) {
+    const found = [...code.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/g)];
+    return found.some((m) => {
+      if (m[1] === 'setup' || m[1] === 'draw') return false;
+      const close = matchingBrace(code, m.index);
+      if (close === -1 || !inside.every((re) => re.test(code.slice(m.index + m[0].length, close)))) return false;
+      const rest = code.slice(0, m.index) + code.slice(close + 1);
+      return new RegExp(`(?<![\\w$])${m[1].replace(/\$/g, '\\$')}\\s*\\(`).test(rest);
+    });
+  },
+});
 
 /** Evaluate a step's checks against student code. Returns true when all pass. */
 export function stepPasses(step, code) {

@@ -9,8 +9,9 @@ import './mind.js';
 import './lowpoly.js';
 import './sound.js';
 import './detours.js';
+import './earlier.js';
 import './briefs.js';
-import { getLesson, setPreviousResolver } from './engine.js';
+import { baseId, getLesson, setPreviousResolver } from './engine.js';
 
 export const PATHS = {
   platformer: { id: 'platformer', road: 'The High Road', genre: 'Platformer', color: 'var(--road-high)', blurb: 'Run, jump, and climb. You will write gravity, level maps, and a generator that invents endless levels.', algo: 'Procedural generation' },
@@ -23,9 +24,9 @@ export const PATH_IDS = Object.keys(PATHS);
 // Each stage is either shared (lessons) or split by road (branches, same concepts on each).
 // The core is the term-length trail. Stages marked beyond are for students who finish early.
 export const STAGES = [
-  { id: 'camp', name: 'Base Camp', kind: 'shared', theme: 'First steps: shapes, variables, input, and decisions', lessons: ['t1', 't3', 't4', 't5', 't6'] },
+  { id: 'camp', name: 'Base Camp', kind: 'shared', theme: 'First steps: shapes, variables, functions, and decisions', lessons: ['t1', 't3', 't4', 'c1', 't5', 't6'] },
   { id: 'fork1', name: 'First Fork', kind: 'branch', theme: 'Movement, collision, and win or lose', branches: { platformer: ['p1', 'p2', 'p3'], adventure: ['a1', 'a2', 'a3'], arcade: ['s1', 's2', 's3'], mind: ['m1', 'm2', 'm3'] } },
-  { id: 'cross1', name: 'First Crossing', kind: 'shared', theme: 'Functions and sprites', lessons: ['c1', 'c2'] },
+  { id: 'cross1', name: 'First Crossing', kind: 'shared', theme: 'Sprites', lessons: ['c2'] },
   { id: 'fork2', name: 'Second Fork', kind: 'branch', theme: 'Loops, arrays, and objects', branches: { platformer: ['p4', 'p5'], adventure: ['a4', 'a5'], arcade: ['s4', 's5'], mind: ['m4', 'm5'] } },
   { id: 'cross2', mapName: 'Game States', name: 'Second Crossing', kind: 'shared', theme: 'Game states', lessons: ['c4'] },
   { id: 'cross3', mapName: 'Sorting', name: 'Last Crossing', kind: 'shared', theme: 'Searching and sorting', lessons: ['c5'] },
@@ -61,7 +62,6 @@ export const sideTrailOpen = (id, doneIds) => SIDE_TRAILS.some((t) => t.id === i
 const stageHas = (st, id) => (st.kind === 'shared' ? st.lessons.includes(id) : Object.values(st.branches).some((b) => b.includes(id)));
 export const isBeyond = (id) => !!STAGES.find((st) => stageHas(st, id))?.beyond;
 
-const TRUNK_END = 't6';
 
 /** The term-length trail for a road: 10 to 15 lessons. */
 export function coreSequence(path) {
@@ -81,20 +81,25 @@ export function sequence(path) {
 
 /** Lessons in these stages or with a `path` extend the student's own game. */
 const GAME_SHARED = new Set(['c2', 'c4', 'c6', 'e1', 'e2', 'd1', 'd2', 'd3', 'd4', 'd5']);
-const isGameLesson = (id) => GAME_SHARED.has(id) || !!getLesson(id).path;
+const isGameLesson = (id) => GAME_SHARED.has(baseId(id)) || !!getLesson(id).path;
 
 /** The lesson whose code this one carries forward, or null if it starts fresh. */
 export function previousGameLesson(id, path) {
   const l = getLesson(id);
   if (l.starter !== undefined) return null;
   const seq = sequence(path || l.path || 'platformer');
-  const i = seq.indexOf(id);
+  const i = seq.indexOf(baseId(id));
   for (let j = i - 1; j >= 0; j--) if (isGameLesson(seq[j])) return seq[j];
   return null;
 }
 setPreviousResolver(previousGameLesson);
 
-export const needsPathChoice = (doneIds, path) => !path && doneIds.has(TRUNK_END);
+/**
+ * Every lesson before the fork is done, so it is time to pick a road. It has to be all of them, not
+ * just the last: Forest Maker was put before Bounce House in the middle of a term, and a student who
+ * had already reached the fork does it before choosing.
+ */
+export const needsPathChoice = (doneIds, path) => !path && sequence(null).every((id) => doneIds.has(id));
 
 /** Status of each lesson on a road: done, current, or locked. */
 export function lessonStates(path, doneIds) {

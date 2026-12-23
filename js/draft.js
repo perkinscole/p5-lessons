@@ -6,7 +6,7 @@
 // that opens and finds a copy carries on from it. Work is only ever read back for the same student.
 
 const PREFIX = 'pixeltrail.draft.';
-const FIELDS = ['code', 'files', 'assets', 'reflection', 'stretch_done', 'quiz_right', 'quiz_total', 'quiz_first', 'step_at', 'claimed', 'contribution'];
+const FIELDS = ['code', 'files', 'assets', 'reflection', 'stretch_done', 'quiz_right', 'quiz_total', 'quiz_first', 'step_at', 'claimed', 'contribution', 'rev'];
 // A save can take a while to be written on a busy day, so the server's time for it can be a little
 // later than the copy's, though the copy holds newer typing.
 const SLACK_MS = 60000;
@@ -60,6 +60,8 @@ export function restoreDraft(work, draft) {
   const d = draft.work;
   const out = { status: 'in_progress', ...(work || {}) };
   for (const f of FIELDS) if (d[f] !== undefined) out[f] = d[f];
+  // Work stays with the version of the lesson it was started in, whatever a copy says.
+  if (work) out.rev = work.rev;
   // Progress is only ever added to.
   out.step_at = Math.max(Number(d.step_at) || 0, Number(work && work.step_at) || 0);
   out.claimed = [...new Set([...((work && work.claimed) || []), ...(d.claimed || [])].map(Number))].sort((a, b) => a - b);

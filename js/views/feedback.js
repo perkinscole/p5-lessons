@@ -7,8 +7,8 @@
 // request, which has to.
 import { h, clear, debounce, toast, attempt, download, later } from '../ui.js';
 import { app } from '../main.js';
-import { getLesson, allLessons } from '../curriculum/engine.js';
-import { buildReport, mergeFeedback, troubleSteps, quizRows, REASONS, stalledList } from '../curriculum/report.js';
+import { getLesson, allLessons, workKey } from '../curriculum/engine.js';
+import { buildReport, mergeFeedback, troubleSteps, quizRows, REASONS, stalledList, versionNote } from '../curriculum/report.js';
 import { XP } from '../game/rules.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { chime } from '../celebrate.js';
@@ -89,7 +89,7 @@ export function confusingButton(lessonId, target, flags) {
  * "I'm stuck": a quiet way to ask the teacher for help. getStep() says which step the student is on.
  * Returns { el, stop }.
  */
-export function helpBox(lessonId, getStep, startOpen) {
+export function helpBox(lessonId, getStep, startOpen, rev) {
   const el = h('div.help-box');
   let waiting = !!startOpen;
   let timer = null;
@@ -115,7 +115,7 @@ export function helpBox(lessonId, getStep, startOpen) {
   }
   function ask() {
     const note = h('input', { maxlength: 140, placeholder: 'What are you stuck on? (optional)', 'aria-label': 'What are you stuck on?' });
-    const go = async () => { if (await attempt(() => app.store.askHelp(lessonId, getStep(), note.value))) { waiting = true; watch(); draw(); } };
+    const go = async () => { if (await attempt(() => app.store.askHelp(lessonId, getStep(), note.value, rev))) { waiting = true; watch(); draw(); } };
     clear(el).append(note,
       h('div.row', h('button.btn.small.primary', { type: 'button', onclick: go }, 'Ask my teacher'), h('button.linklike', { type: 'button', onclick: draw }, 'Never mind')),
       h('p.muted.small', 'Only your teacher sees who asked and what you wrote.'));
@@ -129,7 +129,7 @@ export function helpBox(lessonId, getStep, startOpen) {
 // Teacher --------------------------------------------------------------------------------------------
 
 const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 1 ? 'just now' : `${m} min ago`; };
-export const helpPlace = (r) => { const l = getLesson(r.lesson_id); return l ? `${l.title} · Step ${r.step + 1}: ${l.steps[r.step] ? l.steps[r.step].title : ''}` : 'A lesson'; };
+export const helpPlace = (r) => { const l = getLesson(workKey(r)); return l ? `${l.title} · Step ${r.step + 1}: ${l.steps[r.step] ? l.steps[r.step].title : ''}` : 'A lesson'; };
 
 /**
  * A live "Needs help" list for one class. It checks every few seconds, and rings twice when a new
@@ -202,7 +202,7 @@ export function stalledCard(classId, students, firstWorks) {
       h('ul.help-list', list.map((r) => h('li',
         h('img', { src: avatarURL(byId.get(r.student_id).avatar || defaultAvatar(r.student_id), 2), alt: '' }),
         h('span.help-who', h('strong', { translate: 'no' }, byId.get(r.student_id).display_name),
-          h('span.small', ` ${helpPlace({ lesson_id: r.lesson_id, step: Math.min(r.step_at, (getLesson(r.lesson_id)?.steps.length || 1) - 1) })}`),
+          h('span.small', ` ${helpPlace({ lesson_id: r.lesson_id, rev: r.rev, step: Math.min(r.step_at, (getLesson(workKey(r))?.steps.length || 1) - 1) })}`),
           h('span.muted.small', { translate: 'no' }, ` · no progress for ${r.minutes} min`)))))));
   };
   draw(firstWorks);
@@ -268,14 +268,14 @@ async function feedbackPage(raw, about, extra) {
   const overall = total ? rated.reduce((a, e) => a + e.average * e.count, 0) / total : 0;
 
   const card = (e) => {
-    const lesson = getLesson(e.lesson_id);
+    const lesson = getLesson(workKey(e));
     const steps = troubleSteps(e).slice(0, 4);
     const missed = quizRows(e).filter((q) => q.tries > 0 && q.rate >= 0.3);
     const quotes = [...e.hardest.map((c) => ['Hardest part', c]), ...e.better.map((c) => ['Would be better with', c]), ...e.comments.map((c) => ['Comment', c])];
     return h('section.card.stack.fb-lesson',
       h('div.row.between',
-        h('h2', lesson.title),
-        h('button.btn.small', { type: 'button', onclick: () => copy(e.lesson_id) }, 'Copy this lesson')),
+        h('h2', `${lesson.title}${versionNote(e)}`),
+        h('button.btn.small', { type: 'button', onclick: () => copy(workKey(e)) }, 'Copy this lesson')),
       h('p.small', e.count ? h('strong', { class: e.average < 3 ? 'warn' : '' }, `★ ${e.average.toFixed(1)} from ${e.count}`) : h('span.muted', 'No ratings yet'),
         ` · ${e.started} started, ${e.finished} finished`),
       steps.length > 0 && h('div', h('h3', 'Steps to look at'), h('ul.fb-list', steps.map((s) => h('li',

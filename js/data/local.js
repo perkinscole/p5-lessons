@@ -1,7 +1,7 @@
 // Demo data store: everything lives in this browser's localStorage. It has the same
 // interface as appsscript.js, so the rest of the app can't tell which one it's talking to.
 // It is for trying the app. Real classes use Apps Script (see README).
-import { buildSolution, getLesson, checkSummary, filesThrough } from '../curriculum/engine.js';
+import { buildSolution, getLesson, checkSummary, filesThrough, revOf } from '../curriculum/engine.js';
 import { champions, MIN_LIKES } from '../game/arcade.js';
 import { sequence } from '../curriculum/graph.js';
 import { paceAlerts_, isCoreLesson_ } from '../game/pace.js';
@@ -50,7 +50,7 @@ function seed() {
       const pending = n >= seq.length - 2;
       const w = {
         id: `demo-w${i}-${id}`, student_id: s.id, lesson_id: id, code, assets: {}, files: filesThrough(id, path || 'platformer'),
-        status: pending ? 'submitted' : 'approved', stretch_done: (i + n) % 3, reflection: pending ? 'I changed the colors and tried to make it harder. The tricky part was getting my conditions in the right order.' : '',
+        rev: revOf(id), status: pending ? 'submitted' : 'approved', stretch_done: (i + n) % 3, reflection: pending ? 'I changed the colors and tried to make it harder. The tricky part was getting my conditions in the right order.' : '',
         checks_passed: c.passed, checks_total: c.total, auto_ok: true, shared: id === 'c6' || (id === 't6' && i % 3 === 0), submitted_at: now(), updated_at: now(),
       };
       db.works.push(w);
@@ -161,7 +161,7 @@ export function createLocalStore() {
     mode: 'local',
     usesPasscodes: true,
     hasClassroom: true,
-    session: async () => me(),
+    session: async () => { const s = me(); return s && { ...s, revs: true }; },
     async teacherSignUp(name, email) {
       const t = { id: uid(), display_name: name, email };
       db.teachers.push(t);
@@ -225,11 +225,11 @@ export function createLocalStore() {
       return true;
     },
     myFlags: async (lessonId) => clone((db.flags || []).filter((f) => f.student_id === readSession().id && f.lesson_id === lessonId && f.reason !== 'help').map((f) => ({ target: f.target, reason: f.reason }))),
-    async askHelp(lessonId, step, note) {
+    async askHelp(lessonId, step, note, rev) {
       const sid = readSession().id;
       const st = db.students.find((x) => x.id === sid);
       const old = (db.help || []).find((x) => x.student_id === sid);
-      db.help = [...(db.help || []).filter((x) => x.student_id !== sid), { student_id: sid, class_id: st.class_id, lesson_id: lessonId, step: Number(step) || 0, note: String(note || '').slice(0, 140), at: now() }];
+      db.help = [...(db.help || []).filter((x) => x.student_id !== sid), { student_id: sid, class_id: st.class_id, lesson_id: lessonId, rev: Number(rev) || 1, step: Number(step) || 0, note: String(note || '').slice(0, 140), at: now() }];
       if (!old || old.lesson_id !== lessonId || old.step !== (Number(step) || 0)) db.flags = [...(db.flags || []), { student_id: sid, class_id: st.class_id, lesson_id: lessonId, target: `step:${Number(step) || 0}`, reason: 'help', note: '' }];
       save();
       return true;
@@ -327,7 +327,7 @@ export function createLocalStore() {
       const me = db.students.find((s) => s.id === readSession().id);
       if (!me || !(me.extras && me.extras.wizard)) return [];
       return (db.help || []).filter((x) => x.class_id === me.class_id && x.student_id !== me.id).map((x) => ({
-        student_id: x.student_id, display_name: (db.students.find((s) => s.id === x.student_id) || {}).display_name || '', lesson_id: x.lesson_id, step: x.step,
+        student_id: x.student_id, display_name: (db.students.find((s) => s.id === x.student_id) || {}).display_name || '', lesson_id: x.lesson_id, rev: x.rev, step: x.step,
         mine: x.helper_id === me.id, taken: !!x.helper_id && x.helper_id !== me.id }));
     },
     async offerHelp(studentId) {
@@ -362,22 +362,22 @@ export function createLocalStore() {
     async lessonRatings(classId) {
       const ids = new Set(db.students.filter((x) => x.class_id === classId).map((x) => x.id));
       const by = new Map();
-      const of = (id) => { if (!by.has(id)) by.set(id, { lesson_id: id, started: 0, finished: 0, count: 0, total: 0, stars: [0, 0, 0, 0, 0], confusing: {}, steps: {}, comments: [], hardest: [], better: [], flags: {}, help: {}, quiz: {} }); return by.get(id); };
+      const of = (id, sid) => { const rev = (db.works.find((w) => w.student_id === sid && w.lesson_id === id) || {}).rev || 1; const key = `${id}@${rev}`; if (!by.has(key)) by.set(key, { lesson_id: id, rev, started: 0, finished: 0, count: 0, total: 0, stars: [0, 0, 0, 0, 0], confusing: {}, steps: {}, comments: [], hardest: [], better: [], flags: {}, help: {}, quiz: {} }); return by.get(key); };
       for (const w of db.works.filter((x) => ids.has(x.student_id))) {
-        const t = of(w.lesson_id);
+        const t = of(w.lesson_id, w.student_id);
         t.started++;
         if (w.status !== 'in_progress') t.finished++;
         for (const [q, right] of Object.entries(w.quiz_first || {})) { const tally = t.quiz[q] || { tries: 0, missed: 0 }; tally.tries++; if (!right) tally.missed++; t.quiz[q] = tally; }
       }
       for (const r of (db.ratings || []).filter((x) => x.class_id === classId)) {
-        const t = of(r.lesson_id);
+        const t = of(r.lesson_id, r.student_id);
         t.count++; t.total += r.stars; t.stars[r.stars - 1]++;
         (r.confusing || []).forEach((k) => { t.confusing[k] = (t.confusing[k] || 0) + 1; });
         if (r.step >= 0) t.steps[r.step] = (t.steps[r.step] || 0) + 1;
         for (const k of ['comment', 'hardest', 'better']) if (r[k]) t[k === 'comment' ? 'comments' : k].push(r[k]);
       }
       for (const f of (db.flags || []).filter((x) => x.class_id === classId)) {
-        const t = of(f.lesson_id);
+        const t = of(f.lesson_id, f.student_id);
         if (f.reason === 'help') { const n = f.target.split(':')[1]; t.help[n] = (t.help[n] || 0) + 1; continue; }
         const tally = t.flags[f.target] || { count: 0, reasons: {}, notes: [] };
         tally.count++; tally.reasons[f.reason] = (tally.reasons[f.reason] || 0) + 1;
@@ -636,7 +636,7 @@ export function createLocalStore() {
 
     classBoard: async (classId) => db.students.filter((s) => s.class_id === classId).sort((a, b) => a.display_name.localeCompare(b.display_name)).map((s) => ({
       id: s.id, display_name: s.display_name, avatar: clone(s.avatar), path: s.path, game_name: s.game_name, wizard: !!(s.extras && s.extras.wizard), crew: (db.crews || {})[s.id] || null,
-      works: db.works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, status: w.status, step_at: w.step_at || 0, checks_passed: w.checks_passed || 0, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
+      works: db.works.filter((w) => w.student_id === s.id).map((w) => ({ lesson_id: w.lesson_id, rev: w.rev, status: w.status, step_at: w.step_at || 0, checks_passed: w.checks_passed || 0, stretch_done: w.stretch_done, auto_ok: w.auto_ok, shared: w.shared, submitted_at: w.submitted_at })),
       awards: db.awards.filter((a) => a.student_id === s.id).map((a) => ({ badge_id: a.badge_id, note: a.note, created_at: a.created_at })),
       sprites_shared: db.sprites.filter((sp) => sp.student_id === s.id && sp.published).length,
       rated: (db.ratings || []).filter((r) => r.student_id === s.id).length,
@@ -819,12 +819,12 @@ export function createLocalStore() {
       }
       let w = db.works.find((x) => x.student_id === sid && x.lesson_id === lessonId);
       if (!w) {
-        w = { id: uid(), student_id: sid, lesson_id: lessonId, code: '', assets: {}, status: 'in_progress', stretch_done: 0, reflection: '', checks_passed: 0, checks_total: 0, quiz_right: 0, quiz_total: 0, auto_ok: false, shared: false, submitted_at: null };
+        w = { id: uid(), student_id: sid, lesson_id: lessonId, code: '', assets: {}, status: 'in_progress', stretch_done: 0, reflection: '', checks_passed: 0, checks_total: 0, quiz_right: 0, quiz_total: 0, auto_ok: false, shared: false, submitted_at: null, rev: Number(patch.rev) || 1 };
         db.works.push(w);
       }
       if (w.status === 'approved') throw new Error('This lesson was approved. Ask your teacher to reopen it.');
       const firstTries = { ...(patch.quiz_first || {}), ...(w.quiz_first || {}) }; // a first try is kept once
-      Object.assign(w, patch, { quiz_first: firstTries, step_at: Math.max(Number(w.step_at) || 0, Number(patch.step_at) || 0), updated_at: now() });
+      Object.assign(w, patch, { rev: w.rev || 1, quiz_first: firstTries, step_at: Math.max(Number(w.step_at) || 0, Number(patch.step_at) || 0), updated_at: now() });
       save();
       return { ...clone(w), team_lost: lost };
     },

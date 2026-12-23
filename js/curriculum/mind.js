@@ -412,12 +412,12 @@ text(label, 150, 60);` },
 
 lesson({
   id: 'm4', title: 'Restart and Repeat', mins: 35, concepts: ['functions', 'for loops'], path: 'mind',
-  hook: 'You just learned about functions at the Crossing, so now put them to work in your own game. Then you meet the for loop, which draws a hundred things from one line.',
+  hook: 'You have been writing functions since Forest Maker, so now put them to work in your own game. Then you meet the for loop, which draws a hundred things from one line.',
   steps: [
     {
       title: 'Write a resetGame function', mins: 7,
       reveal: true,
-      say: 'Use what you learned at the Crossing: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
+      say: 'Use what you learned in Forest Maker: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
       code: `function resetGame() {
   playerX = 60;
   playerY = 60;

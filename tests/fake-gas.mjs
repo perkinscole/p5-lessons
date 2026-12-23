@@ -40,14 +40,20 @@ class FakeRange {
 }
 
 class FakeSheet {
-  constructor(name, book) { this.name = name; this.book = book; this.grid = []; this.reads = 0; this.plain = false; }
+  constructor(name, book) { this.name = name; this.book = book; this.grid = []; this.reads = 0; this.plain = false; this.maxCols = 26; }
+  getMaxColumns() { return this.maxCols; }
+  insertColumnsAfter(after, n) { this.maxCols += n; }
   setCell(row, col, v) {
     if (typeof v === 'string' && v.length > CELL_LIMIT) throw new Error(`Cell over ${CELL_LIMIT} characters in ${this.name}`);
     if (typeof v === 'string' && v.startsWith('=')) throw new Error(`Would become a formula in ${this.name}: ${v.slice(0, 30)}`);
     while (this.grid.length < row) this.grid.push([]);
     this.grid[row - 1][col - 1] = v;
   }
-  getRange(row, col, rows = 1, cols = 1) { return new FakeRange(this, row, col, rows, cols); }
+  getRange(row, col, rows = 1, cols = 1) {
+    // The strict reading of Google's rules: a range past the last column is refused.
+    if (col + cols - 1 > this.maxCols) throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
+    return new FakeRange(this, row, col, rows, cols);
+  }
   getLastRow() { return this.grid.length; }
   appendRow(vals) { const row = this.grid.length + 1; vals.forEach((v, c) => this.setCell(row, c + 1, v)); }
   deleteRow(row) { this.grid.splice(row - 1, 1); }
@@ -149,7 +155,7 @@ export function createServer({ owner = 'teacher@school.test', bound = true, code
       insertSheet: (n) => { const s = new FakeSheet(n, book); tabs.set(n, s); return s; },
       copy: (newName) => {
         const twin = makeBook(`fake-copy-${String(books.size).padStart(4, '0')}-abcdefghij`, newName);
-        for (const [n, sh] of tabs) twin.insertSheet(n).grid = sh.grid.map((r) => r.slice());
+        for (const [n, sh] of tabs) { const t = twin.insertSheet(n); t.grid = sh.grid.map((r) => r.slice()); t.maxCols = sh.maxCols; }
         return twin;
       },
     };
@@ -229,7 +235,7 @@ export function createServer({ owner = 'teacher@school.test', bound = true, code
   const raw = (email, method, args = []) => {
     activeEmail = email;
     // Each real request is a fresh run, so nothing found in an earlier one is remembered.
-    vm.runInContext('spreadsheet_ = null', sandbox);
+    vm.runInContext('spreadsheet_ = null; tabs_.of = null', sandbox);
     return JSON.parse(sandbox.api(method, JSON.stringify(args)));
   };
   return {

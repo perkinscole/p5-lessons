@@ -397,12 +397,12 @@ ellipse(coinX, coinY + bob, 20, 20);` },
 
 lesson({
   id: 'p4', title: 'Restart and Repeat', mins: 35, concepts: ['functions', 'for loops'], path: 'platformer',
-  hook: 'You just learned about functions at the Crossing, so now put them to work in your own game. Then you meet the for loop, which lets one line of code draw a hundred things.',
+  hook: 'You have been writing functions since Forest Maker, so now put them to work in your own game. Then you meet the for loop, which lets one line of code draw a hundred things.',
   steps: [
     {
       title: 'Write a resetGame function', mins: 7,
       reveal: true,
-      say: 'Right now the only way to replay is to press Run. Use what you learned at the Crossing: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
+      say: 'Right now the only way to replay is to press Run. Use what you learned in Forest Maker: write a function called `resetGame` at the bottom that puts every starting value back. Look at your variables and decide which ones change during play.',
       code: `function resetGame() {
   playerX = 180;
   playerY = 100;

@@ -87,11 +87,15 @@ export async function viewHome() {
   celebrateNew(student.id, stats, Object.fromEntries((row.awards || []).filter((a) => a.note).map((a) => [a.badge_id, a.note])));
   const nextId = currentLesson(student.path, done);
   const mustChoose = needsPathChoice(done, student.path);
+  // A lesson was put into the trail behind this student. Say why it comes first and that nothing is lost.
+  const order = sequence(student.path);
+  const later = order.slice(order.indexOf(nextId) + 1);
+  const paused = nextId && works.filter((w) => w.status === 'in_progress' && later.includes(w.lesson_id)).pop();
+  const insertedNext = nextId && !isBeyond(nextId) && (paused || later.some((id) => done.has(id)));
   const next = nextId && getLesson(nextId);
   const inProgress = next && works.find((w) => w.lesson_id === nextId && w.status === 'in_progress');
   const coreIds = coreSequence(student.path || 'platformer');
   const total = coreIds.length;
-  const coreDone = coreIds.filter((id) => done.has(id)).length;
   const sideTrails = SIDE_TRAILS.filter((t) => done.has(t.after) && !done.has(t.id));
 
   const feedback = works.filter((w) => w.grade && w.grade.feedback).sort((a, b) => (b.grade.graded_at || '').localeCompare(a.grade.graded_at || '')).slice(0, 3);
@@ -101,8 +105,9 @@ export async function viewHome() {
     ? h('section.card.next.fork', h('p.eyebrow', 'You reached the First Fork'), h('h2', 'Time to choose your road'), h('p', 'Four kinds of game. Same big ideas. Yours to build for the rest of the trail.'), h('a.btn.primary.big', { href: '#/road' }, 'See the roads'))
     : next
       ? h('section.card.next',
-        h('p.eyebrow', isBeyond(nextId) ? `${stageOf(nextId).name} · Extra challenge · about ${next.mins} minutes` : `${stageOf(nextId).name} · Lesson ${coreDone + 1} of ${total} · about ${next.mins} minutes`),
+        h('p.eyebrow', isBeyond(nextId) ? `${stageOf(nextId).name} · Extra challenge · about ${next.mins} minutes` : `${stageOf(nextId).name} · Lesson ${coreIds.indexOf(nextId) + 1} of ${total} · about ${next.mins} minutes`),
         h('h2', next.title),
+        insertedNext && h('p.new-lesson', h('strong', 'New lesson. '), paused ? `Do this one first. Your work in ${getLesson(paused.lesson_id).title} is saved, and it opens again after.` : 'Do this one next. Everything you finished still counts.'),
         h('div.read-row', h('p', next.hook), readButton(() => `${next.title}. ${next.hook}`)),
         h('p.concepts', next.concepts.map((c) => h('span.tag', c))),
         h('a.btn.primary.big', { href: `#/lesson/${nextId}` }, inProgress ? 'Keep going' : 'Start lesson'))
@@ -144,8 +149,9 @@ export async function viewHome() {
 export async function viewChooseRoad() {
   const me = await loadMe();
   if (me.student.path) { go('/'); return null; }
-  if (!me.done.has('t6')) {
-    return h('div.card.stack', h('h2', 'Not yet!'), h('p', 'Finish Base Camp first. The roads open after Catch the Star.'), h('a.btn', { href: '#/' }, 'Back home'));
+  if (!needsPathChoice(me.done, me.student.path)) {
+    const left = currentLesson(null, me.done);
+    return h('div.card.stack', h('h2', 'Not yet!'), h('p', `Finish Base Camp first. Your next lesson is ${getLesson(left).title}.`), h('a.btn', { href: '#/' }, 'Back home'));
   }
   let chosen = null;
   const gameName = h('input', { maxlength: 60, placeholder: 'You can change this later' });

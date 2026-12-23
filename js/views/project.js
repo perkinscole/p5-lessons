@@ -3,7 +3,7 @@
 import { h, clear, modal, toast, attempt } from '../ui.js';
 import { app, go } from '../main.js';
 import { readButton } from '../settings.js';
-import { getLesson, allLessons } from '../curriculum/engine.js';
+import { getLesson, allLessons, workKey } from '../curriculum/engine.js';
 import { PATHS, STAGES, stageOf, isSideTrail, sequence } from '../curriculum/graph.js';
 import { alignmentFor, coverage, standardByCode } from '../curriculum/alignment.js';
 import { bigQuestionFor } from '../curriculum/big.js';
@@ -323,8 +323,22 @@ function focusPanel(board, numbers, focus) {
 function racePanel(board, lessons, focus, picked) {
   const main = lessons[0];
   if (!main) return h('section.pj-panel.pj-race-panel', h('h2', 'Today'), h('p.pj-sub', 'Nobody has started yet. Open Home to begin.'));
-  const lesson = getLesson(main.id);
+  // Students may be in two versions of a lesson that was rewritten during the term. The trail shows
+  // the steps of the version most of them are in; anyone in the other stands about as far along.
+  // Someone who has not started yet will get the newest, which also wins a tie.
+  const versions = new Map([[main.id, 0]]);
+  for (const s of board) {
+    const w = s.works.find((x) => x.lesson_id === main.id);
+    const mine = w ? (w.status === 'in_progress' ? workKey(w) : '') : standingOn(s) === main.id ? main.id : '';
+    if (mine) versions.set(mine, (versions.get(mine) || 0) + 1);
+  }
+  const key = [...versions].sort((a, b) => b[1] - a[1])[0][0];
+  const lesson = getLesson(key);
   const last = lesson.steps.length - 1;
+  const stepOf = (w) => {
+    const step = Number(w.step_at) || 0;
+    return Math.min(workKey(w) === key ? step : Math.round((step / getLesson(workKey(w)).steps.length) * lesson.steps.length), last);
+  };
   const stops = [
     { key: 'start', mark: '▶', label: 'Not started' },
     ...lesson.steps.map((st, i) => ({ key: i, mark: String(i + 1), label: st.title })),
@@ -335,11 +349,11 @@ function racePanel(board, lessons, focus, picked) {
   for (const s of board) {
     const w = s.works.find((x) => x.lesson_id === main.id);
     const handedIn = w && (w.status === 'submitted' || w.status === 'approved');
-    if (picked && w) at.get(handedIn ? 'finish' : Math.min(Number(w.step_at) || 0, last)).push(s);
+    if (picked && w) at.get(handedIn ? 'finish' : stepOf(w)).push(s);
     else if (standingOn(s) === main.id) {
       if (!w) at.get('start').push(s);
       else if (handedIn) at.get('finish').push(s);
-      else at.get(Math.min(Number(w.step_at) || 0, last)).push(s);
+      else at.get(stepOf(w)).push(s);
     } else if (handedIn && sameDay(w.submitted_at)) at.get('finish').push(s);
     else others.push(s);
   }

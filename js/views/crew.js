@@ -6,7 +6,7 @@
 // controls.
 import { h, clear, modal, toast, attempt, later } from '../ui.js';
 import { app, render } from '../main.js';
-import { getLesson } from '../curriculum/engine.js';
+import { getLesson, workKey } from '../curriculum/engine.js';
 import { avatarURL, defaultAvatar } from '../game/avatar.js';
 import { crewsOf, crewChoices, crewOn, CREW_MAX, bannerOf, bannerText, rankTeams, BANNER_COLORS, BANNER_PATTERNS, BANNER_MARKS, NAME_MAX, SHARE_LESSONS } from '../game/crew.js';
 import { standingOn } from './map.js';
@@ -27,7 +27,6 @@ export function crewControl(lessonId, me, project = false, group = null) {
   let offered = ''; // the offer to share one project that has been shown as a pop-up
   const canShare = SHARE_LESSONS.includes(lessonId);
   const meId = me.student.id;
-  const lesson = getLesson(lessonId);
   const button = h('button.btn.crew-btn', { type: 'button', onclick: () => open() });
   const myRow = () => board.find((s) => s.id === meId);
   const mates = () => { const id = crewOn(myRow(), lessonId); return id ? (crewsOf(board).get(id) || []).filter((s) => s.id !== meId) : []; };
@@ -44,7 +43,8 @@ export function crewControl(lessonId, me, project = false, group = null) {
     const w = (s.works || []).find((x) => x.lesson_id === lessonId);
     if (!w) return 'Not started yet';
     if (w.status === 'submitted' || w.status === 'approved') return 'Handed in';
-    return `On step ${Math.min((Number(w.step_at) || 0) + 1, lesson.steps.length)} of ${lesson.steps.length}`;
+    const { length } = getLesson(workKey(w)).steps;
+    return `On step ${Math.min((Number(w.step_at) || 0) + 1, length)} of ${length}`;
   };
   const face = (s) => h('img', { src: avatarURL(s.avatar || defaultAvatar(s.id), 3), alt: '' });
 

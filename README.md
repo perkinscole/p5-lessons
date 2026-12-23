@@ -8,9 +8,9 @@ Everyone starts together, then chooses a road. The roads teach the same concepts
 
 | Stage | Lessons | What students learn |
 | --- | --- | --- |
-| Base Camp (shared) | 5 | Coordinates, color, variables, input, conditionals, a first game |
+| Base Camp (shared) | 6 | Coordinates, color, variables, input, functions, conditionals, a first game |
 | First Fork (by road) | 3 | Movement, collision, win and lose |
-| First Crossing (shared) | 2 | Functions, sprites |
+| First Crossing (shared) | 1 | Sprites |
 | Second Fork (by road) | 2 | For loops, arrays, objects |
 | Crossings (shared) | 2 | Game states, searching and sorting |
 | The Summit (shared) | 1 | Polish, playtest, publish |
